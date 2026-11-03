@@ -1,0 +1,26 @@
+import type { Member } from "./types";
+
+export const seedMembers: Member[] = [
+  { id: "m-01", nom: "Christian Obame", email: "c.obame@tvplusafrique.ga", telephone: "+241 07 10 20 30", role: "directeur_information", statut: "actif" },
+  { id: "m-02", nom: "Sylvie Ndong Akoué", email: "s.ndong@tvplusafrique.ga", telephone: "+241 07 10 20 31", role: "directeur_information", statut: "actif" },
+  { id: "m-03", nom: "Jean-Marc Mbadinga", email: "jm.mbadinga@tvplusafrique.ga", telephone: "+241 07 22 40 11", role: "redacteur_en_chef", statut: "actif" },
+  { id: "m-04", nom: "Estelle Moukagni", email: "e.moukagni@tvplusafrique.ga", telephone: "+241 07 22 40 12", role: "redacteur_en_chef", statut: "actif" },
+  { id: "m-05", nom: "Patrick Eyi", email: "p.eyi@tvplusafrique.ga", telephone: "+241 07 22 40 13", role: "redacteur_en_chef", statut: "conge" },
+  { id: "m-06", nom: "Brenda Ovono", email: "b.ovono@tvplusafrique.ga", telephone: "+241 06 33 50 01", role: "community_manager", statut: "actif" },
+  { id: "m-07", nom: "Nelson Mintsa", email: "n.mintsa@tvplusafrique.ga", telephone: "+241 06 33 50 02", role: "community_manager", statut: "actif" },
+  { id: "m-08", nom: "Patricia Tsiba", email: "p.tsiba@tvplusafrique.ga", telephone: "+241 07 44 60 01", role: "presentateur", statut: "actif" },
+  { id: "m-09", nom: "Brice Makaya", email: "b.makaya@tvplusafrique.ga", telephone: "+241 07 44 60 02", role: "presentateur", statut: "actif" },
+  { id: "m-10", nom: "Pascaline Nguema", email: "p.nguema@tvplusafrique.ga", telephone: "+241 07 44 60 03", role: "presentateur", statut: "inactif" },
+  { id: "m-11", nom: "Ornella Mboumba", email: "o.mboumba@tvplusafrique.ga", telephone: "+241 07 55 70 01", role: "maquilleuse", statut: "actif" },
+  { id: "m-12", nom: "Lydie Assoumou", email: "l.assoumou@tvplusafrique.ga", telephone: "+241 07 55 70 02", role: "maquilleuse", statut: "actif" },
+  { id: "m-13", nom: "Yannick Bongo", email: "y.bongo@tvplusafrique.ga", telephone: "+241 07 66 80 01", role: "regie_son_image", statut: "actif" },
+  { id: "m-14", nom: "Thierry Nze", email: "t.nze@tvplusafrique.ga", telephone: "+241 07 66 80 02", role: "regie_son_image", statut: "actif" },
+  { id: "m-15", nom: "Carine Mengue", email: "c.mengue@tvplusafrique.ga", telephone: "+241 07 66 80 03", role: "regie_son_image", statut: "actif" },
+  { id: "m-16", nom: "Gisèle Ondo", email: "g.ondo@tvplusafrique.ga", telephone: "+241 06 77 90 01", role: "secretariat", statut: "actif" },
+  { id: "m-17", nom: "Rachelle Mbeng", email: "r.mbeng@tvplusafrique.ga", telephone: "+241 06 77 90 02", role: "secretariat", statut: "actif" },
+  { id: "m-18", nom: "Arnaud Kombila", email: "a.kombila@tvplusafrique.ga", telephone: "+241 07 88 10 01", role: "juriste", statut: "actif" },
+  { id: "m-19", nom: "Solange Mouity", email: "s.mouity@tvplusafrique.ga", telephone: "+241 07 88 10 02", role: "juriste", statut: "actif" },
+  { id: "m-20", nom: "Dieudonné Ebang", email: "d.ebang@tvplusafrique.ga", telephone: "+241 07 99 20 01", role: "pole_innovation_tech", statut: "actif" },
+  { id: "m-21", nom: "Aurélie Mve", email: "a.mve@tvplusafrique.ga", telephone: "+241 07 99 20 02", role: "pole_innovation_tech", statut: "actif" },
+  { id: "m-22", nom: "Kevin Koumba", email: "k.koumba@tvplusafrique.ga", telephone: "+241 07 99 20 03", role: "pole_innovation_tech", statut: "conge" },
+];
