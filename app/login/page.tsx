@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -36,9 +37,14 @@ export default function LoginPage() {
           <div className="flex flex-col justify-between bg-slate-950/70 p-8 sm:p-10 lg:p-12">
             <div>
               <Link href="/" className="inline-flex items-center gap-3 text-left">
-                <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-blue-500/15 text-sm font-black tracking-wide text-blue-200">
-                  TV+
-                </span>
+                <Image
+                  src="/logo-tvplus.png"
+                  alt="TV+ Afrique"
+                  width={52}
+                  height={54}
+                  priority
+                  className="h-12 w-12 object-contain"
+                />
                 <span>
                   <span className="block text-xl font-black tracking-tight">TV+ OS</span>
                   <span className="block text-[10px] uppercase tracking-[0.2em] text-slate-400">Groupe TV+ Afrique</span>

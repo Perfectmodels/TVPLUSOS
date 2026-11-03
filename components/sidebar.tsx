@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ROLES } from "@/lib/roles";
@@ -32,9 +33,21 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 flex h-screen w-[280px] shrink-0 flex-col overflow-y-auto bg-navy p-5 text-white">
       <div className="mb-8">
-        <div className="text-2xl font-black tracking-tight">TV+ OS</div>
-        <div className="mt-1 text-[11px] uppercase tracking-widest text-slate-400">
-          Groupe TV+ Afrique
+        <div className="flex items-center gap-3">
+          <Image
+            src="/logo-tvplus.png"
+            alt="TV+ Afrique"
+            width={52}
+            height={54}
+            priority
+            className="h-12 w-12 object-contain"
+          />
+          <div>
+            <div className="text-2xl font-black tracking-tight">TV+ OS</div>
+            <div className="mt-1 text-[11px] uppercase tracking-widest text-slate-400">
+              Groupe TV+ Afrique
+            </div>
+          </div>
         </div>
       </div>
 

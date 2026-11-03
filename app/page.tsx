@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 const metrics = [
@@ -30,9 +31,14 @@ export default function HomePage() {
 
       <header className="motion-fade-in mx-auto flex max-w-6xl items-center justify-between px-6 py-6 lg:px-8">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-sm font-black tracking-wide text-blue-100 shadow-lg shadow-blue-500/10">
-            TV+
-          </div>
+          <Image
+            src="/logo-tvplus.png"
+            alt="TV+ Afrique"
+            width={52}
+            height={54}
+            priority
+            className="h-12 w-12 object-contain"
+          />
           <div>
             <div className="text-lg font-black tracking-tight">TV+ OS</div>
             <div className="text-[10px] uppercase tracking-[0.2em] text-slate-400">Groupe TV+ Afrique</div>

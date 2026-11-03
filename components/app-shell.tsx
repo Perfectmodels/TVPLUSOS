@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { BrandLoader } from "@/components/brand-loader";
 import { Sidebar } from "@/components/sidebar";
 import { supabase } from "@/lib/supabase";
 import { useTeamStore } from "@/lib/store";
@@ -12,11 +13,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const load = useTeamStore((s) => s.load);
   const error = useTeamStore((s) => s.error);
   const appRole = useTeamStore((s) => s.appRole);
+  const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
+  const [initializationError, setInitializationError] = useState<string | null>(null);
   const isPublicPage = pathname === "/" || pathname === "/login";
 
   useEffect(() => {
     if (!supabase) return;
     const client = supabase;
+    let isMounted = true;
     let channel: ReturnType<typeof client.channel> | null = null;
 
     const redirectIfLoggedOut = (hasSession: boolean) => {
@@ -25,22 +29,43 @@ export function AppShell({ children }: { children: ReactNode }) {
       }
     };
 
-    client.auth.getSession().then(async ({ data }) => {
-      redirectIfLoggedOut(!!data.session);
-      if (!data.session) return;
-      await load();
-      channel = client
-        .channel("equipes-temps-reel")
-        .on("postgres_changes", { event: "*", schema: "public", table: "membres" }, () => load())
-        .on("postgres_changes", { event: "*", schema: "public", table: "pointages" }, () => load())
-        .subscribe();
-    });
+    setIsInitializing(true);
+    setInitializationError(null);
+
+    const initialize = async () => {
+      try {
+        const { data, error: sessionError } = await client.auth.getSession();
+        if (sessionError) throw sessionError;
+        redirectIfLoggedOut(!!data.session);
+        if (!data.session) return;
+        await load();
+        if (!isMounted) return;
+        channel = client
+          .channel("equipes-temps-reel")
+          .on("postgres_changes", { event: "*", schema: "public", table: "membres" }, () => load())
+          .on("postgres_changes", { event: "*", schema: "public", table: "pointages" }, () => load())
+          .subscribe();
+      } catch (initializationError) {
+        if (isMounted) {
+          setInitializationError(
+            initializationError instanceof Error
+              ? initializationError.message
+              : String(initializationError),
+          );
+        }
+      } finally {
+        if (isMounted) setIsInitializing(false);
+      }
+    };
+
+    void initialize();
 
     const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
       redirectIfLoggedOut(!!session);
     });
 
     return () => {
+      isMounted = false;
       sub.subscription.unsubscribe();
       if (channel) client.removeChannel(channel);
     };
@@ -49,6 +74,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   if (isPublicPage) {
     return <main className="flex-1 min-w-0">{children}</main>;
   }
+
+  if (isInitializing) return <BrandLoader />;
 
   if (appRole === "en_attente") {
     return (
@@ -77,9 +104,9 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen">
       <Sidebar />
       <main className="motion-fade-in flex-1 min-w-0">
-        {error && (
+        {(initializationError || error) && (
           <div className="border-b border-red-200 bg-red-50 px-8 py-3 text-sm text-red-700">
-            Erreur de synchronisation : {error}
+            Erreur de synchronisation : {initializationError || error}
           </div>
         )}
         {children}
