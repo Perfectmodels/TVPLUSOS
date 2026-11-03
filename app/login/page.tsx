@@ -18,13 +18,28 @@ export default function LoginPage() {
     if (!supabase) return;
     setPending(true);
     setError(null);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    setPending(false);
-    if (error) {
-      setError("E-mail ou mot de passe incorrect.");
-      return;
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setError(
+          error.message === "Email not confirmed"
+            ? "Confirmez votre adresse e-mail avant de vous connecter."
+            : error.message === "Invalid login credentials"
+              ? "E-mail ou mot de passe incorrect."
+              : error.message,
+        );
+        return;
+      }
+      router.replace("/equipes");
+    } catch (loginError) {
+      setError(
+        loginError instanceof Error
+          ? `Connexion impossible : ${loginError.message}`
+          : "Une erreur inattendue a empêché la connexion.",
+      );
+    } finally {
+      setPending(false);
     }
-    router.replace("/");
   };
 
   return (
