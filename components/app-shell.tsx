@@ -24,9 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     let channel: ReturnType<typeof client.channel> | null = null;
 
     const redirectIfLoggedOut = (hasSession: boolean) => {
-      if (!hasSession && !isPublicPage) {
-        router.replace("/login");
-      }
+      if (!hasSession && !isPublicPage) router.replace("/login");
     };
 
     setIsInitializing(true);
@@ -46,39 +44,25 @@ export function AppShell({ children }: { children: ReactNode }) {
           .on("postgres_changes", { event: "*", schema: "public", table: "pointages" }, () => load())
           .subscribe();
       } catch (initializationError) {
-        if (isMounted) {
-          setInitializationError(
-            initializationError instanceof Error
-              ? initializationError.message
-              : String(initializationError),
-          );
-        }
+        if (isMounted) setInitializationError(
+          initializationError instanceof Error ? initializationError.message : String(initializationError),
+        );
       } finally {
         if (isMounted) setIsInitializing(false);
       }
     };
 
     void initialize();
-
     const { data: sub } = client.auth.onAuthStateChange((event, session) => {
       redirectIfLoggedOut(!!session);
       if (event === "SIGNED_IN" && session) {
         setIsInitializing(true);
         setInitializationError(null);
-        void Promise.resolve()
-          .then(load)
-          .catch((initializationError: unknown) => {
-            if (isMounted) {
-              setInitializationError(
-                initializationError instanceof Error
-                  ? initializationError.message
-                  : String(initializationError),
-              );
-            }
-          })
-          .finally(() => {
-            if (isMounted) setIsInitializing(false);
-          });
+        void Promise.resolve().then(load).catch((initializationError: unknown) => {
+          if (isMounted) setInitializationError(
+            initializationError instanceof Error ? initializationError.message : String(initializationError),
+          );
+        }).finally(() => { if (isMounted) setIsInitializing(false); });
       }
     });
 
@@ -89,28 +73,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [isPublicPage, load, router]);
 
-  if (isPublicPage) {
-    return <main className="flex-1 min-w-0">{children}</main>;
-  }
-
+  if (isPublicPage) return <main className="min-w-0 w-full flex-1">{children}</main>;
   if (isInitializing) return <BrandLoader />;
 
   if (appRole === "en_attente") {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-navy p-6">
-        <div className="max-w-md rounded-card bg-white p-8 text-center shadow-xl">
+      <div className="flex min-h-screen items-center justify-center bg-navy p-4 sm:p-6">
+        <div className="w-full max-w-md rounded-card bg-white p-5 text-center shadow-xl sm:p-8">
           <div className="text-xl font-black tracking-tight text-navy">Compte en attente</div>
           <p className="mt-3 text-sm text-slate-600">
             Votre compte a bien été créé. Un administrateur doit valider votre accès avant
             que vous puissiez utiliser TV+ OS.
           </p>
-          <button
-            onClick={async () => {
-              await supabase?.auth.signOut();
-              router.replace("/login");
-            }}
-            className="mt-6 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50"
-          >
+          <button onClick={async () => { await supabase?.auth.signOut(); router.replace("/login"); }}
+            className="mt-6 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50">
             Se déconnecter
           </button>
         </div>
@@ -119,11 +95,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen w-full min-w-0">
       <Sidebar />
-      <main className="motion-fade-in flex-1 min-w-0">
+      <main className="motion-fade-in min-h-screen min-w-0 w-full flex-1 overflow-x-clip">
         {(initializationError || error) && (
-          <div className="border-b border-red-200 bg-red-50 px-8 py-3 text-sm text-red-700">
+          <div className="break-anywhere border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:px-8">
             Erreur de synchronisation : {initializationError || error}
           </div>
         )}
