@@ -2,129 +2,114 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  background: #f5f7fb;
-  color: #0a1931;
+:root {
+  color-scheme: light;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 html {
   scroll-behavior: smooth;
+  width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  background: #f5f7fb;
+  color: #0a1931;
+  width: 100%;
+  min-width: 320px;
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+img, video, canvas, svg {
+  max-width: 100%;
+}
+
+button, input, select, textarea {
+  font: inherit;
+}
+
+input, select, textarea {
+  max-width: 100%;
+  min-width: 0;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+main, section, article, aside, form {
+  min-width: 0;
 }
 
 @keyframes motion-rise-in {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 20px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
+  from { opacity: 0; transform: translate3d(0, 20px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
 }
-
 @keyframes motion-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
-
 @keyframes motion-float {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0);
-  }
-  50% {
-    transform: translate3d(0, -8px, 0);
-  }
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(0, -8px, 0); }
 }
-
 @keyframes motion-glow {
-  0%,
-  100% {
-    opacity: 0.35;
-    transform: scale(0.96);
-  }
-  50% {
-    opacity: 0.65;
-    transform: scale(1.04);
-  }
+  0%, 100% { opacity: 0.35; transform: scale(0.96); }
+  50% { opacity: 0.65; transform: scale(1.04); }
 }
 
-.motion-rise-in {
-  animation: motion-rise-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-}
-
-.motion-fade-in {
-  animation: motion-fade-in 800ms ease-out both;
-}
-
-.motion-delay-1 {
-  animation-delay: 100ms;
-}
-
-.motion-delay-2 {
-  animation-delay: 200ms;
-}
-
-.motion-delay-3 {
-  animation-delay: 300ms;
-}
-
-.motion-delay-4 {
-  animation-delay: 400ms;
-}
-
-.motion-float {
-  animation: motion-float 7s ease-in-out infinite;
-}
-
-.motion-glow {
-  animation: motion-glow 8s ease-in-out infinite;
-}
-
+.motion-rise-in { animation: motion-rise-in 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.motion-fade-in { animation: motion-fade-in 800ms ease-out both; }
+.motion-delay-1 { animation-delay: 100ms; }
+.motion-delay-2 { animation-delay: 200ms; }
+.motion-delay-3 { animation-delay: 300ms; }
+.motion-delay-4 { animation-delay: 400ms; }
+.motion-float { animation: motion-float 7s ease-in-out infinite; }
+.motion-glow { animation: motion-glow 8s ease-in-out infinite; }
 .motion-card {
-  transition:
-    transform 350ms cubic-bezier(0.2, 0.7, 0.2, 1),
-    border-color 350ms ease,
-    background-color 350ms ease,
-    box-shadow 350ms ease;
+  transition: transform 350ms cubic-bezier(0.2, 0.7, 0.2, 1), border-color 350ms ease,
+    background-color 350ms ease, box-shadow 350ms ease;
 }
-
-.motion-card:hover {
-  transform: translateY(-4px);
-}
-
+.motion-card:hover { transform: translateY(-4px); }
 .motion-control {
-  transition:
-    transform 220ms ease,
-    background-color 220ms ease,
-    border-color 220ms ease,
-    box-shadow 220ms ease,
-    color 220ms ease;
+  transition: transform 220ms ease, background-color 220ms ease, border-color 220ms ease,
+    box-shadow 220ms ease, color 220ms ease;
 }
+.motion-control:active { transform: scale(0.98); }
+.motion-nav-link { transition: transform 220ms ease, color 220ms ease, background-color 220ms ease; }
+.motion-nav-link:hover { transform: translateX(3px); }
 
-.motion-control:active {
-  transform: scale(0.98);
+/* Tables remain readable without forcing the entire page wider than the screen. */
+.table-scroll, .overflow-x-auto {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
 }
-
-.motion-nav-link {
-  transition:
-    transform 220ms ease,
-    color 220ms ease,
-    background-color 220ms ease;
+.table-scroll table, .overflow-x-auto table {
+  min-width: 620px;
 }
+.break-anywhere { overflow-wrap: anywhere; word-break: break-word; }
 
-.motion-nav-link:hover {
-  transform: translateX(3px);
+@media (max-width: 767px) {
+  body { font-size: 15px; }
+  .motion-float, .motion-glow { animation: none; }
+  .motion-card:hover, .motion-nav-link:hover { transform: none; }
+  input, select, textarea { font-size: 16px; }
+  button, a { touch-action: manipulation; }
+  .mobile-page-gutter { padding-left: 1rem !important; padding-right: 1rem !important; }
+  .mobile-stack { flex-direction: column !important; align-items: stretch !important; }
+  .mobile-full { width: 100% !important; }
+  .overflow-x-auto { margin-right: -1rem; padding-right: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
