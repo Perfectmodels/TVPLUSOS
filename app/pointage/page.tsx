@@ -43,15 +43,15 @@ export default function PointagePage() {
         }
       />
 
-      <div className="space-y-6 p-8">
-        <div className="grid gap-4 md:grid-cols-4">
+      <div className="mobile-content space-y-6 p-8">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard label="Effectif actif" value={visibles.length} />
           <KpiCard label="Présents" value={count("present")} tone="live" />
           <KpiCard label="Absents" value={count("absent")} tone="rec" />
           <KpiCard label="Partis" value={count("parti")} hint={`${count("conge")} en congé`} />
         </div>
 
-        <div className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+        <div className="table-scroll overflow-x-auto rounded-card border border-slate-200 bg-white shadow-sm">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
               <tr>
@@ -74,12 +74,10 @@ export default function PointagePage() {
                     <td className="px-5 py-3 font-mono text-slate-700">{p?.arrivee ?? "—"}</td>
                     <td className="px-5 py-3 font-mono text-slate-700">{p?.depart ?? "—"}</td>
                     <td className="px-5 py-3">
-                      <span
-                        className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
-                          PRESENCE_STYLE[presence].className,
-                        )}
-                      >
+                      <span className={cn(
+                        "rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
+                        PRESENCE_STYLE[presence].className,
+                      )}>
                         {PRESENCE_STYLE[presence].label}
                       </span>
                     </td>
@@ -88,14 +86,14 @@ export default function PointagePage() {
                         <button
                           disabled={!!p?.arrivee}
                           onClick={() => pointer(m.id, "arrivee")}
-                          className="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-navy-3 disabled:opacity-40"
+                          className="min-h-10 rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy-3 disabled:opacity-40"
                         >
                           Arrivée
                         </button>
                         <button
                           disabled={!p?.arrivee || !!p?.depart}
                           onClick={() => pointer(m.id, "depart")}
-                          className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-navy hover:bg-slate-50 disabled:opacity-40"
+                          className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50 disabled:opacity-40"
                         >
                           Départ
                         </button>
