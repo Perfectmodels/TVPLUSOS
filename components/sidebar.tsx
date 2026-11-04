@@ -1,12 +1,10 @@
 "use client";
 
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import {
-  canAccessGuestStation,
-  canAccessProductionModule,
-} from "@/lib/production";
+import { canAccessGuestStation, canAccessProductionModule } from "@/lib/production";
 import { ROLES } from "@/lib/roles";
 import { supabase } from "@/lib/supabase";
 import { useTeamStore } from "@/lib/store";
@@ -15,6 +13,7 @@ import { cn } from "@/lib/utils";
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const [mobileOpen, setMobileOpen] = useState(false);
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetier = useTeamStore((state) => state.roleMetier);
   const modules = [
@@ -31,128 +30,95 @@ export function Sidebar() {
     router.replace("/login");
   };
 
-  const linkClass = (active: boolean) =>
-    cn(
-      "motion-nav-link block rounded-lg px-3 py-2 text-sm",
-      active
-        ? "bg-navy-3 font-semibold text-white"
-        : "text-slate-300 hover:bg-navy-2 hover:text-white",
-    );
+  const linkClass = (active: boolean) => cn(
+    "motion-nav-link block min-h-11 rounded-lg px-3 py-3 text-sm",
+    active ? "bg-navy-3 font-semibold text-white" : "text-slate-300 hover:bg-navy-2 hover:text-white",
+  );
 
-  return (
-    <aside className="sticky top-0 flex h-screen w-[280px] shrink-0 flex-col overflow-y-auto bg-navy p-5 text-white">
-      <div className="mb-8">
-        <div className="flex items-center gap-3">
-          <Image
-            src="/logo-tvplus.png"
-            alt="TV+ Afrique"
-            width={52}
-            height={54}
-            priority
-            className="h-12 w-12 object-contain"
-          />
-          <div>
-            <div className="text-2xl font-black tracking-tight">TV+ OS</div>
-            <div className="mt-1 text-[11px] uppercase tracking-widest text-slate-400">
-              Groupe TV+ Afrique
-            </div>
-          </div>
-        </div>
-      </div>
-
+  const navigation = (
+    <>
       <nav className="space-y-1">
-        {modules
-          .filter((item) => canAccessProductionModule(appRole, roleMetier, item.key))
-          .map((item) => (
-          <Link
-            key={item.key}
-            href={item.href}
-            className={linkClass(pathname === item.href)}
-          >
-            {item.label}
-          </Link>
+        {modules.filter((item) => canAccessProductionModule(appRole, roleMetier, item.key)).map((item) => (
+          <Link key={item.key} href={item.href} onClick={() => setMobileOpen(false)}
+            className={linkClass(pathname === item.href)}>{item.label}</Link>
         ))}
       </nav>
 
-      {canUseTeamTools && (
-        <>
-          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-            Équipes
-          </div>
-          <nav className="space-y-1">
-            <Link href="/equipes" className={linkClass(pathname === "/equipes")}>
-              Toutes les équipes
-            </Link>
-            <Link href="/pointage" className={linkClass(pathname === "/pointage")}>
-              Système de pointage
-            </Link>
-          </nav>
-        </>
-      )}
+      {canUseTeamTools && <>
+        <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Équipes</div>
+        <nav className="space-y-1">
+          <Link href="/equipes" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/equipes")}>Toutes les équipes</Link>
+          <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}>Système de pointage</Link>
+        </nav>
+      </>}
 
-      {(canAccessGuestStation(appRole, roleMetier, "accueil") ||
-        canAccessGuestStation(appRole, roleMetier, "maquillage") ||
-        canAccessGuestStation(appRole, roleMetier, "plateau")) && (
-        <>
-          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-            Postes invités
-          </div>
-          <nav className="space-y-1">
-            {(["accueil", "maquillage", "plateau"] as const)
-              .filter((station) => canAccessGuestStation(appRole, roleMetier, station))
-              .map((station) => (
-                <Link
-                  key={station}
-                  href={`/production/scanner/${station}`}
-                  className={linkClass(pathname === `/production/scanner/${station}`)}
-                >
-                  Scanner · {station[0].toLocaleUpperCase("fr") + station.slice(1)}
-                </Link>
-              ))}
-          </nav>
-        </>
-      )}
+      {(canAccessGuestStation(appRole, roleMetier, "accueil") || canAccessGuestStation(appRole, roleMetier, "maquillage") || canAccessGuestStation(appRole, roleMetier, "plateau")) && <>
+        <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Postes invités</div>
+        <nav className="space-y-1">
+          {(["accueil", "maquillage", "plateau"] as const).filter((station) => canAccessGuestStation(appRole, roleMetier, station)).map((station) => (
+            <Link key={station} href={`/production/scanner/${station}`} onClick={() => setMobileOpen(false)}
+              className={linkClass(pathname === `/production/scanner/${station}`)}>Scanner · {station[0].toLocaleUpperCase("fr") + station.slice(1)}</Link>
+          ))}
+        </nav>
+      </>}
 
-      {appRole === "admin" && (
-        <>
-          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-            Administration
-          </div>
-          <nav className="space-y-1">
-            <Link href="/admin" className={linkClass(pathname === "/admin")}>
-              Gestion des accès
-            </Link>
-          </nav>
-        </>
-      )}
+      {appRole === "admin" && <>
+        <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Administration</div>
+        <nav className="space-y-1">
+          <Link href="/admin" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/admin")}>Gestion des accès</Link>
+        </nav>
+      </>}
 
-      {roleMetier && (
-        <>
-          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-            Mon espace métier
-          </div>
-          <nav className="space-y-1">
-            {ROLES.filter((role) => role.key === roleMetier).map((r) => (
-              <Link
-                key={r.key}
-                href={`/roles/${r.key}`}
-                className={linkClass(pathname === `/roles/${r.key}`)}
-              >
-                {r.label}
-              </Link>
-            ))}
-          </nav>
-        </>
-      )}
+      {roleMetier && <>
+        <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Mon espace métier</div>
+        <nav className="space-y-1">
+          {ROLES.filter((role) => role.key === roleMetier).map((r) => (
+            <Link key={r.key} href={`/roles/${r.key}`} onClick={() => setMobileOpen(false)}
+              className={linkClass(pathname === `/roles/${r.key}`)}>{r.label}</Link>
+          ))}
+        </nav>
+      </>}
+    </>
+  );
 
-      {supabase && (
-        <button
-          onClick={logout}
-          className="mt-auto pt-8 text-left text-sm text-slate-400 hover:text-white"
-        >
-          Se déconnecter
+  return (
+    <>
+      <div className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
+          <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={36} height={38} priority className="h-9 w-9 object-contain" />
+          <span className="truncate text-base font-black tracking-tight text-navy">TV+ OS</span>
+        </Link>
+        <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+          aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}
+          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl text-navy">
+          {mobileOpen ? "×" : "☰"}
         </button>
-      )}
-    </aside>
+      </div>
+
+      {mobileOpen && <button type="button" aria-label="Fermer le menu" onClick={() => setMobileOpen(false)}
+        className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" />}
+
+      <aside className={cn(
+        "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(86vw,300px)] shrink-0 flex-col overflow-y-auto overscroll-contain bg-navy p-5 text-white shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:w-[280px] md:translate-x-0 md:shadow-none",
+        mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
+      )}>
+        <div className="mb-8 flex items-center justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={52} height={54} priority className="h-12 w-12 object-contain" />
+            <div className="min-w-0">
+              <div className="text-2xl font-black tracking-tight">TV+ OS</div>
+              <div className="mt-1 text-[11px] uppercase tracking-widest text-slate-400">Groupe TV+ Afrique</div>
+            </div>
+          </div>
+          <button type="button" onClick={() => setMobileOpen(false)} aria-label="Fermer le menu"
+            className="ml-2 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xl text-slate-300 hover:bg-white/10 md:hidden">×</button>
+        </div>
+
+        {navigation}
+
+        {supabase && <button onClick={logout}
+          className="mt-auto min-h-11 pt-8 text-left text-sm text-slate-400 hover:text-white">Se déconnecter</button>}
+      </aside>
+    </>
   );
 }
