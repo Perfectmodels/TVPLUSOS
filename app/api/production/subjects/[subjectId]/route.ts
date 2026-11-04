@@ -1,0 +1,232 @@
+import { NextResponse } from "next/server";
+import { authorizeProduction } from "@/lib/admin-api";
+import { isSubjectType, isSubjectWorkflow } from "@/lib/production";
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseGuests(value: unknown): string[] | null {
+  if (
+    !Array.isArray(value) ||
+    value.length > 10 ||
+    !value.every((guest) => typeof guest === "string" && guest.trim().length <= 120)
+  ) {
+    return null;
+  }
+  return value.map((guest) => guest.trim()).filter(Boolean);
+}
+
+function isIsoTimestamp(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    /^\d{4}-\d{2}-\d{2}T/.test(value) &&
+    Number.isFinite(Date.parse(value))
+  );
+}
+
+export async function PATCH(
+  request: Request,
+  { params }: { params: { subjectId: string } },
+) {
+  const authorization = await authorizeProduction(request, ["writing", "timeline", "presenter"]);
+  if ("response" in authorization) return authorization.response;
+  if (!UUID.test(params.subjectId)) {
+    return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
+  }
+  if (!isRecord(body) || !Object.keys(body).length) {
+    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
+  }
+
+  const isEditor =
+    authorization.appRole === "admin" ||
+    authorization.roleMetier === "directeur_information" ||
+    authorization.roleMetier === "redacteur_en_chef";
+  const isPresenter = authorization.roleMetier === "presentateur" && !isEditor;
+  const isJournalist = authorization.roleMetier === "journaliste" && !isEditor;
+  const allowedKeys = isPresenter
+    ? new Set(["script", "studioNotes", "presenterReady"])
+    : isJournalist
+      ? new Set(["angle", "workflowState"])
+      : new Set([
+          "title",
+          "angle",
+          "showName",
+          "subjectType",
+          "jriId",
+          "workflowState",
+          "broadcastAt",
+          "durationSeconds",
+          "guestNames",
+          "script",
+          "studioNotes",
+          "presenterReady",
+          "position",
+        ]);
+  if (Object.keys(body).some((key) => !allowedKeys.has(key))) {
+    return NextResponse.json(
+      { error: "Vous ne pouvez pas modifier ces champs dans votre espace." },
+      { status: 403 },
+    );
+  }
+
+  const { data: current, error: currentError } = await authorization.client
+    .from("production_subjects")
+    .select("id, jri_id")
+    .eq("id", params.subjectId)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (currentError) return NextResponse.json({ error: currentError.message }, { status: 500 });
+  if (!current) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+  if (isJournalist && current.jri_id !== authorization.userId) {
+    return NextResponse.json({ error: "Ce sujet ne vous est pas affecté." }, { status: 403 });
+  }
+
+  const changes: Record<string, unknown> = {
+    updated_by: authorization.userId,
+    updated_at: new Date().toISOString(),
+  };
+  const textFields: Record<string, { column: string; max: number; required?: boolean }> = {
+    title: { column: "title", max: 180, required: true },
+    angle: { column: "angle", max: 1000 },
+    showName: { column: "show_name", max: 120 },
+    script: { column: "script", max: 12000 },
+    studioNotes: { column: "studio_notes", max: 4000 },
+  };
+  for (const [field, config] of Object.entries(textFields)) {
+    if (body[field] === undefined) continue;
+    if (
+      typeof body[field] !== "string" ||
+      body[field].length > config.max ||
+      (config.required && !body[field].trim())
+    ) {
+      return NextResponse.json({ error: `Le champ ${field} est invalide.` }, { status: 400 });
+    }
+    changes[config.column] = body[field].trim();
+  }
+
+  if (body.subjectType !== undefined) {
+    if (!isSubjectType(body.subjectType)) {
+      return NextResponse.json({ error: "Le type de sujet est invalide." }, { status: 400 });
+    }
+    changes.subject_type = body.subjectType;
+  }
+  if (body.workflowState !== undefined) {
+    if (!isSubjectWorkflow(body.workflowState)) {
+      return NextResponse.json({ error: "L’étape de workflow est invalide." }, { status: 400 });
+    }
+    changes.workflow_state = body.workflowState;
+  }
+  if (body.jriId !== undefined) {
+    if (body.jriId !== null && (typeof body.jriId !== "string" || !UUID.test(body.jriId))) {
+      return NextResponse.json({ error: "Le JRI sélectionné est invalide." }, { status: 400 });
+    }
+    if (typeof body.jriId === "string") {
+      const { data: jri, error } = await authorization.client
+        .from("profiles")
+        .select("id")
+        .eq("id", body.jriId)
+        .eq("role_metier", "journaliste")
+        .maybeSingle();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (!jri) {
+        return NextResponse.json({ error: "Le JRI sélectionné est invalide." }, { status: 400 });
+      }
+    }
+    changes.jri_id = body.jriId;
+  }
+  if (body.broadcastAt !== undefined) {
+    if (body.broadcastAt !== null && !isIsoTimestamp(body.broadcastAt)) {
+      return NextResponse.json({ error: "L’heure de diffusion est invalide." }, { status: 400 });
+    }
+    changes.broadcast_at = body.broadcastAt;
+  }
+  if (body.durationSeconds !== undefined) {
+    if (
+      !Number.isInteger(body.durationSeconds) ||
+      (body.durationSeconds as number) < 0 ||
+      (body.durationSeconds as number) > 86400
+    ) {
+      return NextResponse.json({ error: "La durée du sujet est invalide." }, { status: 400 });
+    }
+    changes.duration_seconds = body.durationSeconds;
+  }
+  if (body.guestNames !== undefined) {
+    const guests = parseGuests(body.guestNames);
+    if (!guests) return NextResponse.json({ error: "La liste des invités est invalide." }, { status: 400 });
+    changes.guest_names = guests;
+  }
+  if (body.presenterReady !== undefined) {
+    if (typeof body.presenterReady !== "boolean") {
+      return NextResponse.json({ error: "Le statut de préparation plateau est invalide." }, { status: 400 });
+    }
+    changes.presenter_ready = body.presenterReady;
+  }
+  if (body.position !== undefined) {
+    if (!Number.isInteger(body.position) || (body.position as number) < 0) {
+      return NextResponse.json({ error: "La position dans le conducteur est invalide." }, { status: 400 });
+    }
+    changes.position = body.position;
+  }
+
+  const { data, error } = await authorization.client
+    .from("production_subjects")
+    .update(changes)
+    .eq("id", params.subjectId)
+    .is("archived_at", null)
+    .select(
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, presenter_ready, position, created_at, updated_at",
+    )
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+
+  let jriName: string | null = null;
+  if (data.jri_id) {
+    const { data: jri, error: jriError } = await authorization.client
+      .from("profiles")
+      .select("nom")
+      .eq("id", data.jri_id)
+      .maybeSingle();
+    if (jriError) {
+      return NextResponse.json(
+        { error: `Sujet modifié, mais le nom du JRI n’a pas pu être lu : ${jriError.message}` },
+        { status: 500 },
+      );
+    }
+    jriName = jri?.nom ?? null;
+  }
+  return NextResponse.json({ subject: { ...data, jri_name: jriName } });
+}
+
+export async function DELETE(
+  request: Request,
+  { params }: { params: { subjectId: string } },
+) {
+  const authorization = await authorizeProduction(request, "writing");
+  if ("response" in authorization) return authorization.response;
+  if (!UUID.test(params.subjectId)) {
+    return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+  }
+
+  const { data, error } = await authorization.client
+    .from("production_subjects")
+    .update({ archived_at: new Date().toISOString(), updated_by: authorization.userId })
+    .eq("id", params.subjectId)
+    .is("archived_at", null)
+    .select("id")
+    .maybeSingle();
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (!data) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+  return NextResponse.json({ archived: true });
+}

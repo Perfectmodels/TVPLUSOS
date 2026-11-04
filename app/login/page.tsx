@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { isRoleKey } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -19,7 +20,7 @@ export default function LoginPage() {
     setPending(true);
     setError(null);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
         setError(
           error.message === "Email not confirmed"
@@ -30,7 +31,28 @@ export default function LoginPage() {
         );
         return;
       }
-      router.replace("/equipes");
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("role, role_metier")
+        .eq("id", data.user.id)
+        .single();
+      if (profileError) {
+        await supabase.auth.signOut();
+        setError(`Connexion impossible : profil utilisateur indisponible (${profileError.message}).`);
+        return;
+      }
+      router.replace(
+        profile.role === "admin"
+          ? "/dashboard"
+          : profile.role_metier === "directeur_information" ||
+              profile.role_metier === "redacteur_en_chef"
+            ? "/dashboard"
+            : profile.role_metier === "presentateur"
+              ? "/production/presentateur"
+              : isRoleKey(profile.role_metier)
+                ? `/roles/${profile.role_metier}`
+            : "/equipes",
+      );
     } catch (loginError) {
       setError(
         loginError instanceof Error

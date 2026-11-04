@@ -3,19 +3,28 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import {
+  canAccessGuestStation,
+  canAccessProductionModule,
+} from "@/lib/production";
 import { ROLES } from "@/lib/roles";
 import { supabase } from "@/lib/supabase";
+import { useTeamStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-
-const NAV = [
-  { href: "/", label: "Vue d'ensemble" },
-  { href: "/equipes", label: "Toutes les équipes" },
-  { href: "/pointage", label: "Système de pointage" },
-];
 
 export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
+  const appRole = useTeamStore((state) => state.appRole);
+  const roleMetier = useTeamStore((state) => state.roleMetier);
+  const modules = [
+    { key: "overview", href: "/dashboard", label: "Tableau de bord" },
+    { key: "writing", href: "/production/conducteurs", label: "Conducteur · Rédaction" },
+    { key: "timeline", href: "/production/edition", label: "Timeline · Chef d’édition" },
+    { key: "presenter", href: "/production/presentateur", label: "Conducteur · Présentateur" },
+    { key: "guests", href: "/production/invites", label: "Parcours invités" },
+  ] as const;
+  const canUseTeamTools = appRole === "admin" || appRole === "rh" || appRole === "pointeur";
 
   const logout = async () => {
     await supabase?.auth.signOut();
@@ -52,9 +61,11 @@ export function Sidebar() {
       </div>
 
       <nav className="space-y-1">
-        {NAV.map((item) => (
+        {modules
+          .filter((item) => canAccessProductionModule(appRole, roleMetier, item.key))
+          .map((item) => (
           <Link
-            key={item.href}
+            key={item.key}
             href={item.href}
             className={linkClass(pathname === item.href)}
           >
@@ -63,20 +74,76 @@ export function Sidebar() {
         ))}
       </nav>
 
-      <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-        Tableaux par rôle
-      </div>
-      <nav className="space-y-1">
-        {ROLES.map((r) => (
-          <Link
-            key={r.key}
-            href={`/roles/${r.key}`}
-            className={linkClass(pathname === `/roles/${r.key}`)}
-          >
-            {r.label}
-          </Link>
-        ))}
-      </nav>
+      {canUseTeamTools && (
+        <>
+          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+            Équipes
+          </div>
+          <nav className="space-y-1">
+            <Link href="/equipes" className={linkClass(pathname === "/equipes")}>
+              Toutes les équipes
+            </Link>
+            <Link href="/pointage" className={linkClass(pathname === "/pointage")}>
+              Système de pointage
+            </Link>
+          </nav>
+        </>
+      )}
+
+      {(canAccessGuestStation(appRole, roleMetier, "accueil") ||
+        canAccessGuestStation(appRole, roleMetier, "maquillage") ||
+        canAccessGuestStation(appRole, roleMetier, "plateau")) && (
+        <>
+          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+            Postes invités
+          </div>
+          <nav className="space-y-1">
+            {(["accueil", "maquillage", "plateau"] as const)
+              .filter((station) => canAccessGuestStation(appRole, roleMetier, station))
+              .map((station) => (
+                <Link
+                  key={station}
+                  href={`/production/scanner/${station}`}
+                  className={linkClass(pathname === `/production/scanner/${station}`)}
+                >
+                  Scanner · {station[0].toLocaleUpperCase("fr") + station.slice(1)}
+                </Link>
+              ))}
+          </nav>
+        </>
+      )}
+
+      {appRole === "admin" && (
+        <>
+          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+            Administration
+          </div>
+          <nav className="space-y-1">
+            <Link href="/admin" className={linkClass(pathname === "/admin")}>
+              Gestion des accès
+            </Link>
+          </nav>
+        </>
+      )}
+
+      {roleMetier && (
+        <>
+          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
+            Mon espace métier
+          </div>
+          <nav className="space-y-1">
+            {ROLES.filter((role) => role.key === roleMetier).map((r) => (
+              <Link
+                key={r.key}
+                href={`/roles/${r.key}`}
+                className={linkClass(pathname === `/roles/${r.key}`)}
+              >
+                {r.label}
+              </Link>
+            ))}
+          </nav>
+        </>
+      )}
 
       {supabase && (
         <button

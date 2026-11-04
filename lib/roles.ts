@@ -77,6 +77,27 @@ export const ROLES: RoleConfig[] = [
     },
   },
   {
+    key: "journaliste",
+    label: "Journalistes (JRI)",
+    description:
+      "Préparation des reportages, interviews et séquences confiés par la rédaction.",
+    missions: [
+      "Préparer les sujets et vérifier les sources",
+      "Renseigner l’avancement des séquences",
+      "Transmettre les éléments au conducteur",
+    ],
+    indicateurs: [
+      { label: "Sujets qui me sont confiés", value: "À jour" },
+      { label: "Prochaine échéance", value: "À venir" },
+    ],
+    dashboard: {
+      agendaTitle: "Mes sujets",
+      focusTitle: "Préparation des séquences",
+      agenda: [],
+      focus: [],
+    },
+  },
+  {
     key: "community_manager",
     label: "Community manager",
     description:

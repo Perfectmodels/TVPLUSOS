@@ -1,0 +1,207 @@
+import { NextResponse } from "next/server";
+import { isAppRole, isRoleKey, type AppRole, type RoleKey } from "@/lib/types";
+import { authorizeAdmin } from "@/lib/admin-api";
+
+const PAGE_SIZE = 50;
+
+type ProfileRow = {
+  id: string;
+  nom: string;
+  role: AppRole;
+  role_metier: RoleKey | null;
+  created_at: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+export async function GET(request: Request) {
+  const authorization = await authorizeAdmin(request);
+  if ("response" in authorization) return authorization.response;
+
+  const { searchParams } = new URL(request.url);
+  const requestedPage = Number(searchParams.get("page") ?? "1");
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+
+  try {
+    const { data, error } = await authorization.client.auth.admin.listUsers({
+      page,
+      perPage: PAGE_SIZE,
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 502 });
+    }
+
+    const ids = data.users.map((user) => user.id);
+    const profilesResult = ids.length
+      ? await authorization.client
+          .from("profiles")
+          .select("id, nom, role, role_metier, created_at")
+          .in("id", ids)
+      : { data: [], error: null };
+
+    if (profilesResult.error) {
+      return NextResponse.json({ error: profilesResult.error.message }, { status: 500 });
+    }
+
+    const profiles = new Map(
+      ((profilesResult.data ?? []) as ProfileRow[]).map((profile) => [profile.id, profile]),
+    );
+    const accounts = data.users.map((user) => {
+      const profile = profiles.get(user.id);
+      return {
+        id: user.id,
+        email: user.email ?? "",
+        nom:
+          profile?.nom ||
+          (typeof user.user_metadata?.nom === "string" ? user.user_metadata.nom : ""),
+        role: profile?.role ?? "en_attente",
+        roleMetier: profile?.role_metier ?? null,
+        createdAt: profile?.created_at ?? user.created_at,
+        emailConfirmedAt: user.email_confirmed_at ?? null,
+      };
+    });
+
+    return NextResponse.json({
+      accounts,
+      page,
+      hasMore: data.nextPage !== null,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? `Impossible de charger les comptes : ${error.message}`
+            : "Impossible de charger les comptes.",
+      },
+      { status: 502 },
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  const authorization = await authorizeAdmin(request);
+  if ("response" in authorization) return authorization.response;
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
+  }
+  if (!isRecord(body)) {
+    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
+  }
+
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const nom = typeof body.nom === "string" ? body.nom.trim() : "";
+  const roleMetier: RoleKey | null =
+    body.roleMetier === null
+      ? null
+      : isRoleKey(body.roleMetier)
+        ? body.roleMetier
+        : null;
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json({ error: "Saisissez une adresse e-mail valide." }, { status: 400 });
+  }
+  if (!nom || nom.length > 120) {
+    return NextResponse.json(
+      { error: "Le nom est obligatoire et ne doit pas dépasser 120 caractères." },
+      { status: 400 },
+    );
+  }
+  if (!isAppRole(body.role)) {
+    return NextResponse.json({ error: "Le rôle sélectionné est invalide." }, { status: 400 });
+  }
+  if (
+    body.roleMetier !== undefined &&
+    body.roleMetier !== null &&
+    !isRoleKey(body.roleMetier)
+  ) {
+    return NextResponse.json({ error: "Le métier sélectionné est invalide." }, { status: 400 });
+  }
+  if (body.role === "admin" && roleMetier) {
+    return NextResponse.json(
+      { error: "Le compte administrateur est distinct des espaces métier." },
+      { status: 400 },
+    );
+  }
+  if (body.role !== "admin" && body.role !== "en_attente" && !roleMetier) {
+    return NextResponse.json(
+      { error: "Attribuez un métier à chaque compte non administrateur." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const { data, error } = await authorization.client.auth.admin.inviteUserByEmail(email, {
+      data: { nom },
+    });
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    if (!data.user) {
+      return NextResponse.json(
+        { error: "Supabase n’a pas retourné le compte invité." },
+        { status: 502 },
+      );
+    }
+
+    const { data: profile, error: profileError } = await authorization.client
+      .from("profiles")
+      .update({
+        nom,
+        role: body.role,
+        role_metier: roleMetier,
+        modified_by: authorization.userId,
+      })
+      .eq("id", data.user.id)
+      .select("id, nom, role, role_metier, created_at")
+      .single();
+
+    if (profileError) {
+      let rollbackError: string | null = null;
+      try {
+        const rollback = await authorization.client.auth.admin.deleteUser(data.user.id);
+        rollbackError = rollback.error?.message ?? null;
+      } catch (error) {
+        rollbackError = error instanceof Error ? error.message : "Erreur inattendue.";
+      }
+      return NextResponse.json(
+        {
+          error: rollbackError
+            ? `Le compte a été créé, mais son profil n’a pas pu être configuré (${profileError.message}). La suppression automatique a échoué (${rollbackError}) ; supprimez manuellement l’invitation ${email}.`
+            : `Création annulée : impossible de configurer le profil (${profileError.message}).`,
+        },
+        { status: 500 },
+      );
+    }
+
+    return NextResponse.json(
+      {
+        account: {
+          id: profile.id,
+          email: data.user.email ?? email,
+          nom: profile.nom,
+          role: profile.role,
+          roleMetier: profile.role_metier,
+          createdAt: profile.created_at,
+          emailConfirmedAt: data.user.email_confirmed_at ?? null,
+        },
+      },
+      { status: 201 },
+    );
+  } catch (error) {
+    return NextResponse.json(
+      {
+        error:
+          error instanceof Error
+            ? `Impossible d’inviter ce compte : ${error.message}`
+            : "Impossible d’inviter ce compte.",
+      },
+      { status: 502 },
+    );
+  }
+}

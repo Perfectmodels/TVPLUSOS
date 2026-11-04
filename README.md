@@ -20,6 +20,20 @@ You can start editing the page by modifying `app/page.tsx`. The page auto-update
 
 This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
 
+## Configuration Supabase
+
+- Configure `.env.local` à partir de `.env.example`. `SUPABASE_SERVICE_ROLE_KEY` est une clé
+  secrète réservée aux routes serveur ; ne la préfixez jamais par `NEXT_PUBLIC_`.
+- Pour une nouvelle base, exécutez `supabase/setup.sql` dans l’éditeur SQL Supabase. Ce script
+  crée les profils, les espaces métier, les conducteurs, le parcours invité et le journal d’activité.
+- Pour une base déjà initialisée, appliquez les migrations dans l’ordre, notamment
+  `0003_server_managed_profiles.sql`, `0004_role_workspaces.sql` puis
+  `0005_production_workflows.sql`.
+- Depuis `/admin`, attribuez un niveau d’accès et un métier à chaque compte actif non administrateur.
+  Les comptes en attente peuvent rester sans métier jusqu’à leur validation.
+- Renseignez `GUEST_QR_SECRET` avec une valeur aléatoire secrète de 32 caractères minimum.
+  Les QR invités sont signés côté serveur, expirent après 24 h et sont invalidés à chaque régénération.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

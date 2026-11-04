@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { authorizeProduction } from "@/lib/admin-api";
+import { isSubjectType } from "@/lib/production";
+
+const UUID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseGuests(value: unknown): string[] | null {
+  if (
+    !Array.isArray(value) ||
+    value.length > 10 ||
+    !value.every((guest) => typeof guest === "string" && guest.trim().length <= 120)
+  ) {
+    return null;
+  }
+  return value.map((guest) => guest.trim()).filter(Boolean);
+}
+
+export async function POST(
+  request: Request,
+  { params }: { params: { conductorId: string } },
+) {
+  const authorization = await authorizeProduction(request, "writing");
+  if ("response" in authorization) return authorization.response;
+  if (!UUID.test(params.conductorId)) {
+    return NextResponse.json({ error: "Ce conducteur est introuvable." }, { status: 404 });
+  }
+
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
+  }
+  const allowedKeys = new Set([
+    "title",
+    "angle",
+    "showName",
+    "subjectType",
+    "jriId",
+    "durationSeconds",
+    "guestNames",
+    "script",
+    "studioNotes",
+  ]);
+  if (
+    !isRecord(body) ||
+    Object.keys(body).some((key) => !allowedKeys.has(key)) ||
+    typeof body.title !== "string" ||
+    !body.title.trim() ||
+    body.title.trim().length > 180 ||
+    typeof body.angle !== "string" ||
+    body.angle.length > 1000 ||
+    typeof body.showName !== "string" ||
+    body.showName.length > 120 ||
+    !isSubjectType(body.subjectType) ||
+    (body.jriId !== null && body.jriId !== undefined &&
+      (typeof body.jriId !== "string" || !UUID.test(body.jriId))) ||
+    (body.durationSeconds !== undefined &&
+      (!Number.isInteger(body.durationSeconds) ||
+        (body.durationSeconds as number) < 0 ||
+        (body.durationSeconds as number) > 86400)) ||
+    (body.script !== undefined &&
+      (typeof body.script !== "string" || body.script.length > 12000)) ||
+    (body.studioNotes !== undefined &&
+      (typeof body.studioNotes !== "string" || body.studioNotes.length > 4000))
+  ) {
+    return NextResponse.json({ error: "Les informations du sujet sont invalides." }, { status: 400 });
+  }
+  const guestNames = body.guestNames === undefined ? [] : parseGuests(body.guestNames);
+  if (guestNames === null) {
+    return NextResponse.json({ error: "La liste des invités est invalide." }, { status: 400 });
+  }
+
+  const { data: conductor, error: conductorError } = await authorization.client
+    .from("production_conductors")
+    .select("id")
+    .eq("id", params.conductorId)
+    .is("archived_at", null)
+    .maybeSingle();
+  if (conductorError) {
+    return NextResponse.json({ error: conductorError.message }, { status: 500 });
+  }
+  if (!conductor) {
+    return NextResponse.json({ error: "Ce conducteur est introuvable." }, { status: 404 });
+  }
+
+  let jriName: string | null = null;
+  if (typeof body.jriId === "string") {
+    const { data: jri, error } = await authorization.client
+      .from("profiles")
+      .select("id, nom")
+      .eq("id", body.jriId)
+      .eq("role_metier", "journaliste")
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!jri) {
+      return NextResponse.json(
+        { error: "Le JRI sélectionné n’a pas le métier Journaliste." },
+        { status: 400 },
+      );
+    }
+    jriName = jri.nom;
+  }
+
+  const { data: lastSubject, error: orderError } = await authorization.client
+    .from("production_subjects")
+    .select("position")
+    .eq("conductor_id", params.conductorId)
+    .is("archived_at", null)
+    .order("position", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (orderError) return NextResponse.json({ error: orderError.message }, { status: 500 });
+
+  const { data, error } = await authorization.client
+    .from("production_subjects")
+    .insert({
+      conductor_id: params.conductorId,
+      title: body.title.trim(),
+      angle: body.angle.trim(),
+      show_name: body.showName.trim(),
+      subject_type: body.subjectType,
+      jri_id: typeof body.jriId === "string" ? body.jriId : null,
+      duration_seconds: typeof body.durationSeconds === "number" ? body.durationSeconds : 180,
+      guest_names: guestNames,
+      script: typeof body.script === "string" ? body.script : "",
+      studio_notes: typeof body.studioNotes === "string" ? body.studioNotes : "",
+      position: (lastSubject?.position ?? -1) + 1,
+      created_by: authorization.userId,
+      updated_by: authorization.userId,
+    })
+    .select(
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, presenter_ready, position, created_at, updated_at",
+    )
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ subject: { ...data, jri_name: jriName } }, { status: 201 });
+}

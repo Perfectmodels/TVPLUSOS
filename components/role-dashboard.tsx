@@ -1,150 +1,629 @@
 "use client";
 
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
 import { KpiCard } from "@/components/kpi-card";
 import { MembersTable } from "@/components/members-table";
 import { PageHeader } from "@/components/page-header";
+import { authenticatedRequest } from "@/lib/api-client";
 import { presenceOf } from "@/lib/presence";
 import type { RoleConfig } from "@/lib/roles";
 import { useTeamStore } from "@/lib/store";
+import type { RoleKey } from "@/lib/types";
+import {
+  isWorkflowStatus,
+  WORKSPACES,
+  WORKFLOW_STATUSES,
+  type WorkspaceAssignee,
+  type WorkspaceItem,
+  type WorkflowStatus,
+} from "@/lib/workspaces";
 
-const STATE_LABEL = {
-  termine: "Terminé",
-  en_cours: "En cours",
-  a_venir: "À venir",
-} as const;
+type WorkflowForm = {
+  type: string;
+  title: string;
+  description: string;
+  status: WorkflowStatus;
+  dueDate: string;
+  assignedTo: string;
+  details: Record<string, string>;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isWorkflowItem(value: unknown, roleKey: RoleKey): value is WorkspaceItem {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    value.role_key === roleKey &&
+    typeof value.type === "string" &&
+    typeof value.title === "string" &&
+    typeof value.description === "string" &&
+    isWorkflowStatus(value.status) &&
+    (typeof value.due_at === "string" || value.due_at === null) &&
+    isRecord(value.details) &&
+    Object.values(value.details).every((detail) => typeof detail === "string") &&
+    (typeof value.assigned_to === "string" || value.assigned_to === null) &&
+    (typeof value.assignee_name === "string" || value.assignee_name === null) &&
+    typeof value.created_at === "string" &&
+    typeof value.updated_at === "string"
+  );
+}
+
+function isAssignee(value: unknown): value is WorkspaceAssignee {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.nom === "string"
+  );
+}
+
+function emptyForm(roleKey: RoleKey): WorkflowForm {
+  const workspace = WORKSPACES[roleKey];
+  return {
+    type: workspace.types[0].value,
+    title: "",
+    description: "",
+    status: "a_faire",
+    dueDate: "",
+    assignedTo: "",
+    details: Object.fromEntries(workspace.fields.map((field) => [field.key, ""])),
+  };
+}
+
+const STATUS_STYLE: Record<WorkflowStatus, string> = {
+  a_faire: "bg-slate-100 text-slate-700",
+  en_cours: "bg-blue-50 text-blue-700",
+  bloque: "bg-amber-50 text-amber-800",
+  termine: "bg-emerald-50 text-emerald-700",
+};
 
 export function RoleDashboard({ config }: { config: RoleConfig }) {
-  const members = useTeamStore((s) => s.members);
-  const pointages = useTeamStore((s) => s.pointages);
+  const router = useRouter();
+  const appRole = useTeamStore((state) => state.appRole);
+  const roleMetier = useTeamStore((state) => state.roleMetier);
+  const members = useTeamStore((state) => state.members);
+  const pointages = useTeamStore((state) => state.pointages);
+  const workspace = WORKSPACES[config.key];
+  const [items, setItems] = useState<WorkspaceItem[]>([]);
+  const [assignees, setAssignees] = useState<WorkspaceAssignee[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const [nextOffset, setNextOffset] = useState(50);
+  const [saving, setSaving] = useState(false);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<WorkspaceItem | null>(null);
+  const [form, setForm] = useState<WorkflowForm>(() => emptyForm(config.key));
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
-  const team = members.filter((m) => m.role === config.key);
-  const presences = team.map((m) => presenceOf(m, pointages[m.id]));
-  const presents = presences.filter((p) => p === "present").length;
-  const absents = presences.filter((p) => p === "absent").length;
-  const actifs = team.filter((m) => m.statut === "actif").length;
-  const tauxPresence = actifs ? Math.round((presents / actifs) * 100) : 0;
+  const loadWorkspace = useCallback(async (offset = 0, append = false) => {
+    if (append) setLoadingMore(true);
+    else setLoading(true);
+    setError(null);
+    try {
+      const payload = await authenticatedRequest(
+        `/api/workspaces/${config.key}/items?offset=${offset}`,
+      );
+      if (
+        !isRecord(payload) ||
+        !Array.isArray(payload.items) ||
+        !payload.items.every((item) => isWorkflowItem(item, config.key)) ||
+        !Array.isArray(payload.assignees) ||
+        !payload.assignees.every(isAssignee) ||
+        typeof payload.hasMore !== "boolean"
+      ) {
+        throw new Error("Les données de cet espace métier sont invalides.");
+      }
+      const pageItems = payload.items as WorkspaceItem[];
+      setItems((current) => (append ? [...current, ...pageItems] : pageItems));
+      setAssignees(payload.assignees as WorkspaceAssignee[]);
+      setHasMore(payload.hasMore);
+      setNextOffset(offset + pageItems.length);
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Impossible de charger cet espace métier.",
+      );
+    } finally {
+      if (append) setLoadingMore(false);
+      else setLoading(false);
+    }
+  }, [config.key]);
+
+  useEffect(() => {
+    if (roleMetier === config.key) {
+      void loadWorkspace(0, false);
+    } else {
+      router.replace(appRole === "admin" ? "/admin" : "/equipes");
+    }
+  }, [appRole, config.key, loadWorkspace, roleMetier, router]);
+
+  const team = members.filter((member) => member.role === config.key);
+  const activeTeam = team.filter((member) => member.statut === "actif");
+  const presentCount = activeTeam.filter(
+    (member) => presenceOf(member, pointages[member.id]) === "present",
+  ).length;
+  const openCount = items.filter((item) => item.status !== "termine").length;
+  const inProgressCount = items.filter((item) => item.status === "en_cours").length;
+  const overdueCount = items.filter(
+    (item) =>
+      item.status !== "termine" &&
+      item.due_at !== null &&
+      new Date(item.due_at).getTime() < Date.now(),
+  ).length;
+  const completedCount = items.filter((item) => item.status === "termine").length;
+
+  const filteredItems = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    return items.filter(
+      (item) =>
+        (statusFilter === "all" || item.status === statusFilter) &&
+        (!query ||
+          item.title.toLowerCase().includes(query) ||
+          item.description.toLowerCase().includes(query) ||
+          workspace.types
+            .find((type) => type.value === item.type)
+            ?.label.toLowerCase()
+            .includes(query)),
+    );
+  }, [items, search, statusFilter, workspace.types]);
+
+  const openCreateForm = () => {
+    setEditingItem(null);
+    setForm(emptyForm(config.key));
+    setError(null);
+    setNotice(null);
+    setIsFormOpen(true);
+  };
+
+  const openEditForm = (item: WorkspaceItem) => {
+    setEditingItem(item);
+    setForm({
+      type: item.type,
+      title: item.title,
+      description: item.description,
+      status: item.status,
+      dueDate: item.due_at ? item.due_at.slice(0, 10) : "",
+      assignedTo: item.assigned_to ?? "",
+      details: Object.fromEntries(
+        workspace.fields.map((field) => [field.key, item.details[field.key] ?? ""]),
+      ),
+    });
+    setError(null);
+    setNotice(null);
+    setIsFormOpen(true);
+  };
+
+  const saveItem = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    const payload = {
+      type: form.type,
+      title: form.title,
+      description: form.description,
+      status: form.status,
+      dueAt: form.dueDate ? `${form.dueDate}T12:00:00.000Z` : null,
+      assignedTo: form.assignedTo || null,
+      details: form.details,
+    };
+
+    try {
+      const response = await authenticatedRequest(
+        editingItem
+          ? `/api/workspaces/${config.key}/items/${encodeURIComponent(editingItem.id)}`
+          : `/api/workspaces/${config.key}/items`,
+        {
+          method: editingItem ? "PATCH" : "POST",
+          body: JSON.stringify(payload),
+        },
+      );
+      if (
+        !isRecord(response) ||
+        !isWorkflowItem(response.item, config.key)
+      ) {
+        throw new Error("Le serveur n’a pas confirmé l’enregistrement.");
+      }
+      setItems((current) =>
+        editingItem
+          ? current.map((item) => (item.id === editingItem.id ? response.item as WorkspaceItem : item))
+          : [response.item as WorkspaceItem, ...current],
+      );
+      setNotice(editingItem ? "La tâche a été mise à jour." : "La tâche a été créée.");
+      setIsFormOpen(false);
+    } catch (saveError) {
+      setError(
+        saveError instanceof Error ? saveError.message : "Impossible d’enregistrer cette tâche.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const archiveItem = async (item: WorkspaceItem) => {
+    if (!window.confirm(`Archiver « ${item.title} » ?`)) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await authenticatedRequest(
+        `/api/workspaces/${config.key}/items/${encodeURIComponent(item.id)}`,
+        { method: "DELETE" },
+      );
+      setItems((current) => current.filter((entry) => entry.id !== item.id));
+      setNotice("La tâche a été archivée.");
+    } catch (archiveError) {
+      setError(
+        archiveError instanceof Error ? archiveError.message : "Impossible d’archiver cette tâche.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (roleMetier !== config.key) return null;
 
   return (
     <>
       <PageHeader
-        eyebrow="Espace métier · TV+ Afrique"
-        title={config.label}
-        description={config.description}
+        eyebrow={`Espace métier · ${config.label}`}
+        title={workspace.title}
+        description={workspace.description}
+        actions={
+          <button
+            type="button"
+            onClick={openCreateForm}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3"
+          >
+            + Nouvelle tâche
+          </button>
+        }
       />
 
-      <div className="space-y-8 p-5 sm:p-8">
-        <section aria-label="Indicateurs de l'équipe" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <KpiCard label="Effectif" value={team.length} hint={`${actifs} membres actifs`} />
-          <KpiCard label="Présents aujourd'hui" value={presents} hint="Pointages du jour" tone="live" />
-          <KpiCard label="Absents" value={absents} hint="Membres actifs non pointés" tone="rec" />
-          {config.indicateurs.map((indicateur) => (
-            <KpiCard key={indicateur.label} label={indicateur.label} value={indicateur.value} />
-          ))}
+      <div className="space-y-7 p-5 sm:p-8">
+        <section
+          aria-label={`Indicateurs de l’espace ${config.label}`}
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          <KpiCard label="Tâches ouvertes" value={openCount} hint={workspace.collectionLabel} />
+          <KpiCard
+            label="En retard"
+            value={overdueCount}
+            hint="Échéance dépassée"
+            tone={overdueCount ? "alerte" : "live"}
+          />
+          <KpiCard label="Terminées" value={completedCount} hint="Tâches clôturées" />
+          <KpiCard label="En cours" value={inProgressCount} hint="Tâches en cours de traitement" />
         </section>
 
-        <section className="grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_minmax(280px,0.8fr)]">
-          <div className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-end justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6">
+        {(error || notice) && (
+          <div
+            role={error ? "alert" : "status"}
+            className={`rounded-xl border px-4 py-3 text-sm ${
+              error
+                ? "border-red-200 bg-red-50 text-red-800"
+                : "border-emerald-200 bg-emerald-50 text-emerald-800"
+            }`}
+          >
+            {error || notice}
+          </div>
+        )}
+
+        {isFormOpen && (
+          <section className="rounded-card border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
+            <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-lg font-bold text-navy">{config.dashboard.agendaTitle}</h2>
-                <p className="mt-1 text-sm text-slate-500">Les temps forts et actions de votre équipe</p>
+                <h2 className="text-lg font-bold text-navy">
+                  {editingItem ? "Modifier la tâche" : "Créer une tâche"}
+                </h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Les champs sont enregistrés dans l’espace {config.label}.
+                </p>
               </div>
-              <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-accent">
-                {config.dashboard.agenda.length} étapes
-              </span>
+              <button
+                type="button"
+                onClick={() => setIsFormOpen(false)}
+                className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                Fermer
+              </button>
             </div>
 
-            <ol className="divide-y divide-slate-100">
-              {config.dashboard.agenda.map((item) => (
-                <li key={`${item.time}-${item.title}`} className="flex gap-4 px-5 py-5 sm:px-6">
-                  <div className="w-14 shrink-0 pt-0.5 font-mono text-sm font-semibold text-slate-500">
-                    {item.time}
-                  </div>
-                  <div className="relative flex min-w-0 flex-1 gap-3">
-                    <span
-                      aria-hidden="true"
-                      className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full ${
-                        item.state === "termine"
-                          ? "bg-live"
-                          : item.state === "en_cours"
-                            ? "bg-accent ring-4 ring-blue-50"
-                            : "bg-slate-300"
-                      }`}
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="font-semibold text-navy">{item.title}</h3>
-                        <span
-                          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-                            item.state === "termine"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : item.state === "en_cours"
-                                ? "bg-blue-50 text-blue-700"
-                                : "bg-slate-100 text-slate-600"
-                          }`}
-                        >
-                          {STATE_LABEL[item.state]}
-                        </span>
-                      </div>
-                      <p className="mt-1 text-sm leading-6 text-slate-500">{item.detail}</p>
-                    </div>
-                  </div>
-                </li>
+            <form onSubmit={saveItem} className="grid gap-4 md:grid-cols-2">
+              <label className="space-y-1.5 text-sm font-medium text-slate-700">
+                Type
+                <select
+                  required
+                  value={form.type}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, type: event.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                >
+                  {workspace.types.map((type) => (
+                    <option key={type.value} value={type.value}>
+                      {type.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5 text-sm font-medium text-slate-700">
+                Statut
+                <select
+                  value={form.status}
+                  onChange={(event) => {
+                    const status = event.target.value;
+                    if (isWorkflowStatus(status)) {
+                      setForm((current) => ({ ...current, status }));
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                >
+                  {WORKFLOW_STATUSES.map((status) => (
+                    <option key={status.value} value={status.value}>
+                      {status.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2">
+                Titre
+                <input
+                  required
+                  maxLength={160}
+                  value={form.title}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, title: event.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                  placeholder="Résumez l’action à suivre"
+                />
+              </label>
+              <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2">
+                Description
+                <textarea
+                  rows={3}
+                  maxLength={2000}
+                  value={form.description}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, description: event.target.value }))
+                  }
+                  className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                  placeholder="Contexte, consignes et résultat attendu"
+                />
+              </label>
+
+              {workspace.fields.map((field) => (
+                <label key={field.key} className="space-y-1.5 text-sm font-medium text-slate-700">
+                  {field.label}
+                  <input
+                    maxLength={500}
+                    value={form.details[field.key] ?? ""}
+                    onChange={(event) =>
+                      setForm((current) => ({
+                        ...current,
+                        details: { ...current.details, [field.key]: event.target.value },
+                      }))
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                    placeholder={field.placeholder}
+                  />
+                </label>
               ))}
-            </ol>
+
+              <label className="space-y-1.5 text-sm font-medium text-slate-700">
+                Échéance
+                <input
+                  type="date"
+                  value={form.dueDate}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, dueDate: event.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                />
+              </label>
+              <label className="space-y-1.5 text-sm font-medium text-slate-700">
+                Affecter à
+                <select
+                  value={form.assignedTo}
+                  onChange={(event) =>
+                    setForm((current) => ({ ...current, assignedTo: event.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                >
+                  <option value="">Aucune personne affectée</option>
+                  {assignees.map((assignee) => (
+                    <option key={assignee.id} value={assignee.id}>
+                      {assignee.nom}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="flex flex-wrap justify-end gap-3 md:col-span-2">
+                <button
+                  type="button"
+                  onClick={() => setIsFormOpen(false)}
+                  className="rounded-lg border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Annuler
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="rounded-lg bg-accent px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy-3 disabled:opacity-50"
+                >
+                  {saving
+                    ? "Enregistrement…"
+                    : editingItem
+                      ? "Enregistrer les modifications"
+                      : "Créer la tâche"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row">
+            <div className="flex-1">
+              <h2 className="font-bold text-navy">{workspace.collectionLabel}</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                {items.length} tâche{items.length === 1 ? "" : "s"} active
+                {items.length === 1 ? "" : "s"} dans cet espace
+              </p>
+            </div>
+            <input
+              aria-label="Rechercher une tâche"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Rechercher…"
+              className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm lg:w-64"
+            />
+            <select
+              aria-label="Filtrer les tâches par statut"
+              value={statusFilter}
+              onChange={(event) => {
+                const status = event.target.value;
+                setStatusFilter(isWorkflowStatus(status) ? status : "all");
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="all">Tous les statuts</option>
+              {WORKFLOW_STATUSES.map((status) => (
+                <option key={status.value} value={status.value}>
+                  {status.label}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <aside className="space-y-6">
-            <section className="rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="text-lg font-bold text-navy">{config.dashboard.focusTitle}</h2>
-              <div className="mt-4 space-y-3">
-                {config.dashboard.focus.map((item) => (
-                  <div key={item.label} className="rounded-xl bg-slate-50 p-4">
-                    <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      {item.label}
+          {loading ? (
+            <div className="px-6 py-12 text-center text-sm text-slate-500">
+              Chargement de l’espace métier…
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <div className="font-semibold text-navy">
+                {items.length ? "Aucune tâche ne correspond à ces filtres." : "Aucune tâche pour le moment."}
+              </div>
+              {!items.length && (
+                <p className="mt-2 text-sm text-slate-500">
+                  Créez une tâche pour commencer à organiser votre activité.
+                </p>
+              )}
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {filteredItems.map((item) => {
+                const typeLabel =
+                  workspace.types.find((type) => type.value === item.type)?.label ?? item.type;
+                const statusLabel =
+                  WORKFLOW_STATUSES.find((status) => status.value === item.status)?.label ??
+                  item.status;
+                return (
+                  <li key={item.id} className="p-5 sm:px-6">
+                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700">
+                            {typeLabel}
+                          </span>
+                          <span
+                            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${STATUS_STYLE[item.status]}`}
+                          >
+                            {statusLabel}
+                          </span>
+                          {item.due_at && (
+                            <span
+                              className={`text-xs ${
+                                item.status !== "termine" &&
+                                new Date(item.due_at).getTime() < Date.now()
+                                  ? "font-semibold text-rec"
+                                  : "text-slate-500"
+                              }`}
+                            >
+                              Échéance{" "}
+                              {new Intl.DateTimeFormat("fr-FR", {
+                                dateStyle: "medium",
+                                timeZone: "UTC",
+                              }).format(new Date(item.due_at))}
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="mt-2 text-base font-bold text-navy">{item.title}</h3>
+                        {item.description && (
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                            {item.description}
+                          </p>
+                        )}
+                        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-500">
+                          {workspace.fields.map((field) => {
+                            const value = item.details[field.key];
+                            return value ? (
+                              <span key={field.key}>
+                                <span className="font-semibold text-slate-700">{field.label} :</span>{" "}
+                                {value}
+                              </span>
+                            ) : null;
+                          })}
+                          <span>
+                            <span className="font-semibold text-slate-700">Affecté à :</span>{" "}
+                            {item.assignee_name ?? "Personne"}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => openEditForm(item)}
+                          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50 disabled:opacity-50"
+                        >
+                          Modifier
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void archiveItem(item)}
+                          className="rounded-lg px-3 py-2 text-xs font-semibold text-rec hover:bg-red-50 disabled:opacity-50"
+                        >
+                          Archiver
+                        </button>
+                      </div>
                     </div>
-                    <div className="mt-1 text-2xl font-black tracking-tight text-navy">{item.value}</div>
-                    <p className="mt-1 text-xs text-slate-500">{item.detail}</p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <section className="rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-bold text-navy">Présence de l&apos;équipe</h2>
-                  <p className="mt-1 text-sm text-slate-500">{presents} sur {actifs} membres actifs</p>
-                </div>
-                <span className="text-xl font-black text-live">{tauxPresence}%</span>
-              </div>
-              <div
-                className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100"
-                role="progressbar"
-                aria-label="Taux de présence"
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={tauxPresence}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {hasMore && (
+            <div className="border-t border-slate-100 p-4 text-center">
+              <button
+                type="button"
+                disabled={loadingMore}
+                onClick={() => void loadWorkspace(nextOffset, true)}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50"
               >
-                <div className="h-full rounded-full bg-live transition-all" style={{ width: `${tauxPresence}%` }} />
-              </div>
-              <div className="mt-3 flex justify-between text-xs text-slate-500">
-                <span>{presents} présent{presents > 1 ? "s" : ""}</span>
-                <span>{Math.max(actifs - presents, 0)} à pointer</span>
-              </div>
-            </section>
-          </aside>
+                {loadingMore ? "Chargement…" : "Charger plus de tâches"}
+              </button>
+            </div>
+          )}
         </section>
 
         <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-4 sm:px-6">
-            <div>
-              <h2 className="text-lg font-bold text-navy">Membres de l&apos;équipe</h2>
-              <p className="mt-1 text-sm text-slate-500">Effectif et présence en temps réel</p>
-            </div>
-            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-              {team.length} membre{team.length === 1 ? "" : "s"}
-            </span>
+          <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
+            <h2 className="font-bold text-navy">Membres de l’équipe</h2>
+            <p className="mt-1 text-sm text-slate-500">
+              {presentCount} présent{presentCount > 1 ? "s" : ""} sur {activeTeam.length} membres actifs
+            </p>
           </div>
           <MembersTable members={team} showPresence />
         </section>

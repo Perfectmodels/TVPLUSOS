@@ -60,8 +60,26 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     void initialize();
 
-    const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = client.auth.onAuthStateChange((event, session) => {
       redirectIfLoggedOut(!!session);
+      if (event === "SIGNED_IN" && session) {
+        setIsInitializing(true);
+        setInitializationError(null);
+        void Promise.resolve()
+          .then(load)
+          .catch((initializationError: unknown) => {
+            if (isMounted) {
+              setInitializationError(
+                initializationError instanceof Error
+                  ? initializationError.message
+                  : String(initializationError),
+              );
+            }
+          })
+          .finally(() => {
+            if (isMounted) setIsInitializing(false);
+          });
+      }
     });
 
     return () => {
