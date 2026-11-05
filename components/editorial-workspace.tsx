@@ -171,6 +171,11 @@ export function EditorialWorkspace() {
   });
   const [eventFormOpen, setEventFormOpen] = useState(false);
   const [eventForm, setEventForm] = useState({ title: "", description: "", country: "", location: "", priority: "normale" as EditorialEvent["priority"] });
+  const [rssArticles, setRssArticles] = useState<Array<{ id: string; title: string; link: string; description: string; publishedAt: string; source: string; category: string; country: string; feedName: string; remixed: { title: string; summary: string; content: string } }>>([]);
+  const [rssLoading, setRssLoading] = useState(false);
+  const [rssError, setRssError] = useState<string | null>(null);
+  const [rssLastRefresh, setRssLastRefresh] = useState<string | null>(null);
+  const [rssAutoRefresh, setRssAutoRefresh] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -188,6 +193,30 @@ export function EditorialWorkspace() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const loadRss = useCallback(async () => {
+    setRssLoading(true);
+    setRssError(null);
+    try {
+      const response = await fetch("/api/rss", { cache: "no-store" });
+      if (!response.ok) throw new Error("Impossible de récupérer les flux RSS.");
+      const payload = await response.json();
+      setRssArticles(Array.isArray(payload.articles) ? payload.articles : []);
+      setRssLastRefresh(payload.refreshedAt ?? new Date().toISOString());
+    } catch (rssLoadError) {
+      setRssError(rssLoadError instanceof Error ? rssLoadError.message : "Erreur lors de la récupération des flux RSS.");
+    } finally {
+      setRssLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void loadRss(); }, [loadRss]);
+
+  useEffect(() => {
+    if (!rssAutoRefresh) return;
+    const interval = window.setInterval(() => void loadRss(), 5 * 60 * 1000);
+    return () => window.clearInterval(interval);
+  }, [rssAutoRefresh, loadRss]);
 
   const filteredItems = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase("fr");
@@ -289,6 +318,24 @@ export function EditorialWorkspace() {
   const toggleEventItem = (itemId: string) => setSelectedIds((current) =>
     current.includes(itemId) ? current.filter((id) => id !== itemId) : [...current, itemId],
   );
+
+  const importRssArticle = async (article: typeof rssArticles[number]) => {
+    await runAction(async () => {
+      await authenticatedRequest("/api/editorial/watch", {
+        method: "POST",
+        body: JSON.stringify({
+          title: article.remixed.title,
+          content: article.remixed.content,
+          summary: article.remixed.summary,
+          sourceUrl: article.link,
+          country: article.country,
+          urgency: "normale",
+          reliability: "moyenne",
+          sourceIds: [],
+        }),
+      });
+    }, `Article de ${article.source} remixé et ajouté à la veille.`);
+  };
 
   const newItems = data.watchItems.filter((item) => item.status === "nouveau" || item.status === "a_examiner").length;
   const verificationItems = data.watchItems.filter((item) => item.status === "en_verification").length;
@@ -506,6 +553,49 @@ export function EditorialWorkspace() {
             <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-navy">{event.title}</h3><span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800">{labelFor(EVENT_STATUSES, event.status)}</span><span className="text-xs text-slate-500">Priorité {event.priority}</span></div>{event.description && <p className="mt-1 text-sm text-slate-600">{event.description}</p>}<p className="mt-1 text-xs text-slate-400">{[event.country, event.location].filter(Boolean).join(" · ") || "Zone à préciser"} · {event.watchItemIds.length} élément{event.watchItemIds.length === 1 ? "" : "s"} de veille</p></div>
             {canManage && <select aria-label={`Statut de ${event.title}`} disabled={saving} value={event.status} onChange={(e) => { if (isOneOf(EVENT_STATUSES, e.target.value)) void updateEvent(event, e.target.value); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"><option value={event.status}>{labelFor(EVENT_STATUSES, event.status)}</option>{EVENT_STATUSES.filter((status) => status.value !== event.status).map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select>}
           </li>)}</ul>}
+        </section>
+
+        <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div>
+              <h2 className="text-lg font-bold text-navy">Flux RSS — Veille automatique</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Articles extraits et remixés automatiquement depuis les flux configurés. Actualisation toutes les 5 minutes, sans écriture en base.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={() => setRssAutoRefresh((v) => !v)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${rssAutoRefresh ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 text-navy"}`}>
+                {rssAutoRefresh ? "Auto-actualisation active" : "Auto-actualisation désactivée"}
+              </button>
+              <button type="button" onClick={() => void loadRss()} disabled={rssLoading} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
+                {rssLoading ? "Chargement…" : "Actualiser"}
+              </button>
+            </div>
+          </div>
+          {rssError && <p role="alert" className="border-b border-red-100 bg-red-50 px-5 py-3 text-sm text-red-700">{rssError}</p>}
+          {rssLastRefresh && <p className="border-b border-slate-100 px-5 py-2 text-xs text-slate-400">Dernière actualisation : {new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(rssLastRefresh))} · {rssArticles.length} article{rssArticles.length === 1 ? "" : "s"} détecté{rssArticles.length === 1 ? "" : "s"}</p>}
+          {rssLoading && !rssArticles.length ? <p className="p-8 text-center text-sm text-slate-500">Chargement des flux RSS…</p> : !rssArticles.length ? <p className="p-8 text-center text-sm text-slate-500">Aucun article disponible dans les flux configurés.</p> : (
+            <ul className="divide-y divide-slate-100">
+              {rssArticles.slice(0, 20).map((article) => (
+                <li key={article.id} className="p-5 sm:px-6">
+                  <article>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800">{article.source}</span>
+                      <span className="text-[10px] text-slate-400">{article.category} · {article.country}</span>
+                      <time className="text-[10px] text-slate-400">{new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(article.publishedAt))}</time>
+                      {article.link && <a href={article.link} target="_blank" rel="noreferrer" className="text-[10px] text-accent underline">Source originale ↗</a>}
+                    </div>
+                    <h3 className="mt-2 text-sm font-bold text-navy">{article.remixed.title}</h3>
+                    <p className="mt-1 text-xs leading-5 text-slate-600">{article.remixed.summary}</p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {canManage && <button type="button" disabled={saving} onClick={() => void importRssArticle(article)} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Remixer et intégrer à la veille</button>}
+                      <button type="button" onClick={() => { setWatchForm({ title: article.remixed.title, content: article.remixed.content, summary: article.remixed.summary, sourceUrl: article.link, country: article.country, urgency: "normale", reliability: "moyenne", sourceIds: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Pré-remplir le formulaire</button>
+                    </div>
+                  </article>
+                </li>
+              ))}
+            </ul>
+          )}
         </section>
 
         {eventFormOpen && canManage && (
