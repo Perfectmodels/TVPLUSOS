@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageEditorial } from "@/lib/editorial";
-import { CMS_BLOCK_TYPES, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES, slugify } from "@/lib/cms";
+import { CMS_BLOCK_TYPES, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES, CMS_TYPE_FIELDS, hasField, slugify, type CmsContentType } from "@/lib/cms";
 import { useTeamStore } from "@/lib/store";
 
 
@@ -99,6 +99,9 @@ export function CmsWorkspace() {
   const [slug, setSlug] = useState("");
   const [excerpt, setExcerpt] = useState("");
   const [contentType, setContentType] = useState("article");
+  const [interviewee, setInterviewee] = useState("");
+  const [location, setLocation] = useState("");
+  const [tags, setTags] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [blocks, setBlocks] = useState<CmsBlock[]>([{ type: "paragraph", content: "" }]);
   const [seoTitle, setSeoTitle] = useState("");
@@ -152,6 +155,9 @@ export function CmsWorkspace() {
     setIsFeatured(false);
     setScheduledAt("");
     setChangeNote("");
+    setInterviewee("");
+    setLocation("");
+    setTags("");
     setVersions([]);
     setPreviewMode(false);
     setEditorOpen(true);
@@ -173,6 +179,9 @@ export function CmsWorkspace() {
     setIsFeatured(content.is_featured);
     setScheduledAt(content.scheduled_at ? content.scheduled_at.slice(0, 16) : "");
     setChangeNote("");
+    setInterviewee("");
+    setLocation("");
+    setTags("");
     setPreviewMode(false);
     setEditorOpen(true);
     setError(null);
@@ -197,6 +206,9 @@ export function CmsWorkspace() {
         isFeatured,
         scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
         changeNote: changeNote || (editingId ? "Modification" : "Création"),
+        interviewee: interviewee || null,
+        location: location || null,
+        tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
         ...(newStatus ? { status: newStatus } : {}),
       };
       if (editingId) {
@@ -329,7 +341,7 @@ export function CmsWorkspace() {
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h2 id="cms-editor-title" className="text-xl font-black text-navy">{editingId ? "Modifier le contenu" : "Nouveau contenu"}</h2>
-                  <p className="mt-1 text-sm text-slate-500">Modèle headless : titre, slug, blocs structurés, catégories, SEO et workflow de publication.</p>
+                  <p className="mt-1 text-sm text-slate-500">{CMS_TYPE_FIELDS[contentType as keyof typeof CMS_TYPE_FIELDS]?.description ?? "Modèle headless : titre, slug, blocs structurés, catégories, SEO et workflow de publication."}</p>
                 </div>
                 <button type="button" onClick={() => setEditorOpen(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50">Fermer</button>
               </div>
@@ -375,6 +387,9 @@ export function CmsWorkspace() {
                         {categories.map((cat) => <option key={cat.id} value={cat.id}>{cat.label}</option>)}
                       </select>
                     </label>
+                    {hasField(contentType as CmsContentType, "tags") && <label className={labelClass}>Tags (séparés par des virgules)
+                      <input value={tags} onChange={(e) => setTags(e.target.value)} className={fieldClass} placeholder="politique, gabon, actualité" />
+                    </label>}
                   </div>
                   <label className={labelClass}>Chapô / Extrait
                     <textarea rows={2} maxLength={500} value={excerpt} onChange={(e) => setExcerpt(e.target.value)} className={fieldClass} placeholder="Résumé court affiché dans les listes" />
@@ -415,6 +430,12 @@ export function CmsWorkspace() {
                     ))}
                   </div>
 
+                  {hasField(contentType as CmsContentType, "interviewee") && <label className={labelClass}>Personne interviewée
+                    <input maxLength={200} value={interviewee} onChange={(e) => setInterviewee(e.target.value)} className={fieldClass} placeholder="Nom de l’interviewé" />
+                  </label>}
+                  {hasField(contentType as CmsContentType, "location") && <label className={labelClass}>Lieu / localisation
+                    <input maxLength={200} value={location} onChange={(e) => setLocation(e.target.value)} className={fieldClass} placeholder="Libreville, Gabon" />
+                  </label>}
                   <div className="grid gap-4 md:grid-cols-2">
                     <label className={labelClass}>Titre SEO
                       <input maxLength={200} value={seoTitle} onChange={(e) => setSeoTitle(e.target.value)} className={fieldClass} placeholder="Titre pour les moteurs de recherche" />

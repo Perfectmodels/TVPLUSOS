@@ -46,6 +46,55 @@ export function slugify(text: string): string {
     .slice(0, 200);
 }
 
+// Content type field configurations - determines which fields appear in the editor for each type
+export const CMS_TYPE_FIELDS: Record<CmsContentType, {
+  label: string;
+  description: string;
+  fields: string[];
+  defaultBlocks: { type: string; content: string }[];
+}> = {
+  article: {
+    label: "Article",
+    description: "Article journalistique standard avec titre, chapô, corps et médias.",
+    fields: ["title", "slug", "excerpt", "body", "category", "tags", "featuredImage", "seoTitle", "seoDescription", "isFeatured"],
+    defaultBlocks: [{ type: "paragraph", content: "" }],
+  },
+  brief: {
+    label: "Brief",
+    description: "Information courte et synthétique.",
+    fields: ["title", "slug", "excerpt", "body", "category", "tags"],
+    defaultBlocks: [{ type: "paragraph", content: "" }],
+  },
+  chronique: {
+    label: "Chronique",
+    description: "Texte d’opinion ou d’analyse signé.",
+    fields: ["title", "slug", "excerpt", "body", "category", "tags", "featuredImage", "seoTitle", "seoDescription", "isFeatured"],
+    defaultBlocks: [{ type: "paragraph", content: "" }],
+  },
+  interview: {
+    label: "Interview",
+    description: "Entretien avec questions et réponses.",
+    fields: ["title", "slug", "excerpt", "body", "category", "tags", "featuredImage", "interviewee", "seoTitle", "seoDescription", "isFeatured"],
+    defaultBlocks: [{ type: "quote", content: "" }, { type: "paragraph", content: "" }],
+  },
+  reportage: {
+    label: "Reportage",
+    description: "Reportage long avec sections et médias.",
+    fields: ["title", "slug", "excerpt", "body", "category", "tags", "featuredImage", "location", "seoTitle", "seoDescription", "isFeatured"],
+    defaultBlocks: [{ type: "heading", content: "" }, { type: "paragraph", content: "" }],
+  },
+  tribune: {
+    label: "Tribune",
+    description: "Tribune libre signée.",
+    fields: ["title", "slug", "excerpt", "body", "category", "tags", "featuredImage", "seoTitle", "seoDescription", "isFeatured"],
+    defaultBlocks: [{ type: "paragraph", content: "" }],
+  },
+};
+
+export function hasField(type: CmsContentType, field: string): boolean {
+  return CMS_TYPE_FIELDS[type].fields.includes(field);
+}
+
 export function estimateReadingTime(body: { type: string; content?: string }[]): number {
   const words = body.reduce((count, block) => {
     if (block.content) return count + block.content.split(/\s+/).length;
