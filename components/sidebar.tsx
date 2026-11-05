@@ -23,6 +23,7 @@ export function Sidebar() {
     { key: "tasks", href: "/redaction", label: "Conférences & missions" },
     { key: "digital", href: "/numerique", label: "Publications numériques" },
     { key: "archives", href: "/archives", label: "Archives éditoriales" },
+    { key: "cms", href: "/cms", label: "CMS éditorial" },
     { key: "reports", href: "/rapports", label: "Rapports d’activité" },
     { key: "writing", href: "/production/conducteurs", label: "Conducteur · Rédaction" },
     { key: "timeline", href: "/production/edition", label: "Timeline · Chef d’édition" },
