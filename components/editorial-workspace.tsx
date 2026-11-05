@@ -198,13 +198,15 @@ export function EditorialWorkspace() {
     setRssLoading(true);
     setRssError(null);
     try {
-      const response = await fetch("/api/rss", { cache: "no-store" });
-      if (!response.ok) throw new Error("Impossible de récupérer les flux RSS.");
-      const payload = await response.json();
-      setRssArticles(Array.isArray(payload.articles) ? payload.articles : []);
-      setRssLastRefresh(payload.refreshedAt ?? new Date().toISOString());
+      const response = await authenticatedRequest("/api/rss/sync", { method: "POST" });
+      if (!isRecord(response)) throw new Error("Réponse RSS invalide.");
+      setRssArticles(Array.isArray(response.articles) ? response.articles : []);
+      setRssLastRefresh(typeof response.refreshedAt === "string" ? response.refreshedAt : new Date().toISOString());
+      if (typeof response.created === "number" && response.created > 0) {
+        setNotice(`${response.created} article${response.created === 1 ? "" : "s"} remixé${response.created === 1 ? "" : "s"} et intégré${response.created === 1 ? "" : "s"} automatiquement au CMS.`);
+      }
     } catch (rssLoadError) {
-      setRssError(rssLoadError instanceof Error ? rssLoadError.message : "Erreur lors de la récupération des flux RSS.");
+      setRssError(rssLoadError instanceof Error ? rssLoadError.message : "Erreur lors de la synchronisation RSS.");
     } finally {
       setRssLoading(false);
     }
@@ -319,23 +321,7 @@ export function EditorialWorkspace() {
     current.includes(itemId) ? current.filter((id) => id !== itemId) : [...current, itemId],
   );
 
-  const importRssArticle = async (article: typeof rssArticles[number]) => {
-    await runAction(async () => {
-      await authenticatedRequest("/api/editorial/watch", {
-        method: "POST",
-        body: JSON.stringify({
-          title: article.remixed.title,
-          content: article.remixed.content,
-          summary: article.remixed.summary,
-          sourceUrl: article.link,
-          country: article.country,
-          urgency: "normale",
-          reliability: "moyenne",
-          sourceIds: [],
-        }),
-      });
-    }, `Article de ${article.source} remixé et ajouté à la veille.`);
-  };
+  // RSS articles are now automatically integrated into CMS and veille via the sync endpoint.
 
   const newItems = data.watchItems.filter((item) => item.status === "nouveau" || item.status === "a_examiner").length;
   const verificationItems = data.watchItems.filter((item) => item.status === "en_verification").length;
@@ -588,7 +574,7 @@ export function EditorialWorkspace() {
                     <h3 className="mt-2 text-sm font-bold text-navy">{article.remixed.title}</h3>
                     <p className="mt-1 text-xs leading-5 text-slate-600">{article.remixed.summary}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {canManage && <button type="button" disabled={saving} onClick={() => void importRssArticle(article)} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Remixer et intégrer à la veille</button>}
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">Intégré automatiquement au CMS</span>
                       <button type="button" onClick={() => { setWatchForm({ title: article.remixed.title, content: article.remixed.content, summary: article.remixed.summary, sourceUrl: article.link, country: article.country, urgency: "normale", reliability: "moyenne", sourceIds: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Pré-remplir le formulaire</button>
                     </div>
                   </article>
