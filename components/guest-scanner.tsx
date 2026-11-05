@@ -3,18 +3,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
-import type { GuestStation } from "@/lib/production";
+import { GUEST_STAGES, type GuestStation } from "@/lib/production";
 
 type Detector = {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>>;
 };
 type DetectorConstructor = new (options?: { formats: string[] }) => Detector;
-type ScanResult = { id: string; name: string; stage: string };
+type ScanResult = { id: string; name: string; stage: string; alreadyScanned: boolean };
 
 const STATION_LABEL: Record<GuestStation, string> = {
   accueil: "Accueil",
   maquillage: "Maquillage",
   plateau: "Plateau",
+};
+
+const STATION_FLOW: Record<GuestStation, string[]> = {
+  accueil: ["En chemin", "Accueil"],
+  maquillage: ["Accueil", "Maquillage 1/2", "Maquillage 2/2"],
+  plateau: ["Prêt plateau", "Sur plateau"],
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -36,22 +42,25 @@ export function GuestScanner({ station }: { station: GuestStation }) {
       scanningRef.current = true;
       setScanning(true);
       setError(null);
-      setResult(null);
       try {
         const payload = await authenticatedRequest("/api/production/scan", {
           method: "POST",
           body: JSON.stringify({ token: token.trim(), station }),
         });
         const guest = isRecord(payload) ? payload.guest : null;
+        const alreadyScanned = isRecord(payload) && typeof payload.alreadyScanned === "boolean"
+          ? payload.alreadyScanned
+          : null;
         if (
           !isRecord(guest) ||
           typeof guest.id !== "string" ||
           typeof guest.name !== "string" ||
-          typeof guest.stage !== "string"
+          typeof guest.stage !== "string" ||
+          alreadyScanned === null
         ) {
           throw new Error("Le serveur n’a pas confirmé le scan.");
         }
-        setResult({ id: guest.id, name: guest.name, stage: guest.stage });
+        setResult({ id: guest.id, name: guest.name, stage: guest.stage, alreadyScanned });
         setManualToken("");
         setCameraOn(false);
       } catch (scanError) {
@@ -152,6 +161,9 @@ export function GuestScanner({ station }: { station: GuestStation }) {
             <p className="mt-2 text-sm leading-6 text-slate-600">
               Poste actif : <strong>{STATION_LABEL[station]}</strong>. Le QR ne peut valider que la prochaine étape attendue.
             </p>
+            <div aria-label={`Étapes du poste ${STATION_LABEL[station]}`} className="mt-4 flex flex-wrap justify-center gap-2">
+              {STATION_FLOW[station].map((step, index) => <span key={step} className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600">{index + 1}. {step}</span>)}
+            </div>
             {cameraOn && (
               <video
                 ref={videoRef}
@@ -206,11 +218,14 @@ export function GuestScanner({ station }: { station: GuestStation }) {
         </section>
         {result && (
           <section role="status" className="rounded-card border border-emerald-200 bg-emerald-50 p-6 shadow-sm">
-            <div className="text-sm font-semibold text-emerald-800">Passage enregistré</div>
+            <div className="text-sm font-semibold text-emerald-800">
+              {result.alreadyScanned ? "Ce passage avait déjà été enregistré" : "Passage enregistré"}
+            </div>
             <h2 className="mt-1 text-xl font-black text-navy">{result.name}</h2>
-            <p className="mt-1 text-sm text-slate-700">
-              Nouvelle étape : <strong>{result.stage.replaceAll("_", " ")}</strong>
-            </p>
+              <p className="mt-1 text-sm text-slate-700">
+                Progression : <strong>{GUEST_STAGES.find((stage) => stage.value === result.stage)?.label ?? result.stage}</strong>
+              </p>
+              <p className="mt-2 text-xs text-emerald-800">Le QR reste utilisable pour les prochaines étapes jusqu’à son expiration ou sa régénération. Chaque passage n’est enregistré qu’une seule fois.</p>
           </section>
         )}
       </main>

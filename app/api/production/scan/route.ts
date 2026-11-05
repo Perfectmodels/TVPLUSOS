@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeGuestStation } from "@/lib/admin-api";
 import { verifyGuestQrToken } from "@/lib/guest-qr";
-import { isGuestStation } from "@/lib/production";
+import { GUEST_STAGES, isGuestStation } from "@/lib/production";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -49,6 +49,34 @@ export async function POST(request: Request) {
     p_actor: authorization.userId,
   });
   if (error) {
+    if (error.code === "23514") {
+      const { data: currentGuest, error: currentError } = await authorization.client
+        .from("production_guests")
+        .select("id, name, stage")
+        .eq("id", guest.id)
+        .is("archived_at", null)
+        .maybeSingle();
+      if (currentError) return NextResponse.json({ error: currentError.message }, { status: 500 });
+      const stageIndex = currentGuest ? GUEST_STAGES.findIndex((item) => item.value === currentGuest.stage) : -1;
+      const stationPassed =
+        (body.station === "accueil" && stageIndex >= GUEST_STAGES.findIndex((item) => item.value === "arrived")) ||
+        (body.station === "maquillage" && stageIndex >= GUEST_STAGES.findIndex((item) => item.value === "makeup_2")) ||
+        (body.station === "plateau" && stageIndex >= GUEST_STAGES.findIndex((item) => item.value === "on_stage"));
+      const { data: previousScans, error: scansError } = await authorization.client
+        .from("production_guest_scans")
+        .select("scan_number")
+        .eq("guest_id", guest.id)
+        .eq("station", body.station);
+      if (scansError) return NextResponse.json({ error: scansError.message }, { status: 500 });
+      const requiredScans = body.station === "maquillage" ? 2 : 1;
+      if (currentGuest && stationPassed && (previousScans ?? []).length >= requiredScans) {
+        return NextResponse.json({
+          guest: { id: currentGuest.id, name: currentGuest.name, stage: currentGuest.stage },
+          station: body.station,
+          alreadyScanned: true,
+        });
+      }
+    }
     const status = error.code === "P0002" ? 404 : error.code === "23514" ? 409 : 500;
     return NextResponse.json({ error: error.message }, { status });
   }
@@ -61,5 +89,6 @@ export async function POST(request: Request) {
   return NextResponse.json({
     guest: { id: data.id, name: guest.name, stage: data.stage },
     station: body.station,
+    alreadyScanned: false,
   });
 }
