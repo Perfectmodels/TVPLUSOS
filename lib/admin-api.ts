@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
-import { isAppRole, isRoleKey, type AppRole, type RoleKey } from "@/lib/types";
+import { hasBusinessRole, isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import {
   canAccessGuestStation,
   canAccessProductionModule,
@@ -13,6 +13,7 @@ export type AdminContext = {
   userId: string;
   appRole: AppRole;
   roleMetier: RoleKey | null;
+  roleMetiers: RoleKey[];
 };
 
 export type Authorization = AdminContext | { response: NextResponse };
@@ -61,7 +62,7 @@ export async function authorizeUser(request: Request): Promise<Authorization> {
 
     const { data: profile, error: profileError } = await userClient
       .from("profiles")
-      .select("role, role_metier")
+      .select("role, role_metier, role_metiers")
       .eq("id", userData.user.id)
       .maybeSingle();
 
@@ -90,11 +91,13 @@ export async function authorizeUser(request: Request): Promise<Authorization> {
       },
     });
 
+    const roleMetiers = normalizeRoleMetiers(profile.role_metiers, profile.role_metier);
     return {
       client,
       userId: userData.user.id,
       appRole: profile.role,
-      roleMetier: isRoleKey(profile.role_metier) ? profile.role_metier : null,
+      roleMetier: isRoleKey(profile.role_metier) ? profile.role_metier : roleMetiers[0] ?? null,
+      roleMetiers,
     };
   } catch (error) {
     return {
@@ -131,7 +134,7 @@ export async function authorizeWorkspace(
 ): Promise<Authorization> {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization;
-  if (authorization.appRole === "en_attente" || authorization.roleMetier !== roleKey) {
+  if (authorization.appRole === "en_attente" || !hasBusinessRole(authorization.roleMetiers, roleKey)) {
     return {
       response: NextResponse.json(
         { error: "Vous n’avez pas accès à cet espace métier." },
@@ -151,7 +154,7 @@ export async function authorizeProduction(
   const modules = typeof module === "string" ? [module] : module;
   if (
     !modules.some((candidate) =>
-      canAccessProductionModule(authorization.appRole, authorization.roleMetier, candidate),
+      canAccessProductionModule(authorization.appRole, authorization.roleMetiers, candidate),
     )
   ) {
     return {
@@ -170,7 +173,7 @@ export async function authorizeGuestStation(
 ): Promise<Authorization> {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization;
-  if (!canAccessGuestStation(authorization.appRole, authorization.roleMetier, station)) {
+  if (!canAccessGuestStation(authorization.appRole, authorization.roleMetiers, station)) {
     return {
       response: NextResponse.json(
         { error: "Vous n’avez pas accès à ce poste de contrôle." },

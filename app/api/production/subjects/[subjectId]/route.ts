@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { isSubjectType, isSubjectWorkflow } from "@/lib/production";
+import { hasBusinessRole } from "@/lib/types";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -50,18 +51,19 @@ export async function PATCH(
 
   const isEditor =
     authorization.appRole === "admin" ||
-    authorization.roleMetier === "directeur_information" ||
-    authorization.roleMetier === "redacteur_en_chef";
-  const isPresenter = authorization.roleMetier === "presentateur" && !isEditor;
-  const isJournalist = authorization.roleMetier === "journaliste" && !isEditor;
-  const allowedKeys = isPresenter
-    ? new Set(["script", "studioNotes", "presenterReady"])
-    : isJournalist
-      ? new Set(["angle", "workflowState"])
-      : new Set([
+    hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
+    hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
+    hasBusinessRole(authorization.roleMetiers, "chef_edition");
+  const isPresenter = hasBusinessRole(authorization.roleMetiers, "presentateur") && !isEditor;
+  const isRealisator = hasBusinessRole(authorization.roleMetiers, "realisateur") && !isEditor;
+  const isJournalist = (hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !isEditor;
+  const allowedKeys = new Set<string>();
+  if (isEditor) {
+    [
           "title",
           "angle",
           "showName",
+          "editorialEventId",
           "subjectType",
           "jriId",
           "workflowState",
@@ -72,7 +74,17 @@ export async function PATCH(
           "studioNotes",
           "presenterReady",
           "position",
-        ]);
+    ].forEach((key) => allowedKeys.add(key));
+  }
+  if (isPresenter) {
+    ["script", "studioNotes", "presenterReady"].forEach((key) => allowedKeys.add(key));
+  }
+  if (isRealisator) {
+    ["studioNotes", "cameraSource"].forEach((key) => allowedKeys.add(key));
+  }
+  if (isJournalist) {
+    ["angle", "workflowState"].forEach((key) => allowedKeys.add(key));
+  }
   if (Object.keys(body).some((key) => !allowedKeys.has(key))) {
     return NextResponse.json(
       { error: "Vous ne pouvez pas modifier ces champs dans votre espace." },
@@ -102,6 +114,7 @@ export async function PATCH(
     showName: { column: "show_name", max: 120 },
     script: { column: "script", max: 12000 },
     studioNotes: { column: "studio_notes", max: 4000 },
+    cameraSource: { column: "camera_source", max: 120 },
   };
   for (const [field, config] of Object.entries(textFields)) {
     if (body[field] === undefined) continue;
@@ -121,6 +134,25 @@ export async function PATCH(
     }
     changes.subject_type = body.subjectType;
   }
+  if (body.editorialEventId !== undefined) {
+    if (body.editorialEventId !== null && (typeof body.editorialEventId !== "string" || !UUID.test(body.editorialEventId))) {
+      return NextResponse.json({ error: "L’événement éditorial sélectionné est invalide." }, { status: 400 });
+    }
+    if (typeof body.editorialEventId === "string") {
+      const { data: editorialEvent, error } = await authorization.client
+        .from("editorial_events")
+        .select("id")
+        .eq("id", body.editorialEventId)
+        .in("status", ["valide", "actif", "en_suivi"])
+        .is("archived_at", null)
+        .maybeSingle();
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      if (!editorialEvent) {
+        return NextResponse.json({ error: "L’événement doit être validé avant d’être rattaché à un sujet." }, { status: 400 });
+      }
+    }
+    changes.editorial_event_id = body.editorialEventId;
+  }
   if (body.workflowState !== undefined) {
     if (!isSubjectWorkflow(body.workflowState)) {
       return NextResponse.json({ error: "L’étape de workflow est invalide." }, { status: 400 });
@@ -136,7 +168,7 @@ export async function PATCH(
         .from("profiles")
         .select("id")
         .eq("id", body.jriId)
-        .eq("role_metier", "journaliste")
+        .contains("role_metiers", ["journaliste"])
         .maybeSingle();
       if (error) return NextResponse.json({ error: error.message }, { status: 500 });
       if (!jri) {
@@ -185,7 +217,7 @@ export async function PATCH(
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, presenter_ready, position, created_at, updated_at",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
     )
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -206,7 +238,22 @@ export async function PATCH(
     }
     jriName = jri?.nom ?? null;
   }
-  return NextResponse.json({ subject: { ...data, jri_name: jriName } });
+  let editorialEventTitle: string | null = null;
+  if (data.editorial_event_id) {
+    const { data: editorialEvent, error: editorialEventError } = await authorization.client
+      .from("editorial_events")
+      .select("title")
+      .eq("id", data.editorial_event_id)
+      .maybeSingle();
+    if (editorialEventError) {
+      return NextResponse.json(
+        { error: `Sujet modifié, mais l’événement n’a pas pu être lu : ${editorialEventError.message}` },
+        { status: 500 },
+      );
+    }
+    editorialEventTitle = editorialEvent?.title ?? null;
+  }
+  return NextResponse.json({ subject: { ...data, jri_name: jriName, editorial_event_title: editorialEventTitle } });
 }
 
 export async function DELETE(

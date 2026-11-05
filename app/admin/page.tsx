@@ -15,6 +15,7 @@ type Account = {
   nom: string;
   role: AppRole;
   roleMetier: RoleKey | null;
+  roleMetiers: RoleKey[];
   createdAt: string;
   emailConfirmedAt: string | null;
 };
@@ -56,6 +57,7 @@ function isAccount(value: unknown): value is Account {
     typeof value.nom === "string" &&
     isAppRole(value.role) &&
     (value.roleMetier === null || isRoleKey(value.roleMetier)) &&
+    Array.isArray(value.roleMetiers) && value.roleMetiers.every(isRoleKey) &&
     typeof value.createdAt === "string" &&
     (typeof value.emailConfirmedAt === "string" || value.emailConfirmedAt === null)
   );
@@ -83,21 +85,23 @@ function AccountRow({
   saving: boolean;
   onSave: (
     id: string,
-    changes: { nom: string; role: AppRole; roleMetier: RoleKey | null },
+    changes: { nom: string; role: AppRole; roleMetiers: RoleKey[] },
   ) => Promise<void>;
   onDelete: (account: Account) => Promise<void>;
 }) {
   const [nom, setNom] = useState(account.nom);
   const [role, setRole] = useState(account.role);
-  const [roleMetier, setRoleMetier] = useState<RoleKey | null>(account.roleMetier);
+  const [roleMetiers, setRoleMetiers] = useState<RoleKey[]>(account.roleMetiers);
+  const sameRoles = (left: RoleKey[], right: RoleKey[]) =>
+    left.length === right.length && left.every((item) => right.includes(item));
   const changed =
-    nom.trim() !== account.nom || role !== account.role || roleMetier !== account.roleMetier;
+    nom.trim() !== account.nom || role !== account.role || !sameRoles(roleMetiers, account.roleMetiers);
 
   useEffect(() => {
     setNom(account.nom);
     setRole(account.role);
-    setRoleMetier(account.roleMetier);
-  }, [account.nom, account.role, account.roleMetier]);
+    setRoleMetiers(account.roleMetiers);
+  }, [account.nom, account.role, account.roleMetiers]);
 
   return (
     <tr className="align-top hover:bg-slate-50/80">
@@ -126,7 +130,6 @@ function AccountRow({
           onChange={(event) => {
             const nextRole = isAppRole(event.target.value) ? event.target.value : "en_attente";
             setRole(nextRole);
-            if (nextRole === "admin") setRoleMetier(null);
           }}
           className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
         >
@@ -141,22 +144,21 @@ function AccountRow({
         >
           {account.role === "en_attente" ? "Validation nécessaire" : ROLE_LABEL[account.role]}
         </span>
-        <select
-          aria-label={`Métier de ${account.email}`}
-          value={roleMetier ?? ""}
-          disabled={role === "admin"}
-          onChange={(event) =>
-            setRoleMetier(isRoleKey(event.target.value) ? event.target.value : null)
-          }
-          className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none disabled:bg-slate-100"
-        >
-          <option value="">Aucun métier</option>
+        <fieldset className="mt-3 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
+          <legend className="px-1 text-[11px] font-semibold text-slate-600">Fonctions métier (cumulables)</legend>
           {ROLES.map((workspace) => (
-            <option key={workspace.key} value={workspace.key}>
+            <label key={workspace.key} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
+              <input
+                type="checkbox"
+                checked={roleMetiers.includes(workspace.key)}
+                onChange={() => setRoleMetiers((current) => current.includes(workspace.key)
+                  ? current.filter((item) => item !== workspace.key)
+                  : [...current, workspace.key])}
+              />
               {workspace.label}
-            </option>
+            </label>
           ))}
-        </select>
+        </fieldset>
       </td>
       <td className="px-5 py-4">
         <span
@@ -175,14 +177,14 @@ function AccountRow({
           disabled={
             !changed ||
             !nom.trim() ||
-            (role !== "admin" && role !== "en_attente" && !roleMetier) ||
+            (role !== "admin" && role !== "en_attente" && !roleMetiers.length) ||
             saving
           }
           onClick={() =>
             onSave(account.id, {
               nom: nom.trim(),
               role,
-              roleMetier: role === "admin" ? null : roleMetier,
+              roleMetiers,
             })
           }
           className="rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white hover:bg-navy-3 disabled:cursor-not-allowed disabled:opacity-40"
@@ -221,7 +223,7 @@ export default function AdminPage() {
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
   const [newRole, setNewRole] = useState<AppRole>("pointeur");
-  const [newRoleMetier, setNewRoleMetier] = useState<RoleKey | "">("");
+  const [newRoleMetiers, setNewRoleMetiers] = useState<RoleKey[]>([]);
   const [inviting, setInviting] = useState(false);
 
   const loadAccounts = useCallback(async (page: number, append: boolean) => {
@@ -279,7 +281,7 @@ export default function AdminPage() {
 
   const saveAccount = async (
     id: string,
-    changes: { nom: string; role: AppRole; roleMetier: RoleKey | null },
+    changes: { nom: string; role: AppRole; roleMetiers: RoleKey[] },
   ) => {
     setSavingId(id);
     setError(null);
@@ -299,7 +301,8 @@ export default function AdminPage() {
                 ...account,
                 nom: changes.nom,
                 role: changes.role,
-                roleMetier: changes.roleMetier,
+                roleMetier: changes.roleMetiers[0] ?? null,
+                roleMetiers: changes.roleMetiers,
               }
             : account,
         ),
@@ -346,7 +349,7 @@ export default function AdminPage() {
           nom,
           email,
           role: newRole,
-          roleMetier: newRole === "admin" ? null : newRoleMetier || null,
+          roleMetiers: newRoleMetiers,
         }),
       });
       const account = isRecord(payload) ? payload.account : null;
@@ -357,7 +360,7 @@ export default function AdminPage() {
       setNom("");
       setEmail("");
       setNewRole("pointeur");
-      setNewRoleMetier("");
+       setNewRoleMetiers([]);
       setNotice(`Une invitation a été envoyée à ${account.email}.`);
       void loadActivity();
     } catch (inviteError) {
@@ -453,8 +456,7 @@ export default function AdminPage() {
                 value={newRole}
                 onChange={(event) => {
                   const role = isAppRole(event.target.value) ? event.target.value : "en_attente";
-                  setNewRole(role);
-                  if (role === "admin") setNewRoleMetier("");
+                   setNewRole(role);
                 }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal focus:border-accent focus:outline-none"
               >
@@ -465,29 +467,25 @@ export default function AdminPage() {
                 ))}
               </select>
             </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Métier du compte
-              <select
-                required={newRole !== "admin" && newRole !== "en_attente"}
-                disabled={newRole === "admin"}
-                value={newRoleMetier}
-                onChange={(event) =>
-                  setNewRoleMetier(isRoleKey(event.target.value) ? event.target.value : "")
-                }
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal focus:border-accent focus:outline-none disabled:bg-slate-100"
-              >
-                <option value="">Aucun métier</option>
-                {ROLES.map((workspace) => (
-                  <option key={workspace.key} value={workspace.key}>
-                    {workspace.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <fieldset className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2 text-sm">
+              <legend className="px-1 text-xs font-semibold text-slate-700">Fonctions métier (cumulables)</legend>
+              {ROLES.map((workspace) => (
+                <label key={workspace.key} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
+                  <input
+                    type="checkbox"
+                    checked={newRoleMetiers.includes(workspace.key)}
+                    onChange={() => setNewRoleMetiers((current) => current.includes(workspace.key)
+                      ? current.filter((item) => item !== workspace.key)
+                      : [...current, workspace.key])}
+                  />
+                  {workspace.label}
+                </label>
+              ))}
+            </fieldset>
             <div className="flex items-end">
               <button
                 type="submit"
-                disabled={inviting}
+                disabled={inviting || (newRole !== "admin" && newRole !== "en_attente" && !newRoleMetiers.length)}
                 className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-3 disabled:cursor-wait disabled:opacity-60"
               >
                 {inviting ? "Envoi de l’invitation…" : "Envoyer l’invitation"}

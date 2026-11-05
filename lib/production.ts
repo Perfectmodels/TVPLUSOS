@@ -1,7 +1,12 @@
-import type { AppRole, RoleKey } from "@/lib/types";
+import { hasBusinessRole, ROLE_KEYS, type AppRole, type RoleAssignments, type RoleKey } from "@/lib/types";
 
 export const PRODUCTION_MODULES = [
   "overview",
+  "editorial",
+  "digital",
+  "archives",
+  "reports",
+  "tasks",
   "writing",
   "timeline",
   "presenter",
@@ -12,10 +17,15 @@ export type ProductionModule = (typeof PRODUCTION_MODULES)[number];
 export type GuestStation = "accueil" | "maquillage" | "plateau";
 
 const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
-  overview: ["directeur_information", "redacteur_en_chef"],
-  writing: ["directeur_information", "redacteur_en_chef"],
-  timeline: ["directeur_information", "redacteur_en_chef", "journaliste"],
-  presenter: ["redacteur_en_chef", "presentateur"],
+  overview: ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
+  editorial: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"],
+  digital: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "community_manager"],
+  archives: ["directeur_information", "redacteur_en_chef", "journaliste", "community_manager", "documentaliste"],
+  reports: ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
+  tasks: ROLE_KEYS,
+  writing: ["directeur_information", "redacteur_en_chef", "chef_edition"],
+  timeline: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "realisateur"],
+  presenter: ["redacteur_en_chef", "chef_edition", "presentateur", "realisateur"],
   guests: [
     "directeur_information",
     "redacteur_en_chef",
@@ -34,27 +44,38 @@ const STATION_ROLES: Record<GuestStation, readonly RoleKey[]> = {
 
 export function canAccessProductionModule(
   appRole: AppRole | null,
-  roleMetier: RoleKey | null,
+  roleMetier: RoleAssignments,
   module: ProductionModule,
 ) {
-  return appRole === "admin" || (!!roleMetier && MODULE_ROLES[module].includes(roleMetier));
+  if (!appRole || appRole === "en_attente") return false;
+  return appRole === "admin" || MODULE_ROLES[module].some((role) => hasBusinessRole(roleMetier, role));
 }
 
 export function canAccessGuestStation(
   appRole: AppRole | null,
-  roleMetier: RoleKey | null,
+  roleMetier: RoleAssignments,
   station: GuestStation,
 ) {
-  return appRole === "admin" || (!!roleMetier && STATION_ROLES[station].includes(roleMetier));
+  if (!appRole || appRole === "en_attente") return false;
+  return appRole === "admin" || STATION_ROLES[station].some((role) => hasBusinessRole(roleMetier, role));
 }
 
-export function canManageGuests(appRole: AppRole | null, roleMetier: RoleKey | null) {
+export function canManageGuests(appRole: AppRole | null, roleMetier: RoleAssignments) {
   return (
     appRole === "admin" ||
-    roleMetier === "directeur_information" ||
-    roleMetier === "redacteur_en_chef" ||
-    roleMetier === "secretariat"
+    hasBusinessRole(roleMetier, "directeur_information") ||
+    hasBusinessRole(roleMetier, "redacteur_en_chef") ||
+    hasBusinessRole(roleMetier, "chef_edition") ||
+    hasBusinessRole(roleMetier, "secretariat")
   );
+}
+
+export function canControlLive(appRole: AppRole | null, roleMetier: RoleAssignments) {
+  return appRole === "admin" ||
+    hasBusinessRole(roleMetier, "directeur_information") ||
+    hasBusinessRole(roleMetier, "redacteur_en_chef") ||
+    hasBusinessRole(roleMetier, "chef_edition") ||
+    hasBusinessRole(roleMetier, "realisateur");
 }
 
 export const SUBJECT_TYPES = [

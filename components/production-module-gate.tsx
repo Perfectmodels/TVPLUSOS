@@ -22,12 +22,12 @@ export function ProductionModuleGate({
 }) {
   const router = useRouter();
   const appRole = useTeamStore((state) => state.appRole);
-  const roleMetier = useTeamStore((state) => state.roleMetier);
+  const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const loaded = useTeamStore((state) => state.loaded);
   const allowed =
     station !== undefined
-      ? canAccessGuestStation(appRole, roleMetier, station)
-      : module !== undefined && canAccessProductionModule(appRole, roleMetier, module);
+      ? canAccessGuestStation(appRole, roleMetiers, station)
+      : module !== undefined && canAccessProductionModule(appRole, roleMetiers, module);
 
   useEffect(() => {
     if (loaded && !allowed) {

@@ -49,6 +49,25 @@ export const ROLES: RoleConfig[] = [
     },
   },
   {
+    key: "president_directeur_general",
+    label: "Président-Directeur Général",
+    description: "Supervision stratégique du groupe, consultation des indicateurs et décisions de direction.",
+    missions: ["Consulter les rapports de direction", "Arbitrer les priorités stratégiques", "Suivre les risques majeurs"],
+    indicateurs: [{ label: "Alertes critiques", value: "À suivre" }, { label: "Éditions du jour", value: "À jour" }],
+    dashboard: {
+      agendaTitle: "Agenda de direction",
+      focusTitle: "Synthèse exécutive",
+      agenda: [
+        { time: "09:00", title: "Point de situation", detail: "Consulter les événements et sujets prioritaires de la journée.", state: "en_cours" },
+        { time: "17:00", title: "Revue des éditions", detail: "Faire le point avec les responsables éditoriaux.", state: "a_venir" },
+      ],
+      focus: [
+        { label: "Décisions en attente", value: "À suivre", detail: "Validation par les responsables autorisés" },
+        { label: "Prochaine revue", value: "17:00", detail: "Point de direction" },
+      ],
+    },
+  },
+  {
     key: "redacteur_en_chef",
     label: "Rédacteurs en chef",
     description:
@@ -77,6 +96,25 @@ export const ROLES: RoleConfig[] = [
     },
   },
   {
+    key: "chef_edition",
+    label: "Chef d’édition",
+    description: "Coordination d’une tranche, ordre du jour, conférences et passage de relais entre les équipes.",
+    missions: ["Préparer la conférence de tranche", "Suivre les décisions et les échéances", "Organiser le passage de relais"],
+    indicateurs: [{ label: "Sujets à l’ordre du jour", value: "À suivre" }, { label: "Décisions ouvertes", value: "À suivre" }],
+    dashboard: {
+      agendaTitle: "Conduite de la tranche",
+      focusTitle: "Préparation de l’édition",
+      agenda: [
+        { time: "08:30", title: "Conférence de tranche", detail: "Examiner les événements, priorités et affectations.", state: "en_cours" },
+        { time: "11:00", title: "Passage de relais", detail: "Transmettre les sujets actifs et les points non résolus.", state: "a_venir" },
+      ],
+      focus: [
+        { label: "Sujets à arbitrer", value: "À suivre", detail: "Ordre du jour de la conférence" },
+        { label: "Prochaine tranche", value: "11:00", detail: "Relais éditorial" },
+      ],
+    },
+  },
+  {
     key: "journaliste",
     label: "Journalistes (JRI)",
     description:
@@ -95,6 +133,44 @@ export const ROLES: RoleConfig[] = [
       focusTitle: "Préparation des séquences",
       agenda: [],
       focus: [],
+    },
+  },
+  {
+    key: "correspondant",
+    label: "Correspondant",
+    description: "Transmission mobile d’informations, sources et médias depuis le terrain.",
+    missions: ["Transmettre des informations sourcées", "Partager les médias du terrain", "Signaler les difficultés de couverture"],
+    indicateurs: [{ label: "Missions affectées", value: "À jour" }, { label: "Dernière transmission", value: "À suivre" }],
+    dashboard: {
+      agendaTitle: "Missions terrain",
+      focusTitle: "Transmission éditoriale",
+      agenda: [
+        { time: "08:00", title: "Vérifier les consignes", detail: "Consulter les sujets, contacts et échéances affectés.", state: "en_cours" },
+        { time: "12:00", title: "Envoyer le point terrain", detail: "Transmettre les faits, sources et éléments médias recueillis.", state: "a_venir" },
+      ],
+      focus: [
+        { label: "Missions affectées", value: "À jour", detail: "Espace correspondant" },
+        { label: "Connectivité", value: "Mobile", detail: "Prévoir les transmissions différées si nécessaire" },
+      ],
+    },
+  },
+  {
+    key: "realisateur",
+    label: "Réalisateur",
+    description: "Préparation technique des séquences, coordination du plateau et conduite du direct.",
+    missions: ["Contrôler les éléments du conducteur", "Coordonner les lancements", "Signaler les incidents du direct"],
+    indicateurs: [{ label: "Séquences à préparer", value: "À suivre" }, { label: "Éléments manquants", value: "À vérifier" }],
+    dashboard: {
+      agendaTitle: "Préparation réalisation",
+      focusTitle: "État du conducteur",
+      agenda: [
+        { time: "17:00", title: "Préparation du plateau", detail: "Vérifier les médias, invités, duplex et éléments graphiques.", state: "en_cours" },
+        { time: "19:00", title: "Répétition technique", detail: "Confirmer les enchaînements et les consignes de régie.", state: "a_venir" },
+      ],
+      focus: [
+        { label: "Éléments à vérifier", value: "À suivre", detail: "Médias et dépendances techniques" },
+        { label: "Prochain direct", value: "19:30", detail: "Conducteur actif" },
+      ],
     },
   },
   {
@@ -266,13 +342,32 @@ export const ROLES: RoleConfig[] = [
     },
   },
   {
+    key: "documentaliste",
+    label: "Documentaliste",
+    description: "Indexation, contrôle des métadonnées, droits et recherche des contenus d’archives.",
+    missions: ["Indexer les contenus diffusés", "Vérifier les métadonnées et les droits", "Proposer des archives aux équipes"],
+    indicateurs: [{ label: "Contenus à indexer", value: "À suivre" }, { label: "Droits à vérifier", value: "À suivre" }],
+    dashboard: {
+      agendaTitle: "Indexation documentaire",
+      focusTitle: "Qualité des archives",
+      agenda: [
+        { time: "09:00", title: "Indexer les contenus diffusés", detail: "Compléter les personnes, thèmes, pays, formats et droits.", state: "en_cours" },
+        { time: "15:00", title: "Recherche pour la rédaction", detail: "Retrouver et proposer les archives utiles aux sujets en cours.", state: "a_venir" },
+      ],
+      focus: [
+        { label: "Archives à compléter", value: "À suivre", detail: "Métadonnées et droits d’utilisation" },
+        { label: "Catalogue", value: "Recherche", detail: "Réutilisation documentée des contenus" },
+      ],
+    },
+  },
+  {
     key: "pole_innovation_tech",
     label: "Pôle innovation et tech",
     description:
-      "Infrastructure, encodeurs et signal, développement de TV+ OS et projets d'innovation du groupe.",
+      "Infrastructure, encodeurs et signal, développement de TV+A OS et projets d'innovation du groupe.",
     missions: [
       "Surveiller le signal satellite et les encodeurs",
-      "Déployer la mise à jour de TV+ OS",
+      "Déployer la mise à jour de TV+A OS",
       "Tester la connexion LiveU du terrain",
     ],
     indicateurs: [
@@ -284,7 +379,7 @@ export const ROLES: RoleConfig[] = [
       focusTitle: "Infrastructure & signal",
       agenda: [
         { time: "08:00", title: "Surveillance du signal", detail: "Contrôler les encodeurs et la diffusion satellite.", state: "termine" },
-        { time: "11:00", title: "Déploiement TV+ OS", detail: "Suivre la mise à jour et vérifier les services après déploiement.", state: "en_cours" },
+        { time: "11:00", title: "Déploiement TV+A OS", detail: "Suivre la mise à jour et vérifier les services après déploiement.", state: "en_cours" },
         { time: "15:30", title: "Test de la liaison LiveU", detail: "Valider la connexion terrain avant le prochain direct.", state: "a_venir" },
       ],
       focus: [

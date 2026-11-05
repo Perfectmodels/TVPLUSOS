@@ -17,7 +17,7 @@ export async function PATCH(
 ) {
   const authorization = await authorizeProduction(request, "guests");
   if ("response" in authorization) return authorization.response;
-  if (!canManageGuests(authorization.appRole, authorization.roleMetier)) {
+  if (!canManageGuests(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La gestion des invitations est réservée à la rédaction." }, { status: 403 });
   }
   if (!UUID.test(params.guestId)) {
@@ -76,7 +76,7 @@ export async function DELETE(
 ) {
   const authorization = await authorizeProduction(request, "guests");
   if ("response" in authorization) return authorization.response;
-  if (!canManageGuests(authorization.appRole, authorization.roleMetier)) {
+  if (!canManageGuests(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La gestion des invitations est réservée à la rédaction." }, { status: 403 });
   }
   if (!UUID.test(params.guestId)) {

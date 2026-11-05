@@ -46,6 +46,8 @@ export async function POST(
     "guestNames",
     "script",
     "studioNotes",
+    "editorialEventId",
+    "cameraSource",
   ]);
   if (
     !isRecord(body) ||
@@ -60,6 +62,9 @@ export async function POST(
     !isSubjectType(body.subjectType) ||
     (body.jriId !== null && body.jriId !== undefined &&
       (typeof body.jriId !== "string" || !UUID.test(body.jriId))) ||
+    (body.editorialEventId !== null && body.editorialEventId !== undefined &&
+      (typeof body.editorialEventId !== "string" || !UUID.test(body.editorialEventId))) ||
+    (body.cameraSource !== undefined && (typeof body.cameraSource !== "string" || body.cameraSource.length > 120)) ||
     (body.durationSeconds !== undefined &&
       (!Number.isInteger(body.durationSeconds) ||
         (body.durationSeconds as number) < 0 ||
@@ -89,13 +94,29 @@ export async function POST(
     return NextResponse.json({ error: "Ce conducteur est introuvable." }, { status: 404 });
   }
 
+  let editorialEventTitle: string | null = null;
+  if (typeof body.editorialEventId === "string") {
+    const { data: editorialEvent, error } = await authorization.client
+      .from("editorial_events")
+      .select("id, title")
+      .eq("id", body.editorialEventId)
+      .in("status", ["valide", "actif", "en_suivi"])
+      .is("archived_at", null)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!editorialEvent) {
+      return NextResponse.json({ error: "L’événement doit être validé avant d’être rattaché à un sujet." }, { status: 400 });
+    }
+    editorialEventTitle = editorialEvent.title;
+  }
+
   let jriName: string | null = null;
   if (typeof body.jriId === "string") {
     const { data: jri, error } = await authorization.client
       .from("profiles")
       .select("id, nom")
       .eq("id", body.jriId)
-      .eq("role_metier", "journaliste")
+      .contains("role_metiers", ["journaliste"])
       .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!jri) {
@@ -130,15 +151,17 @@ export async function POST(
       guest_names: guestNames,
       script: typeof body.script === "string" ? body.script : "",
       studio_notes: typeof body.studioNotes === "string" ? body.studioNotes : "",
+      camera_source: typeof body.cameraSource === "string" ? body.cameraSource.trim() : "",
+      editorial_event_id: typeof body.editorialEventId === "string" ? body.editorialEventId : null,
       position: (lastSubject?.position ?? -1) + 1,
       created_by: authorization.userId,
       updated_by: authorization.userId,
     })
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, presenter_ready, position, created_at, updated_at",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
     )
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ subject: { ...data, jri_name: jriName } }, { status: 201 });
+  return NextResponse.json({ subject: { ...data, jri_name: jriName, editorial_event_title: editorialEventTitle } }, { status: 201 });
 }

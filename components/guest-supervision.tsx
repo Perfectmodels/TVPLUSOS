@@ -57,8 +57,8 @@ function stageIndex(stage: GuestStage) {
 
 export function GuestSupervision() {
   const appRole = useTeamStore((state) => state.appRole);
-  const roleMetier = useTeamStore((state) => state.roleMetier);
-  const canManage = canManageGuests(appRole, roleMetier);
+  const roleMetiers = useTeamStore((state) => state.roleMetiers);
+  const canManage = canManageGuests(appRole, roleMetiers);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [loading, setLoading] = useState(true);

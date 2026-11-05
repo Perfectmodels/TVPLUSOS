@@ -83,7 +83,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div className="text-xl font-black tracking-tight text-navy">Compte en attente</div>
           <p className="mt-3 text-sm text-slate-600">
             Votre compte a bien été créé. Un administrateur doit valider votre accès avant
-            que vous puissiez utiliser TV+ OS.
+            que vous puissiez utiliser TV+A OS.
           </p>
           <button onClick={async () => { await supabase?.auth.signOut(); router.replace("/login"); }}
             className="mt-6 min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50">

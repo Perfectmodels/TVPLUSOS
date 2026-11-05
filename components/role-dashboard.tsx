@@ -83,7 +83,7 @@ const STATUS_STYLE: Record<WorkflowStatus, string> = {
 export function RoleDashboard({ config }: { config: RoleConfig }) {
   const router = useRouter();
   const appRole = useTeamStore((state) => state.appRole);
-  const roleMetier = useTeamStore((state) => state.roleMetier);
+  const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const members = useTeamStore((state) => state.members);
   const pointages = useTeamStore((state) => state.pointages);
   const workspace = WORKSPACES[config.key];
@@ -138,12 +138,12 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   }, [config.key]);
 
   useEffect(() => {
-    if (roleMetier === config.key) {
+    if (roleMetiers.includes(config.key)) {
       void loadWorkspace(0, false);
     } else {
       router.replace(appRole === "admin" ? "/admin" : "/equipes");
     }
-  }, [appRole, config.key, loadWorkspace, roleMetier, router]);
+  }, [appRole, config.key, loadWorkspace, roleMetiers, router]);
 
   const team = members.filter((member) => member.role === config.key);
   const activeTeam = team.filter((member) => member.statut === "actif");
@@ -269,7 +269,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     }
   };
 
-  if (roleMetier !== config.key) return null;
+  if (!roleMetiers.includes(config.key)) return null;
 
   return (
     <>

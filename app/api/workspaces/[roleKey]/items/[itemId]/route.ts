@@ -88,7 +88,7 @@ export async function PATCH(
       .from("profiles")
       .select("id, nom")
       .eq("id", parsed.changes.assigned_to)
-      .eq("role_metier", access.roleKey)
+      .contains("role_metiers", [access.roleKey])
       .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!assignee) {

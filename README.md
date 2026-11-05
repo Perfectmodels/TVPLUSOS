@@ -30,12 +30,16 @@ Le mobile est une expérience métier à part entière : tâches terrain, consul
 
 - Configurez `.env.local` à partir de `.env.example`.
 - `SUPABASE_SERVICE_ROLE_KEY` est une clé secrète réservée aux routes serveur ; ne la préfixez jamais par `NEXT_PUBLIC_`.
-- Pour une nouvelle base, exécutez `supabase/setup.sql`, puis les migrations non déjà incluses dans ce script.
-- Pour une base déjà initialisée, vérifiez l'état réel du schéma avant d'appliquer les migrations manquantes, dans l'ordre : `0003_server_managed_profiles.sql`, `0004_role_workspaces.sql`, `0005_production_workflows.sql`, puis `0006_editorial_os_modules.sql`.
-- La migration `0006` ajoute les tables communes de veille, réunions éditoriales, affectations, versions de conducteurs, diffusion, médias, publications digitales, archives, incidents, notifications et rapports. Elle est additive et ne supprime pas les tables historiques.
-- Les nouvelles tables sont protégées par RLS et réservées au rôle serveur. Les routes API doivent vérifier le rôle, l'affectation et le périmètre d'accès avant toute lecture ou écriture.
-- Depuis `/admin`, attribuez un niveau d'accès et un métier à chaque compte actif non administrateur.
+- Pour une nouvelle base, exécutez `supabase/setup.sql`, puis appliquez les migrations non déjà incluses dans ce script. Les migrations `0006_editorial_intake.sql` à `0014_live_rundown.sql` s'appliquent dans l'ordre.
+- Pour une base déjà initialisée, vérifiez l'état réel du schéma avant d'appliquer les migrations manquantes, dans l'ordre : `0003_server_managed_profiles.sql`, `0004_role_workspaces.sql`, `0005_production_workflows.sql`, puis les migrations `0006` à `0014`.
+- Ces migrations ajoutent le cycle éditorial, la gouvernance, le numérique, les archives, le cumul des fonctions, les notifications et le conducteur antenne. Elles sont additives et ne suppriment pas les tables historiques.
+- Les tables réservées au rôle serveur doivent être consultées via les routes serveur authentifiées. Ces routes doivent vérifier le rôle, l'affectation et le périmètre d'accès avant toute lecture ou écriture.
+- Depuis `/admin`, attribuez un niveau d'accès et une ou plusieurs fonctions métier à chaque compte actif. Les comptes en attente peuvent rester sans métier jusqu'à leur validation.
 - Renseignez `GUEST_QR_SECRET` avec une valeur aléatoire secrète de 32 caractères minimum. Les QR invités sont signés côté serveur, expirent après 24 h et sont invalidés à chaque régénération.
+- Dans Supabase Auth, activez la protection contre les mots de passe compromis (Leaked Password Protection).
+- Les tables d’audit et de production sans politiques RLS sont volontairement réservées à `service_role` ;
+  les lectures/écritures passent par les routes serveur authentifiées.
+- Voir `docs/ETAT-IMPLEMENTATION.md` pour le périmètre livré et les limites fonctionnelles actuelles.
 
 **Important :** l'ajout d'une migration dans le dépôt ne l'applique pas automatiquement à Supabase. Ne l'exécutez qu'après sauvegarde et vérification de la base ciblée.
 

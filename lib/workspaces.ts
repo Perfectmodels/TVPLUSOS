@@ -55,6 +55,20 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
       { key: "source", label: "Source ou référence", placeholder: "Référence utile à l’arbitrage" },
     ],
   },
+  president_directeur_general: {
+    title: "Pilotage de direction",
+    description: "Consultez les indicateurs, les décisions de direction et les risques majeurs du groupe.",
+    collectionLabel: "Priorités de direction",
+    types: [
+      { value: "priorite", label: "Priorité stratégique" },
+      { value: "decision", label: "Décision de direction" },
+      { value: "risque", label: "Risque à suivre" },
+    ],
+    fields: [
+      { key: "responsable", label: "Responsable", placeholder: "Nom du responsable" },
+      { key: "perimetre", label: "Périmètre", placeholder: "Groupe, antenne ou projet" },
+    ],
+  },
   redacteur_en_chef: {
     title: "Production de la rédaction",
     description:
@@ -68,6 +82,20 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
     fields: [
       { key: "journaliste", label: "Journaliste affecté", placeholder: "Nom du journaliste" },
       { key: "edition", label: "Édition", placeholder: "JT de 19 h 30" },
+    ],
+  },
+  chef_edition: {
+    title: "Pilotage de tranche",
+    description: "Préparez l’ordre du jour, les affectations et les passages de relais éditoriaux.",
+    collectionLabel: "Ordre du jour et relais",
+    types: [
+      { value: "conference", label: "Conférence de tranche" },
+      { value: "relais", label: "Passage de relais" },
+      { value: "sujet", label: "Sujet à suivre" },
+    ],
+    fields: [
+      { key: "tranche", label: "Tranche", placeholder: "Matin, midi, soir…" },
+      { key: "edition", label: "Édition", placeholder: "Nom de l’édition" },
     ],
   },
   journaliste: {
@@ -86,6 +114,34 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
     fields: [
       { key: "edition", label: "Édition", placeholder: "JT de 19 h 30" },
       { key: "source", label: "Source / contact", placeholder: "Référence de travail" },
+    ],
+  },
+  correspondant: {
+    title: "Espace correspondant",
+    description: "Consultez les missions terrain et transmettez les éléments à la rédaction.",
+    collectionLabel: "Missions terrain",
+    types: [
+      { value: "information", label: "Information terrain" },
+      { value: "couverture", label: "Couverture" },
+      { value: "transmission", label: "Transmission média" },
+    ],
+    fields: [
+      { key: "pays", label: "Pays / zone", placeholder: "Pays ou région" },
+      { key: "contact", label: "Source / contact", placeholder: "Référence de terrain" },
+    ],
+  },
+  realisateur: {
+    title: "Espace réalisation",
+    description: "Suivez les éléments techniques et les séquences nécessaires à la conduite du direct.",
+    collectionLabel: "Préparation du plateau",
+    types: [
+      { value: "sequence", label: "Séquence" },
+      { value: "media", label: "Média à vérifier" },
+      { value: "incident", label: "Incident technique" },
+    ],
+    fields: [
+      { key: "source", label: "Source technique", placeholder: "Caméra, vidéo, duplex…" },
+      { key: "cue", label: "Cue / consigne", placeholder: "Consigne de réalisation" },
     ],
   },
   community_manager: {
@@ -178,6 +234,20 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
       { key: "partie", label: "Partie concernée", placeholder: "Intervenant ou organisation" },
     ],
   },
+  documentaliste: {
+    title: "Documentation et archives",
+    description: "Indexez les contenus, vérifiez les droits et retrouvez les ressources documentaires.",
+    collectionLabel: "Indexation documentaire",
+    types: [
+      { value: "indexation", label: "Indexation" },
+      { value: "droits", label: "Vérification des droits" },
+      { value: "recherche", label: "Recherche d’archive" },
+    ],
+    fields: [
+      { key: "format", label: "Format", placeholder: "Vidéo, audio, article…" },
+      { key: "droits", label: "Droits", placeholder: "Droits d’utilisation" },
+    ],
+  },
   pole_innovation_tech: {
     title: "Opérations innovation et tech",
     description:
@@ -189,7 +259,7 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
       { value: "deploiement", label: "Déploiement" },
     ],
     fields: [
-      { key: "systeme", label: "Système concerné", placeholder: "Encodeur, signal, TV+ OS…" },
+      { key: "systeme", label: "Système concerné", placeholder: "Encodeur, signal, TV+A OS…" },
       { key: "priorite", label: "Priorité", placeholder: "Basse, normale, urgente…" },
     ],
   },

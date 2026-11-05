@@ -41,7 +41,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const authorization = await authorizeProduction(request, "guests");
   if ("response" in authorization) return authorization.response;
-  if (!canManageGuests(authorization.appRole, authorization.roleMetier)) {
+  if (!canManageGuests(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La gestion des invitations est réservée à la rédaction." }, { status: 403 });
   }
 

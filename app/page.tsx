@@ -9,10 +9,25 @@ const spaces = [
 ];
 
 const features = [
-  { title: "Un fil éditorial commun", text: "Relier une information détectée à un sujet, une affectation, une production, une diffusion et ses déclinaisons digitales." },
-  { title: "Des espaces adaptés aux métiers", text: "Donner à chaque profil les tâches, validations et informations nécessaires à son travail, sans surcharger son interface." },
-  { title: "Une continuité entre terrain et antenne", text: "Préparer, transmettre et suivre les contenus depuis le mobile comme depuis le poste de rédaction ou de régie." },
+  {
+    title: "Un cycle éditorial continu",
+    text: "De la veille et la vérification des sources à la production, la diffusion et l’archivage des contenus.",
+  },
+  {
+    title: "Des espaces par métier",
+    text: "Des outils adaptés aux responsabilités des équipes éditoriales, de production, d’antenne et du numérique.",
+  },
+  {
+    title: "Une information traçable",
+    text: "Sources, décisions, validations et modifications doivent rester reliées et attribuées à leurs responsables.",
+  },
+  {
+    title: "Une continuité entre terrain et antenne",
+    text: "Préparer, transmettre et suivre les contenus depuis le mobile comme depuis le poste de rédaction ou de régie.",
+  },
 ];
+
+const workflow = ["Veille", "Vérification", "Décision", "Production", "Diffusion", "Archives"];
 
 export default function HomePage() {
   return (
@@ -31,6 +46,7 @@ export default function HomePage() {
         <nav className="hidden items-center gap-6 text-sm text-slate-300 md:flex">
           <Link href="#espaces" className="motion-control hover:text-white">Espaces</Link>
           <Link href="#fonctionnalites" className="motion-control hover:text-white">Vision</Link>
+          <Link href="#cycle-editorial" className="motion-control hover:text-white">Cycle éditorial</Link>
           <Link href="/login" className="motion-control hover:text-white">Connexion</Link>
         </nav>
         <Link href="/login" className="motion-control inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-white/5 px-4 py-2 text-sm font-semibold text-white hover:bg-white/10">
@@ -79,6 +95,18 @@ export default function HomePage() {
                 ))}
               </div>
               <p className="mt-4 text-xs leading-5 text-slate-400">Les espaces partagent un même référentiel de sujets, de personnes, de médias et d’historique.</p>
+              <div id="cycle-editorial" className="mt-5 space-y-2">
+                {workflow.map((step, index) => (
+                  <div key={step} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
+                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-blue-400/15 text-[10px] font-bold text-blue-200">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <span className="text-sm font-semibold text-slate-200">{step}</span>
+                    {index < workflow.length - 1 && <span className="ml-auto text-xs text-slate-500">→</span>}
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs leading-5 text-slate-400">Une vision cible, déployée progressivement avec les équipes de TV+ Afrique.</p>
             </div>
           </div>
         </div>
@@ -96,6 +124,10 @@ export default function HomePage() {
             <p className="mt-3 text-sm leading-6 text-slate-300">{feature.text}</p>
           </div>)}
         </div>
+
+        <p className="mt-10 text-center text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
+          La seule limite, c’est votre esprit.
+        </p>
       </section>
     </main>
   );

@@ -3,6 +3,7 @@ import { seedMembers } from "./seed";
 import { supabase } from "./supabase";
 import {
   isRoleKey,
+  normalizeRoleMetiers,
   type AppRole,
   type Member,
   type Pointage,
@@ -19,6 +20,8 @@ type TeamState = {
   error: string | null;
   appRole: AppRole | null;
   roleMetier: RoleKey | null;
+  roleMetiers: RoleKey[];
+  userId: string | null;
   nomUtilisateur: string;
   load: () => Promise<void>;
   addMember: (m: NewMember) => Promise<void>;
@@ -69,18 +72,20 @@ export const useTeamStore = create<TeamState>((set, get) => ({
   error: null,
   appRole: null,
   roleMetier: null,
+  roleMetiers: [],
+  userId: null,
   nomUtilisateur: "",
 
   load: async () => {
     if (!supabase) return;
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) {
-      set({ appRole: null, roleMetier: null, loaded: true });
+      set({ appRole: null, roleMetier: null, roleMetiers: [], userId: null, loaded: true });
       return;
     }
     const profil = await supabase
       .from("profiles")
-      .select("nom, role, role_metier")
+      .select("nom, role, role_metier, role_metiers")
       .eq("id", auth.user.id)
       .single();
     if (profil.error) {
@@ -88,12 +93,15 @@ export const useTeamStore = create<TeamState>((set, get) => ({
       return;
     }
     const role = profil.data.role as AppRole;
+    const roleMetiers = normalizeRoleMetiers(profil.data.role_metiers, profil.data.role_metier);
     const roleMetier = isRoleKey(profil.data.role_metier)
       ? profil.data.role_metier
-      : null;
+      : roleMetiers[0] ?? null;
     set({
       appRole: role,
       roleMetier,
+      roleMetiers,
+      userId: auth.user.id,
       nomUtilisateur: profil.data.nom,
       loaded: true,
     });

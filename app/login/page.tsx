@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
-import { isRoleKey } from "@/lib/types";
+import { isRoleKey, normalizeRoleMetiers } from "@/lib/types";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -33,7 +33,7 @@ export default function LoginPage() {
       }
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("role, role_metier")
+        .select("role, role_metier, role_metiers")
         .eq("id", data.user.id)
         .single();
       if (profileError) {
@@ -41,17 +41,17 @@ export default function LoginPage() {
         setError(`Connexion impossible : profil utilisateur indisponible (${profileError.message}).`);
         return;
       }
+      const roleMetiers = normalizeRoleMetiers(profile.role_metiers, profile.role_metier);
+      const landingRole = roleMetiers[0];
       router.replace(
-        profile.role === "admin"
+        profile.role === "admin" ||
+          roleMetiers.some((role) => ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"].includes(role))
           ? "/dashboard"
-          : profile.role_metier === "directeur_information" ||
-              profile.role_metier === "redacteur_en_chef"
-            ? "/dashboard"
-            : profile.role_metier === "presentateur"
-              ? "/production/presentateur"
-              : isRoleKey(profile.role_metier)
-                ? `/roles/${profile.role_metier}`
-            : "/equipes",
+          : roleMetiers.includes("presentateur") || roleMetiers.includes("realisateur")
+            ? "/production/presentateur"
+            : isRoleKey(landingRole)
+              ? `/roles/${landingRole}`
+              : "/equipes",
       );
     } catch (loginError) {
       setError(
@@ -83,7 +83,7 @@ export default function LoginPage() {
                   className="h-12 w-12 object-contain"
                 />
                 <span>
-                  <span className="block text-xl font-black tracking-tight">TV+ OS</span>
+                  <span className="block text-xl font-black tracking-tight">TV+A OS</span>
                   <span className="block text-[10px] uppercase tracking-[0.2em] text-slate-400">Groupe TV+ Afrique</span>
                 </span>
               </Link>
@@ -118,7 +118,7 @@ export default function LoginPage() {
             <form onSubmit={submit} className="motion-rise-in motion-delay-2 w-full max-w-md space-y-5 rounded-[28px] border border-white/10 bg-slate-950/80 p-6 shadow-xl shadow-slate-950/30 sm:p-8">
               <div>
                 <div className="text-2xl font-black tracking-tight text-white">Connexion</div>
-                <p className="mt-1 text-sm text-slate-400">Accédez à votre espace TV+ OS</p>
+                <p className="mt-1 text-sm text-slate-400">Accédez à votre espace TV+A OS</p>
               </div>
 
               {!supabase && (

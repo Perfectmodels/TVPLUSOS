@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
+import { hasBusinessRole } from "@/lib/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -24,7 +25,11 @@ export async function GET(request: Request) {
     .is("archived_at", null)
     .order("air_date", { ascending: false })
     .limit(100);
-  if (authorization.roleMetier === "journaliste" && authorization.appRole !== "admin") {
+  const canReviewAll = authorization.appRole === "admin" ||
+    hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
+    hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
+    hasBusinessRole(authorization.roleMetiers, "chef_edition");
+  if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll) {
     const { data: assignments, error: assignmentError } = await authorization.client
       .from("production_subjects")
       .select("conductor_id")

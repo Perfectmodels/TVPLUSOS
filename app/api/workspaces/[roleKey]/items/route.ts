@@ -44,7 +44,7 @@ export async function GET(
     access.authorization.client
       .from("profiles")
       .select("id, nom")
-      .eq("role_metier", access.roleKey)
+      .contains("role_metiers", [access.roleKey])
       .order("nom"),
   ]);
 
@@ -95,7 +95,7 @@ export async function POST(
       .from("profiles")
       .select("id, nom")
       .eq("id", parsed.changes.assigned_to)
-      .eq("role_metier", access.roleKey)
+      .contains("role_metiers", [access.roleKey])
       .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!assignee) {

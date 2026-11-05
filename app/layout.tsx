@@ -6,10 +6,10 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 export const metadata: Metadata = {
   metadataBase: siteUrl ? new URL(siteUrl) : undefined,
-  title: "TV+ OS | Gestion des équipes",
+  title: "TV+A OS | Système éditorial de TV+ Afrique",
   description:
-    "TV+ OS centralise les équipes, les pointages et les opérations du groupe TV+ Afrique.",
-  applicationName: "TV+ OS",
+    "TV+A OS, le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
+  applicationName: "TV+A OS",
   icons: {
     icon: "/icon.png",
     apple: "/icon.png",
@@ -17,24 +17,24 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     locale: "fr_FR",
-    siteName: "TV+ OS",
-    title: "TV+ OS | Gestion des équipes",
+    siteName: "TV+A OS",
+    title: "TV+A OS | TV+ Afrique",
     description:
-      "Le portail de pilotage des équipes et des opérations de TV+ Afrique.",
+      "Le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
     images: [
       {
         url: "/opengraph-image.png",
         width: 1200,
         height: 630,
-        alt: "TV+ Afrique — TV+ OS, gestion des équipes",
+        alt: "TV+ Afrique — TV+A OS",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "TV+ OS | Gestion des équipes",
+    title: "TV+A OS | TV+ Afrique",
     description:
-      "Le portail de pilotage des équipes et des opérations de TV+ Afrique.",
+      "Le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
     images: ["/opengraph-image.png"],
   },
 };

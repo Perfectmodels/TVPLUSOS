@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
+import { hasBusinessRole } from "@/lib/types";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -43,7 +44,7 @@ export async function GET(
   const { data: subjects, error: subjectsError } = await authorization.client
     .from("production_subjects")
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, presenter_ready, position, created_at, updated_at",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
     )
     .eq("conductor_id", params.conductorId)
     .is("archived_at", null)
@@ -54,13 +55,20 @@ export async function GET(
   }
 
   const rows = subjects ?? [];
+  const canReviewAll = authorization.appRole === "admin" ||
+    hasBusinessRole(authorization.roleMetiers, "president_directeur_general") ||
+    hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
+    hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
+    hasBusinessRole(authorization.roleMetiers, "chef_edition");
+  const isReporter = hasBusinessRole(authorization.roleMetiers, "journaliste") ||
+    hasBusinessRole(authorization.roleMetiers, "correspondant");
   const visibleRows =
-    authorization.roleMetier === "journaliste" && authorization.appRole !== "admin"
+    isReporter && !canReviewAll
       ? rows.filter((subject) => subject.jri_id === authorization.userId)
       : rows;
   if (
-    authorization.roleMetier === "journaliste" &&
-    authorization.appRole !== "admin" &&
+    isReporter &&
+    !canReviewAll &&
     visibleRows.length === 0
   ) {
     return NextResponse.json({ error: "Ce conducteur ne contient aucun sujet qui vous est affecté." }, { status: 404 });
@@ -68,17 +76,36 @@ export async function GET(
   const jriIds = Array.from(
     new Set(visibleRows.flatMap((subject) => (subject.jri_id ? [subject.jri_id] : []))),
   );
-  const profilesResult = jriIds.length
-    ? await authorization.client.from("profiles").select("id, nom").in("id", jriIds)
-    : { data: [], error: null };
-  if (profilesResult.error) {
-    return NextResponse.json({ error: profilesResult.error.message }, { status: 500 });
+  const eventIds = Array.from(
+    new Set(visibleRows.flatMap((subject) => (subject.editorial_event_id ? [subject.editorial_event_id] : []))),
+  );
+  const subjectIds = visibleRows.map((subject) => subject.id);
+  const [eventsResult, liveEventsResult] = await Promise.all([
+    eventIds.length
+      ? authorization.client.from("editorial_events").select("id, title").in("id", eventIds)
+      : Promise.resolve({ data: [], error: null }),
+    subjectIds.length
+      ? authorization.client.from("production_live_events").select("id, subject_id, action, from_state, to_state, occurred_at, actual_duration_seconds, note, actor_id").in("subject_id", subjectIds).order("occurred_at", { ascending: false }).limit(100)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
+  if (eventsResult.error) {
+    return NextResponse.json({ error: eventsResult.error.message }, { status: 500 });
   }
+  if (liveEventsResult.error) return NextResponse.json({ error: liveEventsResult.error.message }, { status: 500 });
+  const liveEvents = liveEventsResult.data ?? [];
+  const profileIds = Array.from(new Set([
+    ...jriIds,
+    ...liveEvents.flatMap((entry) => entry.actor_id ? [entry.actor_id] : []),
+  ]));
+  const profilesResult = profileIds.length
+    ? await authorization.client.from("profiles").select("id, nom").in("id", profileIds)
+    : { data: [], error: null };
+  if (profilesResult.error) return NextResponse.json({ error: profilesResult.error.message }, { status: 500 });
   const namesById = new Map(
-    ((profilesResult.data ?? []) as { id: string; nom: string }[]).map((profile) => [
-      profile.id,
-      profile.nom,
-    ]),
+    ((profilesResult.data ?? []) as { id: string; nom: string }[]).map((profile) => [profile.id, profile.nom]),
+  );
+  const eventNamesById = new Map(
+    ((eventsResult.data ?? []) as { id: string; title: string }[]).map((event) => [event.id, event.title]),
   );
 
   return NextResponse.json({
@@ -86,6 +113,13 @@ export async function GET(
     subjects: visibleRows.map((subject) => ({
       ...subject,
       jri_name: subject.jri_id ? namesById.get(subject.jri_id) ?? null : null,
+      editorial_event_title: subject.editorial_event_id
+        ? eventNamesById.get(subject.editorial_event_id) ?? null
+        : null,
+    })),
+    liveEvents: liveEvents.map((event) => ({
+      ...event,
+      actor_name: event.actor_id ? namesById.get(event.actor_id) ?? null : null,
     })),
   });
 }

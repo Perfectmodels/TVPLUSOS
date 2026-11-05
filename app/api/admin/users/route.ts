@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isAppRole, isRoleKey, type AppRole, type RoleKey } from "@/lib/types";
+import { isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import { authorizeAdmin } from "@/lib/admin-api";
 
 const PAGE_SIZE = 50;
@@ -9,6 +9,7 @@ type ProfileRow = {
   nom: string;
   role: AppRole;
   role_metier: RoleKey | null;
+  role_metiers: RoleKey[];
   created_at: string;
 };
 
@@ -37,7 +38,7 @@ export async function GET(request: Request) {
     const profilesResult = ids.length
       ? await authorization.client
           .from("profiles")
-          .select("id, nom, role, role_metier, created_at")
+          .select("id, nom, role, role_metier, role_metiers, created_at")
           .in("id", ids)
       : { data: [], error: null };
 
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
           (typeof user.user_metadata?.nom === "string" ? user.user_metadata.nom : ""),
         role: profile?.role ?? "en_attente",
         roleMetier: profile?.role_metier ?? null,
+        roleMetiers: normalizeRoleMetiers(profile?.role_metiers, profile?.role_metier),
         createdAt: profile?.created_at ?? user.created_at,
         emailConfirmedAt: user.email_confirmed_at ?? null,
       };
@@ -97,12 +99,11 @@ export async function POST(request: Request) {
 
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const nom = typeof body.nom === "string" ? body.nom.trim() : "";
-  const roleMetier: RoleKey | null =
-    body.roleMetier === null
-      ? null
-      : isRoleKey(body.roleMetier)
-        ? body.roleMetier
-        : null;
+  const roleMetiers: RoleKey[] | null = body.roleMetiers === undefined
+    ? body.roleMetier === null ? [] : isRoleKey(body.roleMetier) ? [body.roleMetier] : []
+    : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 15 && body.roleMetiers.every(isRoleKey)
+      ? Array.from(new Set(body.roleMetiers as RoleKey[]))
+      : null;
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return NextResponse.json({ error: "Saisissez une adresse e-mail valide." }, { status: 400 });
   }
@@ -115,20 +116,12 @@ export async function POST(request: Request) {
   if (!isAppRole(body.role)) {
     return NextResponse.json({ error: "Le rôle sélectionné est invalide." }, { status: 400 });
   }
-  if (
-    body.roleMetier !== undefined &&
-    body.roleMetier !== null &&
-    !isRoleKey(body.roleMetier)
-  ) {
-    return NextResponse.json({ error: "Le métier sélectionné est invalide." }, { status: 400 });
+  if (roleMetiers === null || (
+    body.roleMetier !== undefined && body.roleMetiers === undefined && body.roleMetier !== null && !isRoleKey(body.roleMetier)
+  )) {
+    return NextResponse.json({ error: "La liste des fonctions métier est invalide." }, { status: 400 });
   }
-  if (body.role === "admin" && roleMetier) {
-    return NextResponse.json(
-      { error: "Le compte administrateur est distinct des espaces métier." },
-      { status: 400 },
-    );
-  }
-  if (body.role !== "admin" && body.role !== "en_attente" && !roleMetier) {
+  if (body.role !== "admin" && body.role !== "en_attente" && !roleMetiers.length) {
     return NextResponse.json(
       { error: "Attribuez un métier à chaque compte non administrateur." },
       { status: 400 },
@@ -154,11 +147,12 @@ export async function POST(request: Request) {
       .update({
         nom,
         role: body.role,
-        role_metier: roleMetier,
+        role_metier: roleMetiers[0] ?? null,
+        role_metiers: roleMetiers,
         modified_by: authorization.userId,
       })
       .eq("id", data.user.id)
-      .select("id, nom, role, role_metier, created_at")
+      .select("id, nom, role, role_metier, role_metiers, created_at")
       .single();
 
     if (profileError) {
@@ -187,6 +181,7 @@ export async function POST(request: Request) {
           nom: profile.nom,
           role: profile.role,
           roleMetier: profile.role_metier,
+          roleMetiers: profile.role_metiers,
           createdAt: profile.created_at,
           emailConfirmedAt: data.user.email_confirmed_at ?? null,
         },

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isAppRole, isRoleKey, type AppRole, type RoleKey } from "@/lib/types";
+import { isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import { authorizeAdmin } from "@/lib/admin-api";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -28,7 +28,7 @@ export async function PATCH(
     return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
   }
 
-  const updates: { nom?: string; role?: AppRole; role_metier?: RoleKey | null } = {};
+  const updates: { nom?: string; role?: AppRole; role_metier?: RoleKey | null; role_metiers?: RoleKey[] } = {};
   if (body.nom !== undefined) {
     if (typeof body.nom !== "string" || !body.nom.trim() || body.nom.trim().length > 120) {
       return NextResponse.json(
@@ -44,28 +44,26 @@ export async function PATCH(
     }
     updates.role = body.role;
   }
-  if (body.roleMetier !== undefined) {
-    if (body.roleMetier !== null && !isRoleKey(body.roleMetier)) {
-      return NextResponse.json({ error: "Le métier sélectionné est invalide." }, { status: 400 });
+  if (body.roleMetiers !== undefined || body.roleMetier !== undefined) {
+    const roleMetiers = body.roleMetiers === undefined
+      ? body.roleMetier === null ? [] : isRoleKey(body.roleMetier) ? [body.roleMetier] : null
+      : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 15 && body.roleMetiers.every(isRoleKey)
+        ? Array.from(new Set(body.roleMetiers as RoleKey[]))
+        : null;
+    if (roleMetiers === null) {
+      return NextResponse.json({ error: "La liste des fonctions métier est invalide." }, { status: 400 });
     }
-    updates.role_metier = body.roleMetier;
-  } else if (updates.role === "admin") {
-    updates.role_metier = null;
-  }
-  if (updates.role === "admin" && updates.role_metier) {
-    return NextResponse.json(
-      { error: "Un compte administrateur ne peut pas être associé à un métier." },
-      { status: 400 },
-    );
+    updates.role_metiers = roleMetiers;
+    updates.role_metier = roleMetiers[0] ?? null;
   }
   if (!Object.keys(updates).length) {
     return NextResponse.json({ error: "Aucune modification à enregistrer." }, { status: 400 });
   }
 
-  if (updates.role !== undefined || updates.role_metier !== undefined) {
+  if (updates.role !== undefined || updates.role_metiers !== undefined) {
     const { data: target, error: targetError } = await authorization.client
       .from("profiles")
-      .select("role, role_metier")
+      .select("role, role_metier, role_metiers")
       .eq("id", params.userId)
       .maybeSingle();
     if (targetError) {
@@ -75,25 +73,18 @@ export async function PATCH(
       return NextResponse.json({ error: "Ce compte est introuvable." }, { status: 404 });
     }
     const nextRole = updates.role ?? target.role;
-    const nextRoleMetier =
-      updates.role_metier !== undefined ? updates.role_metier : target.role_metier;
-    if (nextRole === "admin" && nextRoleMetier) {
+    const nextRoleMetiers = updates.role_metiers ?? normalizeRoleMetiers(target.role_metiers, target.role_metier);
+    if (nextRole !== "admin" && nextRole !== "en_attente" && !nextRoleMetiers.length) {
       return NextResponse.json(
-        { error: "Un compte administrateur ne peut pas être associé à un métier." },
-        { status: 400 },
-      );
-    }
-    if (nextRole !== "admin" && nextRole !== "en_attente" && !nextRoleMetier) {
-      return NextResponse.json(
-        { error: "Attribuez un métier à chaque compte non administrateur." },
+        { error: "Attribuez au moins une fonction métier à chaque compte actif non administrateur." },
         { status: 400 },
       );
     }
     if (
       params.userId === authorization.userId &&
       ((updates.role !== undefined && target.role !== updates.role) ||
-        (updates.role_metier !== undefined &&
-          target.role_metier !== updates.role_metier))
+        (updates.role_metiers !== undefined &&
+          JSON.stringify(normalizeRoleMetiers(target.role_metiers, target.role_metier)) !== JSON.stringify(updates.role_metiers)))
     ) {
       return NextResponse.json(
         { error: "Vous ne pouvez pas modifier vos propres autorisations." },
@@ -120,12 +111,12 @@ export async function PATCH(
     .from("profiles")
     .update({ ...updates, modified_by: authorization.userId })
     .eq("id", params.userId)
-    .select("id, nom, role, role_metier, created_at")
+    .select("id, nom, role, role_metier, role_metiers, created_at")
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Ce compte est introuvable." }, { status: 404 });
 
-  return NextResponse.json({ account: data });
+  return NextResponse.json({ account: { ...data, roleMetier: data.role_metier, roleMetiers: normalizeRoleMetiers(data.role_metiers, data.role_metier) } });
 }
 
 export async function DELETE(

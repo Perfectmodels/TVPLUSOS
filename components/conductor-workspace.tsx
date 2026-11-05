@@ -9,10 +9,12 @@ import {
   isSubjectWorkflow,
   SUBJECT_TYPES,
   SUBJECT_WORKFLOW,
+  canControlLive,
   type SubjectType,
   type SubjectWorkflow,
 } from "@/lib/production";
 import { useTeamStore } from "@/lib/store";
+import { hasBusinessRole } from "@/lib/types";
 
 type Conductor = {
   id: string;
@@ -23,6 +25,13 @@ type Conductor = {
 };
 
 type Journalist = { id: string; nom: string };
+type EditorialEventOption = {
+  id: string;
+  title: string;
+  status: string;
+  priority: string;
+  updated_at: string;
+};
 
 type Subject = {
   id: string;
@@ -33,6 +42,8 @@ type Subject = {
   subject_type: SubjectType;
   jri_id: string | null;
   jri_name: string | null;
+  editorial_event_id: string | null;
+  editorial_event_title: string | null;
   workflow_state: SubjectWorkflow;
   delivered_at: string | null;
   broadcast_at: string | null;
@@ -40,8 +51,13 @@ type Subject = {
   guest_names: string[];
   script: string;
   studio_notes: string;
+  camera_source: string;
   presenter_ready: boolean;
   position: number;
+  live_state: "en_attente" | "pret" | "antenne" | "termine" | "saute";
+  actual_started_at: string | null;
+  actual_ended_at: string | null;
+  actual_duration_seconds: number | null;
   created_at: string;
   updated_at: string;
 };
@@ -51,11 +67,25 @@ type SubjectForm = {
   angle: string;
   showName: string;
   subjectType: SubjectType;
+  editorialEventId: string;
   jriId: string;
   durationSeconds: string;
   guestNames: string;
   script: string;
   studioNotes: string;
+  cameraSource: string;
+};
+
+type LiveEvent = {
+  id: string;
+  subject_id: string;
+  action: string;
+  from_state: string;
+  to_state: string;
+  occurred_at: string;
+  actual_duration_seconds: number | null;
+  note: string;
+  actor_name: string | null;
 };
 
 type WorkspaceMode = "writing" | "timeline" | "presenter";
@@ -79,6 +109,12 @@ function isJournalistRecord(value: unknown): value is Journalist {
   return isRecord(value) && typeof value.id === "string" && typeof value.nom === "string";
 }
 
+function isEditorialEvent(value: unknown): value is EditorialEventOption {
+  return isRecord(value) && typeof value.id === "string" && typeof value.title === "string" &&
+    typeof value.status === "string" && typeof value.priority === "string" &&
+    typeof value.updated_at === "string";
+}
+
 function isSubject(value: unknown): value is Subject {
   return (
     isRecord(value) &&
@@ -90,6 +126,8 @@ function isSubject(value: unknown): value is Subject {
     isSubjectType(value.subject_type) &&
     (typeof value.jri_id === "string" || value.jri_id === null) &&
     (typeof value.jri_name === "string" || value.jri_name === null) &&
+    (typeof value.editorial_event_id === "string" || value.editorial_event_id === null) &&
+    (typeof value.editorial_event_title === "string" || value.editorial_event_title === null) &&
     isSubjectWorkflow(value.workflow_state) &&
     (typeof value.delivered_at === "string" || value.delivered_at === null) &&
     (typeof value.broadcast_at === "string" || value.broadcast_at === null) &&
@@ -98,11 +136,24 @@ function isSubject(value: unknown): value is Subject {
     value.guest_names.every((guest) => typeof guest === "string") &&
     typeof value.script === "string" &&
     typeof value.studio_notes === "string" &&
+    typeof value.camera_source === "string" &&
     typeof value.presenter_ready === "boolean" &&
     typeof value.position === "number" &&
+    ["en_attente", "pret", "antenne", "termine", "saute"].includes(value.live_state as string) &&
+    (typeof value.actual_started_at === "string" || value.actual_started_at === null) &&
+    (typeof value.actual_ended_at === "string" || value.actual_ended_at === null) &&
+    (typeof value.actual_duration_seconds === "number" || value.actual_duration_seconds === null) &&
     typeof value.created_at === "string" &&
     typeof value.updated_at === "string"
   );
+}
+
+function isLiveEvent(value: unknown): value is LiveEvent {
+  return isRecord(value) && typeof value.id === "string" && typeof value.subject_id === "string" &&
+    typeof value.action === "string" && typeof value.from_state === "string" && typeof value.to_state === "string" &&
+    typeof value.occurred_at === "string" &&
+    (typeof value.actual_duration_seconds === "number" || value.actual_duration_seconds === null) &&
+    typeof value.note === "string" && (typeof value.actor_name === "string" || value.actor_name === null);
 }
 
 function emptySubject(): SubjectForm {
@@ -111,11 +162,13 @@ function emptySubject(): SubjectForm {
     angle: "",
     showName: "",
     subjectType: "reportage",
+    editorialEventId: "",
     jriId: "",
     durationSeconds: "180",
     guestNames: "",
     script: "",
     studioNotes: "",
+    cameraSource: "",
   };
 }
 
@@ -149,16 +202,21 @@ const workflowButtonStyle = (active: boolean) =>
 
 export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const appRole = useTeamStore((state) => state.appRole);
-  const roleMetier = useTeamStore((state) => state.roleMetier);
+  const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const canEdit =
     appRole === "admin" ||
-    roleMetier === "directeur_information" ||
-    roleMetier === "redacteur_en_chef";
-  const isJournalist = roleMetier === "journaliste" && appRole !== "admin";
+    hasBusinessRole(roleMetiers, "directeur_information") ||
+    hasBusinessRole(roleMetiers, "redacteur_en_chef") ||
+    hasBusinessRole(roleMetiers, "chef_edition");
+  const isJournalist = hasBusinessRole(roleMetiers, "journaliste") && appRole !== "admin";
+  const isRealisator = hasBusinessRole(roleMetiers, "realisateur") && appRole !== "admin";
+  const isLiveController = canControlLive(appRole, roleMetiers);
   const [conductors, setConductors] = useState<Conductor[]>([]);
   const [journalists, setJournalists] = useState<Journalist[]>([]);
+  const [editorialEvents, setEditorialEvents] = useState<EditorialEventOption[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -200,9 +258,23 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     }
   }, [mode]);
 
+  const loadEditorialEvents = useCallback(async () => {
+    if (mode === "presenter") return;
+    try {
+      const payload = await authenticatedRequest("/api/editorial/events");
+      if (!isRecord(payload) || !Array.isArray(payload.events) || !payload.events.every(isEditorialEvent)) {
+        throw new Error("La liste des événements éditoriaux reçue est invalide.");
+      }
+      setEditorialEvents(payload.events as EditorialEventOption[]);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les événements éditoriaux.");
+    }
+  }, [mode]);
+
   const loadDetail = useCallback(async (id: string) => {
     if (!id) {
       setSubjects([]);
+      setLiveEvents([]);
       return;
     }
     setLoading(true);
@@ -215,11 +287,14 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
         !isRecord(payload) ||
         !isConductor(payload.conductor) ||
         !Array.isArray(payload.subjects) ||
-        !payload.subjects.every(isSubject)
+        !payload.subjects.every(isSubject) ||
+        !Array.isArray(payload.liveEvents) ||
+        !payload.liveEvents.every(isLiveEvent)
       ) {
         throw new Error("Le conducteur reçu est invalide.");
       }
       setSubjects(payload.subjects as Subject[]);
+      setLiveEvents(payload.liveEvents as LiveEvent[]);
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Impossible de charger ce conducteur.");
     } finally {
@@ -230,7 +305,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   useEffect(() => {
     void loadConductors();
     void loadJournalists();
-  }, [loadConductors, loadJournalists]);
+    void loadEditorialEvents();
+  }, [loadConductors, loadJournalists, loadEditorialEvents]);
 
   useEffect(() => {
     void loadDetail(selectedId);
@@ -271,11 +347,13 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       angle: form.angle,
       showName: form.showName,
       subjectType: form.subjectType,
+      editorialEventId: form.editorialEventId || null,
       jriId: form.jriId || null,
       durationSeconds: Number(form.durationSeconds),
       guestNames: form.guestNames.split(",").map((name) => name.trim()).filter(Boolean),
       script: form.script,
       studioNotes: form.studioNotes,
+      cameraSource: form.cameraSource,
     };
     try {
       const response = await authenticatedRequest(
@@ -325,6 +403,35 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     }
   };
 
+  const controlLive = async (
+    subject: Subject,
+    action: "pret" | "demarrer" | "terminer" | "sauter" | "reinitialiser",
+  ) => {
+    if (!selectedId) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await authenticatedRequest("/api/production/live", {
+        method: "POST",
+        body: JSON.stringify({ conductorId: selectedId, subjectId: subject.id, action }),
+      });
+      await loadDetail(selectedId);
+      const messages = {
+        pret: "Séquence marquée prête.",
+        demarrer: "Séquence prise à l’antenne.",
+        terminer: "Séquence terminée.",
+        sauter: "Séquence sautée.",
+        reinitialiser: "État de la séquence réinitialisé.",
+      } as const;
+      setNotice(messages[action]);
+    } catch (liveError) {
+      setError(liveError instanceof Error ? liveError.message : "Impossible de mettre à jour le direct.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const archiveSubject = async (subject: Subject) => {
     if (!window.confirm(`Archiver « ${subject.title} » ?`)) return;
     setSaving(true);
@@ -368,11 +475,13 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       angle: subject.angle,
       showName: subject.show_name,
       subjectType: subject.subject_type,
+      editorialEventId: subject.editorial_event_id ?? "",
       jriId: subject.jri_id ?? "",
       durationSeconds: String(subject.duration_seconds),
       guestNames: subject.guest_names.join(", "),
       script: subject.script,
       studioNotes: subject.studio_notes,
+      cameraSource: subject.camera_source,
     });
     setFormOpen(true);
     setError(null);
@@ -564,6 +673,22 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 </select>
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
+                Événement éditorial lié
+                <select
+                  value={form.editorialEventId}
+                  onChange={(event) => setForm((current) => ({ ...current, editorialEventId: event.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                >
+                  <option value="">Sujet autonome · aucun événement</option>
+                  {editorialEvents.map((editorialEvent) => (
+                    <option key={editorialEvent.id} value={editorialEvent.id}>
+                      {editorialEvent.title} · {editorialEvent.priority}
+                    </option>
+                  ))}
+                </select>
+                {!editorialEvents.length && <span className="block text-xs font-normal text-slate-500">Aucun événement validé ou actif à rattacher.</span>}
+              </label>
+              <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 JRI responsable
                 <select
                   value={form.jriId}
@@ -575,6 +700,16 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                     <option key={journalist.id} value={journalist.id}>{journalist.nom}</option>
                   ))}
                 </select>
+              </label>
+              <label className="space-y-1.5 text-sm font-medium text-slate-700">
+                Caméra / source vidéo
+                <input
+                  maxLength={120}
+                  value={form.cameraSource}
+                  onChange={(event) => setForm((current) => ({ ...current, cameraSource: event.target.value }))}
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                  placeholder="Caméra 2, duplex LiveU…"
+                />
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Durée (secondes)
@@ -661,13 +796,17 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
         {mode === "timeline" && (
           <TimelineBoard
             subjects={subjects}
+            liveEvents={liveEvents}
             loading={loading}
             canEdit={canEdit}
+            canControlLive={isLiveController}
             isJournalist={isJournalist}
+            isRealisator={isRealisator}
             saving={saving}
             onMove={moveSubject}
             onEdit={openEditSubject}
             onPatch={patchSubject}
+            onLiveAction={controlLive}
           />
         )}
         {mode === "presenter" && (
@@ -740,7 +879,10 @@ function WritingTable({
             <tbody className="divide-y divide-slate-100">
               {subjects.map((subject) => (
                 <tr key={subject.id} className="align-top hover:bg-slate-50/70">
-                  <td className="px-3 py-3 font-semibold text-navy">{subject.title}</td>
+                  <td className="px-3 py-3 font-semibold text-navy">
+                    {subject.title}
+                    {subject.editorial_event_title && <div className="mt-1 text-[10px] font-medium text-blue-700">Événement · {subject.editorial_event_title}</div>}
+                  </td>
                   <td className="px-3 py-3 text-slate-600">{subject.angle || "—"}</td>
                   <td className="px-3 py-3 text-slate-600">{subject.show_name || "—"}</td>
                   <td className="px-3 py-3 text-slate-600">
@@ -813,24 +955,43 @@ function WritingTable({
 
 function TimelineBoard({
   subjects,
+  liveEvents,
   loading,
   canEdit,
+  canControlLive,
   isJournalist,
+  isRealisator,
   saving,
   onMove,
   onEdit,
   onPatch,
+  onLiveAction,
 }: {
   subjects: Subject[];
+  liveEvents: LiveEvent[];
   loading: boolean;
   canEdit: boolean;
+  canControlLive: boolean;
   isJournalist: boolean;
+  isRealisator: boolean;
   saving: boolean;
   onMove: (subject: Subject, direction: -1 | 1) => void;
   onEdit: (subject: Subject) => void;
   onPatch: (id: string, changes: Record<string, unknown>) => Promise<Subject | null>;
+  onLiveAction: (subject: Subject, action: "pret" | "demarrer" | "terminer" | "sauter" | "reinitialiser") => void;
 }) {
   const orderedSubjects = [...subjects].sort((a, b) => a.position - b.position);
+  const liveSubject = orderedSubjects.find((subject) => subject.live_state === "antenne") ?? null;
+  const liveSubjectId = liveSubject?.id ?? null;
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (!liveSubjectId) return;
+    const interval = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(interval);
+  }, [liveSubjectId]);
+  const liveSeconds = liveSubject?.actual_started_at
+    ? Math.max(0, Math.floor((clock - new Date(liveSubject.actual_started_at).getTime()) / 1000))
+    : 0;
   let elapsed = 0;
   return (
     <section className="rounded-card border border-slate-200 bg-white p-5 shadow-sm md:p-7">
@@ -844,6 +1005,15 @@ function TimelineBoard({
         <div className="rounded-xl bg-slate-50 px-4 py-2 text-sm font-semibold text-navy">
           Durée totale · {formatTime(orderedSubjects.reduce((sum, item) => sum + item.duration_seconds, 0))}
         </div>
+      </div>
+      <div className={`mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 ${liveSubject ? "border-red-200 bg-red-50" : "border-slate-200 bg-slate-50"}`}>
+        <div>
+          <div className={`text-[10px] font-bold uppercase tracking-[0.18em] ${liveSubject ? "text-red-700" : "text-slate-500"}`}>
+            {liveSubject ? "Séquence à l’antenne" : "Contrôle manuel du direct"}
+          </div>
+          <div className="mt-1 font-bold text-navy">{liveSubject?.title ?? "Aucune séquence en cours"}</div>
+        </div>
+        {liveSubject ? <div className="font-mono text-2xl font-black tabular-nums text-red-700">{formatTime(liveSeconds)}</div> : <span className="text-xs text-slate-500">En attente du top antenne</span>}
       </div>
       {loading ? (
         <p className="py-10 text-center text-sm text-slate-500">Chargement de la timeline…</p>
@@ -869,8 +1039,10 @@ function TimelineBoard({
                   </div>
                   {subject.angle && <p className="mt-1 text-sm text-slate-600">{subject.angle}</p>}
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
-                    <span>JRI · {subject.jri_name || "À affecter"}</span>
-                    <span>Émission · {subject.show_name || "À préciser"}</span>
+                  {subject.editorial_event_title && <span>Événement · {subject.editorial_event_title}</span>}
+                  <span>JRI · {subject.jri_name || "À affecter"}</span>
+                  {subject.camera_source && <span>Caméra / source · {subject.camera_source}</span>}
+                  <span>Émission · {subject.show_name || "À préciser"}</span>
                     <span>
                       Invités · {subject.guest_names.length ? subject.guest_names.join(", ") : "Aucun renseigné"}
                     </span>
@@ -889,8 +1061,27 @@ function TimelineBoard({
                       />
                     </label>
                   )}
+                  {isRealisator && (
+                    <label className="mt-3 block max-w-lg text-xs font-semibold text-slate-600">
+                      Caméra / source vidéo
+                      <input
+                        defaultValue={subject.camera_source}
+                        maxLength={120}
+                        onBlur={(event) => {
+                          if (event.currentTarget.value !== subject.camera_source) {
+                            void onPatch(subject.id, { cameraSource: event.currentTarget.value });
+                          }
+                        }}
+                        className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal"
+                        placeholder="Caméra 2, duplex LiveU…"
+                      />
+                    </label>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  {canControlLive && (
+                    <LiveControls subject={subject} saving={saving} canReset={canEdit} onAction={onLiveAction} />
+                  )}
                   {canEdit && (
                     <>
                       <button
@@ -929,7 +1120,59 @@ function TimelineBoard({
           })}
         </ol>
       )}
+      {!!liveEvents.length && (
+        <details className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
+          <summary className="cursor-pointer text-sm font-semibold text-navy">Journal du direct · {liveEvents.length} action{liveEvents.length === 1 ? "" : "s"}</summary>
+          <ol className="mt-3 divide-y divide-slate-200">
+            {liveEvents.slice(0, 30).map((event) => (
+              <li key={event.id} className="flex flex-wrap justify-between gap-2 py-2 text-xs">
+                <span className="text-slate-700"><strong className="text-navy">{event.action.replaceAll("_", " ")}</strong> · {orderedSubjects.find((subject) => subject.id === event.subject_id)?.title ?? "Séquence archivée"}{event.note ? ` · ${event.note}` : ""}</span>
+                <time className="text-slate-400">{formatDateTime(event.occurred_at)} · {event.actor_name ?? "Utilisateur"}</time>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
     </section>
+  );
+}
+
+function LiveControls({
+  subject,
+  saving,
+  canReset,
+  onAction,
+}: {
+  subject: Subject;
+  saving: boolean;
+  canReset: boolean;
+  onAction: (subject: Subject, action: "pret" | "demarrer" | "terminer" | "sauter" | "reinitialiser") => void;
+}) {
+  const stateLabel: Record<Subject["live_state"], string> = {
+    en_attente: "En attente",
+    pret: "Prêt",
+    antenne: "À l’antenne",
+    termine: "Terminé",
+    saute: "Sauté",
+  };
+  const stateStyle: Record<Subject["live_state"], string> = {
+    en_attente: "bg-slate-100 text-slate-600",
+    pret: "bg-emerald-50 text-emerald-700",
+    antenne: "bg-red-100 text-red-700",
+    termine: "bg-blue-50 text-blue-700",
+    saute: "bg-amber-50 text-amber-800",
+  };
+  const actionButton = "rounded-lg px-2.5 py-2 text-[11px] font-semibold disabled:opacity-40";
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-1.5">
+      <span className={`rounded-md px-2 py-1 text-[10px] font-bold ${stateStyle[subject.live_state]}`}>{stateLabel[subject.live_state]}</span>
+      {subject.live_state === "en_attente" && <button type="button" disabled={saving} onClick={() => onAction(subject, "pret")} className={`${actionButton} bg-emerald-50 text-emerald-800`}>Prêt</button>}
+      {subject.live_state === "pret" && <button type="button" disabled={saving} onClick={() => onAction(subject, "demarrer")} className={`${actionButton} bg-red-600 text-white`}>Top antenne</button>}
+      {(subject.live_state === "pret" || subject.live_state === "en_attente" || subject.live_state === "antenne") && <button type="button" disabled={saving} onClick={() => onAction(subject, "sauter")} className={`${actionButton} text-slate-600 hover:bg-slate-100`}>Sauter</button>}
+      {subject.live_state === "antenne" && <button type="button" disabled={saving} onClick={() => onAction(subject, "terminer")} className={`${actionButton} bg-navy text-white`}>Terminer</button>}
+      {canReset && (subject.live_state === "termine" || subject.live_state === "saute") && <button type="button" disabled={saving} onClick={() => onAction(subject, "reinitialiser")} className={`${actionButton} text-slate-500 hover:bg-slate-100`}>Réinitialiser</button>}
+      {subject.actual_duration_seconds !== null && <span className="px-1 font-mono text-[10px] text-slate-500">Durée réelle · {formatTime(subject.actual_duration_seconds)}</span>}
+    </div>
   );
 }
 
@@ -1002,6 +1245,7 @@ function PresenterBoard({
                         </div>
                         <h3 className="mt-1 text-lg font-bold text-navy">{subject.title}</h3>
                         <p className="mt-1 text-sm text-slate-600">{subject.angle || "Angle à préciser"}</p>
+                        {subject.editorial_event_title && <p className="mt-2 text-xs font-semibold text-blue-800">Événement · {subject.editorial_event_title}</p>}
                       </div>
                       <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
                         subject.presenter_ready
