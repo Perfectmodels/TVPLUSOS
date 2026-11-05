@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import {
   canManageEditorial,
@@ -164,6 +165,7 @@ export function EditorialWorkspace() {
     sourceIds: [] as string[],
   });
   const [verificationTarget, setVerificationTarget] = useState<string | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<WatchItem | null>(null);
   const [verificationForm, setVerificationForm] = useState({
     method: "", outcome: "partielle" as VerificationOutcome, notes: "", evidenceUrl: "",
   });
@@ -204,8 +206,10 @@ export function EditorialWorkspace() {
       await action();
       setNotice(success);
       await load();
+      return true;
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "L’opération n’a pas abouti.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -238,11 +242,11 @@ export function EditorialWorkspace() {
     });
   }, `Statut mis à jour : ${labelFor(WATCH_STATUSES, status)}.`);
 
-  const archiveItem = (item: WatchItem) => {
-    if (!window.confirm(`Archiver « ${item.title} » ?`)) return;
-    return runAction(async () => {
+  const archiveItem = async (item: WatchItem) => {
+    const archived = await runAction(async () => {
       await authenticatedRequest(`/api/editorial/watch/${encodeURIComponent(item.id)}`, { method: "DELETE" });
     }, "L’élément de veille a été archivé.");
+    if (archived) setArchiveTarget(null);
   };
 
   const addVerification = async (event: FormEvent<HTMLFormElement>) => {
@@ -451,7 +455,7 @@ export function EditorialWorkspace() {
                         {canVerify && item.status !== "transforme" && item.status !== "archive" && <button type="button" onClick={() => { setVerificationTarget(verificationTarget === item.id ? null : item.id); setVerificationForm({ method: "", outcome: "partielle", notes: "", evidenceUrl: "" }); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Consigner une vérification</button>}
                         {hasBusinessRole(roleMetiers, "journaliste") && (item.status === "nouveau" || item.status === "a_examiner") && <button type="button" disabled={saving} onClick={() => void changeStatus(item, "en_verification")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Démarrer la vérification</button>}
                         {canManage && item.status !== "transforme" && item.status !== "archive" && <button type="button" disabled={saving} onClick={() => void changeStatus(item, item.status === "retenu" ? "a_examiner" : "retenu")} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">{item.status === "retenu" ? "À réexaminer" : "Retenir"}</button>}
-                        {canManage && item.status !== "archive" && <button type="button" disabled={saving} onClick={() => void archiveItem(item)} className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Archiver</button>}
+                        {canManage && item.status !== "archive" && <button type="button" disabled={saving} onClick={() => { setError(null); setArchiveTarget(item); }} className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Archiver</button>}
                       </div>
                     </div>
 
@@ -531,6 +535,16 @@ export function EditorialWorkspace() {
           </div>
         )}
       </div>
+      <ConfirmDialog
+        open={!!archiveTarget}
+        title="Archiver cet élément de veille ?"
+        description={archiveTarget ? `« ${archiveTarget.title} » sera retiré de la veille active. Son historique et ses vérifications seront conservés.` : "L’élément sera archivé."}
+        confirmLabel="Archiver"
+        pending={saving}
+        error={error}
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={() => { if (archiveTarget) void archiveItem(archiveTarget); }}
+      />
     </>
   );
 }

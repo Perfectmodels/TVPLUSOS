@@ -30,13 +30,16 @@ Le mobile est une expérience métier à part entière : tâches terrain, consul
 
 - Configurez `.env.local` à partir de `.env.example`.
 - `SUPABASE_SERVICE_ROLE_KEY` est une clé secrète réservée aux routes serveur ; ne la préfixez jamais par `NEXT_PUBLIC_`.
-- Pour une nouvelle base, exécutez `supabase/setup.sql`, puis appliquez les migrations non déjà incluses dans ce script. Les migrations `0006_editorial_intake.sql` à `0014_live_rundown.sql` s'appliquent dans l'ordre.
-- Pour une base déjà initialisée, vérifiez l'état réel du schéma avant d'appliquer les migrations manquantes, dans l'ordre : `0003_server_managed_profiles.sql`, `0004_role_workspaces.sql`, `0005_production_workflows.sql`, puis les migrations `0006` à `0014`.
-- Ces migrations ajoutent le cycle éditorial, la gouvernance, le numérique, les archives, le cumul des fonctions, les notifications et le conducteur antenne. Elles sont additives et ne suppriment pas les tables historiques.
+- Pour une nouvelle base, exécutez `supabase/setup.sql`, puis appliquez les migrations non déjà incluses dans ce script, dans l'ordre : `0006_editorial_os_modules.sql`, `0006_editorial_intake.sql`, puis `0007_event_subject_link.sql` à `0015_server_validated_actions.sql`.
+- Pour une base déjà initialisée, vérifiez l'état réel du schéma avant d'appliquer les migrations manquantes. La séquence complète commence par `0003_server_managed_profiles.sql`, `0004_role_workspaces.sql`, `0005_production_workflows.sql`, puis les migrations éditoriales et antenne ci-dessus.
+- Les deux migrations préfixées `0006` sont conservées pour compatibilité avec les installations existantes. Si vous gérez l'historique avec Supabase CLI, attribuez-leur des versions uniques avant d'utiliser `db push`.
+- Ces migrations ajoutent le cycle éditorial, la gouvernance, le numérique, les archives, le cumul des fonctions, les notifications, le conducteur antenne et les mutations serveur des équipes/pointages. Elles sont additives et ne suppriment pas les tables historiques.
 - Les tables réservées au rôle serveur doivent être consultées via les routes serveur authentifiées. Ces routes doivent vérifier le rôle, l'affectation et le périmètre d'accès avant toute lecture ou écriture.
 - Depuis `/admin`, attribuez un niveau d'accès et une ou plusieurs fonctions métier à chaque compte actif. Les comptes en attente peuvent rester sans métier jusqu'à leur validation.
 - Renseignez `GUEST_QR_SECRET` avec une valeur aléatoire secrète de 32 caractères minimum. Les QR invités sont signés côté serveur, expirent après 24 h et sont invalidés à chaque régénération.
 - Dans Supabase Auth, activez la protection contre les mots de passe compromis (Leaked Password Protection).
+- Après les migrations de durcissement `0012` et `0013`, relancez le Database Linter.
+- Appliquez `0015_server_validated_actions.sql` pour activer les validations transactionnelles du pointage côté serveur.
 - Les tables d’audit et de production sans politiques RLS sont volontairement réservées à `service_role` ;
   les lectures/écritures passent par les routes serveur authentifiées.
 - Voir `docs/ETAT-IMPLEMENTATION.md` pour le périmètre livré et les limites fonctionnelles actuelles.

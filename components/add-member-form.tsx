@@ -14,12 +14,22 @@ export function AddMemberForm({ onDone }: { onDone: () => void }) {
   const [email, setEmail] = useState("");
   const [telephone, setTelephone] = useState("");
   const [role, setRole] = useState<RoleKey>(ROLES[0].key);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!nom.trim() || !email.trim()) return;
-    addMember({ nom: nom.trim(), email: email.trim(), telephone: telephone.trim(), role, statut: "actif" });
-    onDone();
+    setSaving(true);
+    setError(null);
+    try {
+      await addMember({ nom: nom.trim(), email: email.trim(), telephone: telephone.trim(), role, statut: "actif" });
+      onDone();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Impossible d’ajouter le membre.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -46,12 +56,13 @@ export function AddMemberForm({ onDone }: { onDone: () => void }) {
           ))}
         </select>
       </label>
+      {error && <p role="alert" className="text-sm text-red-700 md:col-span-4">{error}</p>}
       <div className="flex gap-2 md:col-span-4 md:justify-end">
-        <button type="button" onClick={onDone} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50">
+        <button type="button" disabled={saving} onClick={onDone} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
           Annuler
         </button>
-        <button type="submit" className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3">
-          Ajouter le membre
+        <button type="submit" disabled={saving} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3 disabled:opacity-50">
+          {saving ? "Ajout…" : "Ajouter le membre"}
         </button>
       </div>
     </form>

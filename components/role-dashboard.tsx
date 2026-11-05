@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { KpiCard } from "@/components/kpi-card";
 import { MembersTable } from "@/components/members-table";
 import { PageHeader } from "@/components/page-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { presenceOf } from "@/lib/presence";
 import type { RoleConfig } from "@/lib/roles";
@@ -96,6 +97,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   const [saving, setSaving] = useState(false);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<WorkspaceItem | null>(null);
+  const [archiveTarget, setArchiveTarget] = useState<WorkspaceItem | null>(null);
   const [form, setForm] = useState<WorkflowForm>(() => emptyForm(config.key));
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
@@ -249,7 +251,6 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   };
 
   const archiveItem = async (item: WorkspaceItem) => {
-    if (!window.confirm(`Archiver « ${item.title} » ?`)) return;
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -260,6 +261,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
       );
       setItems((current) => current.filter((entry) => entry.id !== item.id));
       setNotice("La tâche a été archivée.");
+      setArchiveTarget(null);
     } catch (archiveError) {
       setError(
         archiveError instanceof Error ? archiveError.message : "Impossible d’archiver cette tâche.",
@@ -592,7 +594,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
                         <button
                           type="button"
                           disabled={saving}
-                          onClick={() => void archiveItem(item)}
+                           onClick={() => { setError(null); setArchiveTarget(item); }}
                           className="rounded-lg px-3 py-2 text-xs font-semibold text-rec hover:bg-red-50 disabled:opacity-50"
                         >
                           Archiver
@@ -628,6 +630,16 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
           <MembersTable members={team} showPresence />
         </section>
       </div>
+      <ConfirmDialog
+        open={!!archiveTarget}
+        title="Archiver cette tâche ?"
+        description={archiveTarget ? `« ${archiveTarget.title} » sera retirée de la liste active; son historique sera conservé.` : "L’historique de la tâche sera conservé."}
+        confirmLabel="Archiver la tâche"
+        pending={saving}
+        error={error}
+        onCancel={() => setArchiveTarget(null)}
+        onConfirm={() => { if (archiveTarget) void archiveItem(archiveTarget); }}
+      />
     </>
   );
 }

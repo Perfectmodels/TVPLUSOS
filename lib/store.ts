@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { authenticatedRequest } from "@/lib/api-client";
 import { seedMembers } from "./seed";
 import { supabase } from "./supabase";
 import {
@@ -58,14 +59,19 @@ export const canManage = (role: AppRole | null) => role === "admin" || role === 
 
 const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : undefined);
 
-const heureMaintenant = () =>
-  new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-
 const aujourdhui = () => new Date().toLocaleDateString("en-CA");
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export const useTeamStore = create<TeamState>((set, get) => ({
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const isMembreRow = (value: unknown): value is MembreRow =>
+  isRecord(value) && typeof value.id === "string" && typeof value.nom === "string" &&
+  typeof value.email === "string" && typeof value.telephone === "string" &&
+  isRoleKey(value.role) && (value.statut === "actif" || value.statut === "conge" || value.statut === "inactif");
+
+export const useTeamStore = create<TeamState>((set) => ({
   members: seedMembers,
   pointages: {},
   loaded: !supabase,
@@ -137,13 +143,18 @@ export const useTeamStore = create<TeamState>((set, get) => ({
       set((s) => ({ members: [...s.members, { ...m, id: `m-${Date.now()}` }] }));
       return;
     }
-    const { data, error } = await supabase
-      .from("membres")
-      .insert(m)
-      .select()
-      .single();
-    if (error) return set({ error: error.message });
-    set((s) => ({ members: [...s.members, toMember(data as MembreRow)] }));
+    try {
+      const payload = await authenticatedRequest("/api/admin/members", {
+        method: "POST",
+        body: JSON.stringify(m),
+      });
+      const row = isRecord(payload) ? payload.member : null;
+      if (!isMembreRow(row)) throw new Error("Le serveur n’a pas confirmé la création du membre.");
+      set((s) => ({ members: [...s.members, toMember(row)] }));
+    } catch (error) {
+      set({ error: errorMessage(error) });
+      throw error;
+    }
   },
 
   updateMember: async (id, patch) => {
@@ -153,39 +164,55 @@ export const useTeamStore = create<TeamState>((set, get) => ({
       }));
       return;
     }
-    const { error } = await supabase.from("membres").update(patch).eq("id", id);
-    if (error) return set({ error: error.message });
-    set((s) => ({
-      members: s.members.map((m) => (m.id === id ? { ...m, ...patch } : m)),
-    }));
+    try {
+      const payload = await authenticatedRequest(`/api/admin/members/${encodeURIComponent(id)}`, {
+        method: "PATCH",
+        body: JSON.stringify(patch),
+      });
+      const row = isRecord(payload) ? payload.member : null;
+      if (!isMembreRow(row)) throw new Error("Le serveur n’a pas confirmé la modification du membre.");
+      set((s) => ({ members: s.members.map((member) => member.id === id ? toMember(row) : member) }));
+    } catch (error) {
+      set({ error: errorMessage(error) });
+    }
   },
 
   removeMember: async (id) => {
     if (supabase) {
-      const { error } = await supabase.from("membres").delete().eq("id", id);
-      if (error) return set({ error: error.message });
+      try {
+        await authenticatedRequest(`/api/admin/members/${encodeURIComponent(id)}`, { method: "DELETE" });
+      } catch (error) {
+        set({ error: errorMessage(error) });
+        throw error;
+      }
     }
     set((s) => ({ members: s.members.filter((m) => m.id !== id) }));
   },
 
   pointer: async (id, type) => {
-    const valeur = heureMaintenant();
-    set((s) => ({
-      pointages: {
-        ...s.pointages,
-        [id]: { ...s.pointages[id], [type]: valeur },
-      },
-    }));
-    if (!supabase) return;
+    if (!supabase) {
+      const valeur = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+      set((s) => ({ pointages: { ...s.pointages, [id]: { ...s.pointages[id], [type]: valeur } } }));
+      return;
+    }
     try {
-      const { error } = await supabase.from("pointages").upsert(
-        { membre_id: id, jour: aujourdhui(), [type]: valeur },
-        { onConflict: "membre_id,jour" },
-      );
-      if (error) throw error;
+      const payload = await authenticatedRequest("/api/admin/pointages", {
+        method: "POST",
+        body: JSON.stringify({ memberId: id, action: type }),
+      });
+      const row = isRecord(payload) ? payload.pointage : null;
+      if (!isRecord(row) || typeof row.membre_id !== "string") throw new Error("Le serveur n’a pas confirmé le pointage.");
+      const membreId = row.membre_id;
+      const arrivee = hhmm(row.arrivee as string | null);
+      const depart = hhmm(row.depart as string | null);
+      set((s) => ({
+        pointages: {
+          ...s.pointages,
+          [membreId]: { arrivee, depart },
+        },
+      }));
     } catch (e) {
       set({ error: errorMessage(e) });
-      await get().load();
     }
   },
 }));

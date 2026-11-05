@@ -4,6 +4,7 @@ import QRCode from "qrcode";
 import Image from "next/image";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageGuests, GUEST_STAGES, type GuestStage } from "@/lib/production";
 import { useTeamStore } from "@/lib/store";
@@ -69,6 +70,7 @@ export function GuestSupervision() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [showName, setShowName] = useState("");
+  const [guestToArchive, setGuestToArchive] = useState<Guest | null>(null);
   const [qr, setQr] = useState<{ guestName: string; image: string; expiresAt: string } | null>(null);
 
   const loadGuests = useCallback(async () => {
@@ -166,7 +168,6 @@ export function GuestSupervision() {
   };
 
   const archiveGuest = async (guest: Guest) => {
-    if (!window.confirm(`Archiver l’invitation de ${guest.name} ?`)) return;
     setSavingId(guest.id);
     setError(null);
     try {
@@ -175,6 +176,7 @@ export function GuestSupervision() {
       });
       setGuests((current) => current.filter((entry) => entry.id !== guest.id));
       setNotice("L’invitation a été archivée.");
+      setGuestToArchive(null);
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : "Impossible d’archiver l’invité.");
     } finally {
@@ -309,7 +311,7 @@ export function GuestSupervision() {
                           <button
                             type="button"
                             disabled={savingId === guest.id}
-                            onClick={() => void archiveGuest(guest)}
+                            onClick={() => { setError(null); setGuestToArchive(guest); }}
                             aria-label={`Archiver l’invitation de ${guest.name}`}
                             className="rounded-lg px-2 py-2 text-xs font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
                           >
@@ -343,6 +345,17 @@ export function GuestSupervision() {
           )}
         </section>
       </div>
+
+      <ConfirmDialog
+        open={!!guestToArchive}
+        title="Archiver cette invitation ?"
+        description={guestToArchive ? `L’invitation de ${guestToArchive.name} sera retirée du parcours actif; son historique sera conservé.` : "L’historique sera conservé."}
+        confirmLabel="Archiver l’invitation"
+        pending={!!guestToArchive && savingId === guestToArchive.id}
+        error={error}
+        onCancel={() => setGuestToArchive(null)}
+        onConfirm={() => { if (guestToArchive) void archiveGuest(guestToArchive); }}
+      />
 
       {qr && (
         <div

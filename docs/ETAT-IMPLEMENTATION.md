@@ -5,6 +5,7 @@ Ce document distingue les flux déjà présents des objectifs qui restent à liv
 ## Flux implémentés
 
 - Comptes Supabase, administration des accès, journal des changements de profil et fonctions métier cumulables.
+- Création, modification et retrait des membres via API serveur, avec validation des champs et journal d’activité.
 - Équipes, pointage et espaces de travail par fonction.
 - Veille, registre des sources, niveaux de fiabilité, confidentialité par alias et journal des vérifications.
 - Création d’événements depuis plusieurs éléments de veille, conférences, participants, décisions, missions et tâches.
@@ -14,6 +15,7 @@ Ce document distingue les flux déjà présents des objectifs qui restent à liv
 - Index documentaire, métadonnées, droits, liens de stockage et recherche textuelle.
 - Rapports internes agrégés par période, basés sur les enregistrements de la plateforme.
 - Notifications internes ciblées pour les conférences, décisions, missions, tâches et validations numériques, avec compteur non lu et actualisation temps réel.
+- Pointage d’arrivée/départ contrôlé côté base avec verrouillage transactionnel, ordre des pointages et identité du pointeur.
 
 ## Limites fonctionnelles actuelles
 
@@ -27,7 +29,7 @@ Ce document distingue les flux déjà présents des objectifs qui restent à liv
 
 ## Migration Supabase
 
-Après `supabase/setup.sql` ou les migrations historiques déjà appliquées, exécuter dans l’ordre les migrations `0006` à `0014`. La migration `0010_cumulative_functions.sql` ajoute les fonctions cumulables, `0011_notifications.sql` les notifications, `0012_harden_security_definer_functions.sql` durcit les fonctions, `0013_rls_and_fk_indexes.sql` optimise les politiques RLS et indexe les clés étrangères, et `0014_live_rundown.sql` ajoute le contrôle du conducteur en direct.
+Après `supabase/setup.sql` ou les migrations historiques déjà appliquées, exécuter dans l’ordre les migrations `0006` à `0015`. La migration `0010_cumulative_functions.sql` ajoute les fonctions cumulables, `0011_notifications.sql` les notifications, `0012_harden_security_definer_functions.sql` durcit les fonctions, `0013_rls_and_fk_indexes.sql` optimise les politiques RLS et indexe les clés étrangères, `0014_live_rundown.sql` ajoute le contrôle manuel du direct, et `0015_server_validated_actions.sql` ajoute le pointage transactionnel.
 
 La migration `0012` retire l’exécution REST des fonctions `SECURITY DEFINER` exposées et déplace `role_courant()` dans `tvplus_private`, un schéma qui ne doit pas être ajouté aux schémas exposés de l’API Supabase. Les tables d’audit sans policy restent volontairement inaccessibles aux rôles clients et sont lues par les routes serveur avec `service_role`. La protection contre les mots de passe compromis doit être activée séparément dans Supabase Auth.
 

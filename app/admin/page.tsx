@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { ROLES } from "@/lib/roles";
 import { useTeamStore } from "@/lib/store";
@@ -87,7 +88,7 @@ function AccountRow({
     id: string,
     changes: { nom: string; role: AppRole; roleMetiers: RoleKey[] },
   ) => Promise<void>;
-  onDelete: (account: Account) => Promise<void>;
+  onDelete: (account: Account) => void;
 }) {
   const [nom, setNom] = useState(account.nom);
   const [role, setRole] = useState(account.role);
@@ -225,6 +226,7 @@ export default function AdminPage() {
   const [newRole, setNewRole] = useState<AppRole>("pointeur");
   const [newRoleMetiers, setNewRoleMetiers] = useState<RoleKey[]>([]);
   const [inviting, setInviting] = useState(false);
+  const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
 
   const loadAccounts = useCallback(async (page: number, append: boolean) => {
     if (append) setLoadingMore(true);
@@ -317,9 +319,6 @@ export default function AdminPage() {
   };
 
   const deleteAccount = async (account: Account) => {
-    if (!window.confirm(`Supprimer le compte de ${account.email} ? Cette action est définitive.`)) {
-      return;
-    }
     setSavingId(account.id);
     setError(null);
     setNotice(null);
@@ -330,10 +329,12 @@ export default function AdminPage() {
       setAccounts((current) => current.filter((entry) => entry.id !== account.id));
       setNotice(`Le compte ${account.email} a été supprimé.`);
       void loadActivity();
+      return true;
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : "Impossible de supprimer ce compte.");
+      return false;
     } finally {
-      setSavingId(null);
+          setSavingId(null);
     }
   };
 
@@ -542,12 +543,12 @@ export default function AdminPage() {
                 </thead>
                 <tbody className="divide-y divide-slate-100">
                   {filteredAccounts.map((account) => (
-                    <AccountRow
+          <AccountRow
                       key={account.id}
                       account={account}
                       saving={savingId === account.id}
                       onSave={saveAccount}
-                      onDelete={deleteAccount}
+                      onDelete={setAccountToDelete}
                     />
                   ))}
                 </tbody>
@@ -615,6 +616,21 @@ export default function AdminPage() {
           )}
         </section>
       </div>
+      <ConfirmDialog
+        open={!!accountToDelete}
+        title="Supprimer ce compte ?"
+        description={accountToDelete ? `Le compte ${accountToDelete.email} sera supprimé définitivement. Cette action ne peut pas être annulée.` : "Cette action est définitive."}
+        confirmLabel="Supprimer le compte"
+        pending={!!accountToDelete && savingId === accountToDelete.id}
+        error={error}
+        onCancel={() => setAccountToDelete(null)}
+        onConfirm={() => {
+          if (!accountToDelete) return;
+          void deleteAccount(accountToDelete).then((deleted) => {
+            if (deleted) setAccountToDelete(null);
+          });
+        }}
+      />
     </>
   );
 }

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import {
   isSubjectType,
@@ -226,6 +227,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
 
   const loadConductors = useCallback(async () => {
@@ -433,7 +435,6 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   };
 
   const archiveSubject = async (subject: Subject) => {
-    if (!window.confirm(`Archiver « ${subject.title} » ?`)) return;
     setSaving(true);
     try {
       await authenticatedRequest(`/api/production/subjects/${encodeURIComponent(subject.id)}`, {
@@ -441,6 +442,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       });
       setSubjects((current) => current.filter((item) => item.id !== subject.id));
       setNotice("Le sujet a été archivé.");
+      setSubjectToArchive(null);
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : "Impossible d’archiver le sujet.");
     } finally {
@@ -790,7 +792,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               })
             }
             onEdit={openEditSubject}
-            onArchive={archiveSubject}
+            onArchive={(subject) => setSubjectToArchive(subject)}
           />
         )}
         {mode === "timeline" && (
@@ -818,6 +820,16 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
           />
         )}
       </div>
+      <ConfirmDialog
+        open={!!subjectToArchive}
+        title="Archiver ce sujet ?"
+        description={subjectToArchive ? `« ${subjectToArchive.title} » sera retiré du conducteur actif; son historique sera conservé.` : "L’historique du sujet sera conservé."}
+        confirmLabel="Archiver le sujet"
+        pending={saving}
+        error={error}
+        onCancel={() => setSubjectToArchive(null)}
+        onConfirm={() => { if (subjectToArchive) void archiveSubject(subjectToArchive); }}
+      />
     </>
   );
 }

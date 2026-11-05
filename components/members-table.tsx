@@ -5,6 +5,8 @@ import { presenceOf, PRESENCE_STYLE } from "@/lib/presence";
 import { useTeamStore } from "@/lib/store";
 import type { Member, Statut } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useState } from "react";
 
 const STATUT_LABEL: Record<Statut, string> = {
   actif: "Actif",
@@ -21,6 +23,9 @@ export function MembersTable({
   showPresence?: boolean;
   editable?: boolean;
 }) {
+  const [memberToRemove, setMemberToRemove] = useState<Member | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
   const pointages = useTeamStore((s) => s.pointages);
   const updateMember = useTeamStore((s) => s.updateMember);
   const removeMember = useTeamStore((s) => s.removeMember);
@@ -34,6 +39,7 @@ export function MembersTable({
   }
 
   return (
+    <>
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-[11px] uppercase tracking-wide text-slate-500">
@@ -93,11 +99,7 @@ export function MembersTable({
                 {editable && (
                   <td className="px-5 py-3 text-right">
                     <button
-                      onClick={() => {
-                        if (window.confirm(`Supprimer ${m.nom} de l'équipe ?`)) {
-                          removeMember(m.id);
-                        }
-                      }}
+                      onClick={() => { setRemoveError(null); setMemberToRemove(m); }}
                       className="rounded-lg px-3 py-1.5 text-xs font-semibold text-rec hover:bg-red-50"
                     >
                       Supprimer
@@ -110,5 +112,24 @@ export function MembersTable({
         </tbody>
       </table>
     </div>
+      <ConfirmDialog
+        open={!!memberToRemove}
+        title="Retirer ce membre ?"
+        description={memberToRemove ? `Le compte ${memberToRemove.nom} sera retiré de l’équipe. Ses pointages associés seront également supprimés.` : "Cette action est définitive."}
+        confirmLabel="Retirer le membre"
+        pending={removing}
+        error={removeError}
+        onCancel={() => { setRemoveError(null); setMemberToRemove(null); }}
+        onConfirm={() => {
+          if (!memberToRemove) return;
+          setRemoveError(null);
+          setRemoving(true);
+          void removeMember(memberToRemove.id)
+            .then(() => setMemberToRemove(null))
+            .catch((error: unknown) => setRemoveError(error instanceof Error ? error.message : "Impossible de retirer ce membre."))
+            .finally(() => setRemoving(false));
+        }}
+      />
+    </>
   );
 }

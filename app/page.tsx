@@ -3,8 +3,8 @@ import Link from "next/link";
 
 const spaces = [
   { title: "Veille & rédaction", text: "Sources, vérification, conférences et décisions éditoriales." },
-  { title: "Production & antenne", text: "Sujets, scripts, invités, conducteurs et suivi de diffusion." },
-  { title: "Digital & archives", text: "Déclinaisons sociales, publications, médias et mémoire éditoriale." },
+  { title: "Production & antenne", text: "Sujets, scripts, invités, conducteurs et suivi du direct." },
+  { title: "Digital & archives", text: "Déclinaisons par plateforme, publications, médias et mémoire éditoriale." },
   { title: "Pilotage & équipes", text: "Activité, notifications, incidents, accès et présence." },
 ];
 
@@ -63,7 +63,7 @@ export default function HomePage() {
             De la veille à l’antenne, <span className="text-blue-300">un même espace de travail.</span>
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:mt-6 sm:text-lg sm:leading-8">
-            TV+A OS est conçu pour relier les équipes, les contenus et les opérations de TV+ Afrique : de la détection d’une information à sa préparation, sa diffusion, ses déclinaisons digitales et son archivage.
+            TV+A OS relie progressivement les équipes, les contenus et les opérations de TV+ Afrique : de la détection d’une information à sa préparation, sa diffusion, ses déclinaisons numériques et son archivage.
           </p>
           <div className="mt-7 flex flex-col gap-3 min-[420px]:flex-row sm:mt-8 sm:gap-4">
             <Link href="/login" className="motion-control inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-blue-500 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/20 hover:-translate-y-0.5 hover:bg-blue-400 min-[420px]:w-auto">Se connecter</Link>
@@ -106,7 +106,7 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
-              <p className="mt-4 text-xs leading-5 text-slate-400">Une vision cible, déployée progressivement avec les équipes de TV+ Afrique.</p>
+              <p className="mt-4 text-xs leading-5 text-slate-400">Les espaces partagent un même référentiel de sujets, de personnes, de médias et d’historique.</p>
             </div>
           </div>
         </div>
@@ -124,10 +124,7 @@ export default function HomePage() {
             <p className="mt-3 text-sm leading-6 text-slate-300">{feature.text}</p>
           </div>)}
         </div>
-
-        <p className="mt-10 text-center text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">
-          La seule limite, c’est votre esprit.
-        </p>
+        <p className="mt-10 text-center text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">La seule limite, c’est votre esprit.</p>
       </section>
     </main>
   );

@@ -4,12 +4,12 @@ import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { NotificationCenter } from "@/components/notification-center";
 import { canAccessGuestStation, canAccessProductionModule } from "@/lib/production";
 import { ROLES } from "@/lib/roles";
 import { supabase } from "@/lib/supabase";
 import { useTeamStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
-import { NotificationCenter } from "@/components/notification-center";
 
 export function Sidebar() {
   const pathname = usePathname();
@@ -58,7 +58,6 @@ export function Sidebar() {
           <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}>Système de pointage</Link>
         </nav>
       </>}
-
       {(canAccessGuestStation(appRole, roleMetiers, "accueil") ||
         canAccessGuestStation(appRole, roleMetiers, "maquillage") ||
         canAccessGuestStation(appRole, roleMetiers, "plateau")) && (
@@ -93,7 +92,7 @@ export function Sidebar() {
       {roleMetiers.length > 0 && (
         <>
           <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-            Mon espace métier
+            Mes espaces métier
           </div>
           <nav className="space-y-1">
             {ROLES.filter((role) => roleMetiers.includes(role.key)).map((r) => (
@@ -111,7 +110,6 @@ export function Sidebar() {
       )}
     </>
   );
-
   return (
     <>
       <div className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
