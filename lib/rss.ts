@@ -147,7 +147,7 @@ export async function fetchAllFeeds(feeds: RssFeed[] = DEFAULT_FEEDS): Promise<R
   }
   const unique = new Map<string, RssArticle>();
   for (const article of articles) {
-    const key = article.link.replace(/\\/$/, "").toLowerCase();
+    const key = article.link.replace(/\/$/, "").toLowerCase();
     if (key && !unique.has(key)) unique.set(key, article);
   }
   return [...unique.values()].sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
