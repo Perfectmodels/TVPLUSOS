@@ -14,6 +14,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -84,7 +85,7 @@ export default function LoginPage() {
                   className="h-12 w-12 object-contain"
                 />
                 <span>
-                  <span className="block text-xl font-black tracking-tight">TV+A OS</span>
+                  <span className="block text-xl font-black tracking-tight">OS</span>
                   <span className="block text-[10px] uppercase tracking-[0.2em] text-slate-400">Groupe TV+ Afrique</span>
                 </span>
               </Link>
@@ -96,7 +97,7 @@ export default function LoginPage() {
                   Accès sécurisé
                 </div>
                 <h1 className="mt-6 text-4xl font-black tracking-tight text-white sm:text-5xl">
-                  La coordination de vos équipes, <span className="text-blue-300">en un seul portail.</span>
+                  Votre espace de travail, <span className="text-blue-300">simple et sécurisé.</span>
                 </h1>
                 <p className="mt-5 text-base leading-7 text-slate-300">
                   Pilotez la rédaction, la production, les émissions et les équipes de TV+ Afrique depuis un espace unifié.
@@ -107,11 +108,11 @@ export default function LoginPage() {
             <div className="mt-10 space-y-4 text-sm text-slate-300">
               <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/15 text-blue-200">✓</span>
-                Présence et pointage en temps réel
+                Accès aux outils selon votre fonction
               </div>
               <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
                 <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-200">✓</span>
-                Tableaux de bord métier par équipe
+                Veille, production et suivi éditorial
               </div>
             </div>
           </div>
@@ -120,7 +121,7 @@ export default function LoginPage() {
             <form onSubmit={submit} className="motion-rise-in motion-delay-2 w-full max-w-md space-y-5 rounded-[28px] border border-white/10 bg-slate-950/80 p-6 shadow-xl shadow-slate-950/30 sm:p-8">
               <div>
                 <div className="text-2xl font-black tracking-tight text-white">Connexion</div>
-                <p className="mt-1 text-sm text-slate-400">Accédez à votre espace TV+A OS</p>
+                <p className="mt-1 text-sm text-slate-400">Connectez-vous à votre espace professionnel</p>
               </div>
 
               {!supabase && (
@@ -145,7 +146,7 @@ export default function LoginPage() {
               <label className="block space-y-2">
                 <span className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-400">Mot de passe</span>
                 <input
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -154,7 +155,8 @@ export default function LoginPage() {
                 />
               </label>
 
-              {error && <p className="text-sm text-red-300">{error}</p>}
+              <button type="button" onClick={() => setShowPassword(value => !value)} className="text-xs font-semibold text-blue-300 hover:text-blue-200">{showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}</button>
+              {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
 
               <button
                 type="submit"
