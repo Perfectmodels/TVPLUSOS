@@ -125,7 +125,12 @@ export function Sidebar() {
   );
   return (
     <>
-      <div className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
+      <div className="sticky top-0 z-30 flex h-16 w-full items-center gap-3 border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
+        <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
+          aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}
+          className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl text-navy">
+          {mobileOpen ? "×" : "☰"}
+        </button>
         <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
           <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={36} height={38} priority className="h-9 w-9 object-contain" />
           <span className="truncate text-base font-black tracking-tight text-navy">OS</span>
@@ -135,6 +140,7 @@ export function Sidebar() {
           className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl text-navy">
           {mobileOpen ? "×" : "☰"}
         </button>
+
       </div>
 
       {mobileOpen && <button type="button" aria-label="Fermer le menu" onClick={() => setMobileOpen(false)}
