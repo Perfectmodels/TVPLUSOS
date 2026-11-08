@@ -2,12 +2,11 @@ import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { authorizeUser } from "@/lib/admin-api";
 import { slugify } from "@/lib/cms";
-import { hasBusinessRole } from "@/lib/types";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function authorized(role: string | null, roles: string[]) {
-  return role === "admin" || ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"].some(name => hasBusinessRole(roles, name));
+  return role === "admin" || roles.some(name => ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"].includes(name));
 }
 
 type Context = { params: { itemId: string } };
