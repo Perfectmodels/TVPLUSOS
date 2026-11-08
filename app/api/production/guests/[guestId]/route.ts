@@ -57,7 +57,7 @@ export async function PATCH(
     .eq("id", params.guestId)
     .eq("stage", transition.from)
     .is("archived_at", null)
-    .select("id, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
+    .select("id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
