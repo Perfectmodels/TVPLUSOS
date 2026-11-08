@@ -8,9 +8,11 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageGuests, GUEST_STAGES, type GuestStage } from "@/lib/production";
 import { useTeamStore } from "@/lib/store";
+import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 
 type Guest = {
   id: string;
+  guest_reference: string;
   name: string;
   email: string;
   phone: string;
@@ -32,6 +34,7 @@ function isGuest(value: unknown): value is Guest {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    typeof value.guest_reference === "string" &&
     typeof value.name === "string" &&
     typeof value.email === "string" &&
     typeof value.phone === "string" &&
@@ -92,6 +95,8 @@ export function GuestSupervision() {
   useEffect(() => {
     void loadGuests();
   }, [loadGuests]);
+
+  useNewsroomRealtime(loadGuests);
 
   const createGuest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -158,7 +163,7 @@ export function GuestSupervision() {
         margin: 2,
         errorCorrectionLevel: "M",
       });
-      setQr({ guestName: guest.name, image, expiresAt: payload.expiresAt });
+      setQr({ guestName: `${guest.name} · ${guest.guest_reference}`, image, expiresAt: payload.expiresAt });
       await loadGuests();
     } catch (qrError) {
       setError(qrError instanceof Error ? qrError.message : "Impossible de générer le QR Code.");
