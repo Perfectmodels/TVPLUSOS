@@ -1,0 +1,27 @@
+name: Veille éditoriale TV+A OS
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tvplusos-editorial-watch
+  cancel-in-progress: false
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Collecter les sujets en attente
+        env:
+          CRON_SECRET: ${{ secrets.TVPLUSOS_CRON_SECRET }}
+          TVPLUSOS_URL: ${{ vars.TVPLUSOS_URL }}
+        run: |
+          if [ -z "$CRON_SECRET" ] || [ -z "$TVPLUSOS_URL" ]; then
+            echo "Configurer TVPLUSOS_CRON_SECRET et TVPLUSOS_URL dans GitHub Actions."
+            exit 1
+          fi
+          curl --fail-with-body --show-error --silent --retry 2 --max-time 240 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "${TVPLUSOS_URL%/}/api/cron/editorial-watch"

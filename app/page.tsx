@@ -39,7 +39,7 @@ export default function HomePage() {
         <div className="flex min-w-0 items-center gap-3">
           <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={52} height={54} priority className="h-11 w-11 object-contain sm:h-12 sm:w-12" />
           <div className="min-w-0">
-            <div className="text-lg font-black tracking-tight">TV+A OS</div>
+            <div className="text-lg font-black tracking-tight">OS</div>
             <div className="text-[10px] uppercase tracking-[0.2em] text-slate-400">Groupe TV+ Afrique</div>
           </div>
         </div>
@@ -60,7 +60,7 @@ export default function HomePage() {
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400" /> Environnement de travail média
           </div>
           <h1 className="mt-6 max-w-xl text-[clamp(2.25rem,8vw,3.75rem)] font-black leading-[1.05] tracking-tight text-white">
-            De la veille à l’antenne, <span className="text-blue-300">un même espace de travail.</span>
+            Toute la rédaction, <span className="text-blue-300">dans un même espace.</span>
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:mt-6 sm:text-lg sm:leading-8">
             TV+A OS relie progressivement les équipes, les contenus et les opérations de TV+ Afrique : de la détection d’une information à sa préparation, sa diffusion, ses déclinaisons numériques et son archivage.
@@ -81,7 +81,7 @@ export default function HomePage() {
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700 pb-4">
                 <div>
                   <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400">Architecture fonctionnelle</div>
-                  <div className="mt-2 text-xl font-black text-white sm:text-2xl">Les espaces TV+A OS</div>
+                  <div className="mt-2 text-xl font-black text-white sm:text-2xl">Les espaces de travail</div>
                 </div>
                 <div className="rounded-full bg-blue-500/15 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-blue-200">Vision cible</div>
               </div>
@@ -94,7 +94,7 @@ export default function HomePage() {
                   </div>
                 ))}
               </div>
-              <p className="mt-4 text-xs leading-5 text-slate-400">Les espaces partagent un même référentiel de sujets, de personnes, de médias et d’historique.</p>
+              <p className="mt-4 text-xs leading-5 text-slate-400">Un accès unique aux sujets, équipes, émissions et contenus.</p>
               <div id="cycle-editorial" className="mt-5 space-y-2">
                 {workflow.map((step, index) => (
                   <div key={step} className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-3 py-2.5">
@@ -114,7 +114,7 @@ export default function HomePage() {
 
       <section id="fonctionnalites" className="mx-auto w-full max-w-6xl scroll-mt-8 px-4 pb-16 sm:px-6 sm:pb-20 lg:px-8">
         <div className="motion-rise-in mb-7 text-center sm:mb-8">
-          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-blue-300">La vision TV+A OS</div>
+          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-blue-300">L’environnement de travail</div>
           <h2 className="mt-3 text-2xl font-black leading-tight tracking-tight text-white sm:text-3xl">Un système pensé pour le fonctionnement réel d’un média</h2>
         </div>
         <div className="grid gap-4 sm:gap-5 md:grid-cols-3">
@@ -124,7 +124,7 @@ export default function HomePage() {
             <p className="mt-3 text-sm leading-6 text-slate-300">{feature.text}</p>
           </div>)}
         </div>
-        <p className="mt-10 text-center text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">La seule limite, c’est votre esprit.</p>
+        <p className="mt-10 text-center text-xs font-semibold uppercase tracking-[0.24em] text-slate-500">Un espace de travail pour chaque équipe.</p>
       </section>
     </main>
   );

@@ -2,6 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { canAccessProductionModule, canAccessGuestStation, type ProductionModule, type GuestStation } from "@/lib/production";
+import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { KpiCard } from "@/components/kpi-card";
 import { MembersTable } from "@/components/members-table";
 import { PageHeader } from "@/components/page-header";
@@ -139,8 +142,10 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     }
   }, [config.key]);
 
+  useNewsroomRealtime(() => { void loadWorkspace(0, false); }, ["workspace_items"]);
+
   useEffect(() => {
-    if (roleMetiers.includes(config.key)) {
+    if (appRole === "admin" || roleMetiers.includes(config.key)) {
       void loadWorkspace(0, false);
     } else {
       router.replace(appRole === "admin" ? "/admin" : "/equipes");
@@ -271,7 +276,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     }
   };
 
-  if (!roleMetiers.includes(config.key)) return null;
+  if (appRole !== "admin" && !roleMetiers.includes(config.key)) return null;
 
   return (
     <>
@@ -291,6 +296,38 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
       />
 
       <div className="space-y-7 p-5 sm:p-8">
+        <section aria-label="Accès aux outils métier" className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-lg font-bold text-navy">Outils de travail · {config.label}</h2>
+          <p className="mt-1 text-sm text-slate-500">Accédez directement aux fonctionnalités autorisées pour votre fonction.</p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {([
+              ["editorial", "/veille", "Veille éditoriale", "Consulter et qualifier les informations"],
+              ["tasks", "/redaction", "Conférences et missions", "Suivre les affectations et les décisions"],
+              ["timeline", "/production/edition", "Production des sujets", "Faire avancer les étapes de production"],
+              ["writing", "/production/conducteurs", "Conducteurs", "Préparer les éditions et séquences"],
+              ["presenter", "/production/presentateur", "Présentation et antenne", "Préparer le passage à l’antenne"],
+              ["guests", "/production/invites", "Invités et intervenants", "Suivre les invitations et QR"],
+              ["cms", "/cms", "CMS éditorial", "Préparer les contenus du site"],
+              ["digital", "/numerique", "Publications numériques", "Suivre les contenus numériques"],
+              ["reports", "/rapports", "Rapports", "Consulter les rapports disponibles"],
+              ["archives", "/archives", "Archives", "Rechercher les contenus archivés"],
+            ] as const).filter(([module]) => canAccessProductionModule(appRole, roleMetiers, module as ProductionModule))
+              .map(([module, href, label, detail]) => (
+                <Link key={module} href={href} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
+                  <span className="block text-sm font-bold text-navy">{label}</span>
+                  <span className="mt-1 block text-xs text-slate-600">{detail}</span>
+                </Link>
+              ))}
+            {(["accueil", "maquillage", "plateau"] as const).filter(station =>
+              canAccessGuestStation(appRole, roleMetiers, station as GuestStation)
+            ).map(station => (
+              <Link key={station} href={`/production/scanner/${station}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50">
+                <span className="block text-sm font-bold text-navy">Scanner · {station}</span>
+                <span className="mt-1 block text-xs text-slate-600">Valider le passage de l’invité à ce poste</span>
+              </Link>
+            ))}
+          </div>
+        </section>
         <section
           aria-label={`Indicateurs de l’espace ${config.label}`}
           className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"

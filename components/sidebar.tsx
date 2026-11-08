@@ -18,19 +18,24 @@ export function Sidebar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
-  const modules = [
-    { key: "overview", href: "/dashboard", label: "Tableau de bord" },
-    { key: "editorial", href: "/veille", label: "Veille éditoriale" },
-    { key: "tasks", href: "/redaction", label: "Conférences & missions" },
-    { key: "digital", href: "/numerique", label: "Publications numériques" },
-    { key: "archives", href: "/archives", label: "Archives éditoriales" },
-    { key: "cms", href: "/cms", label: "CMS éditorial" },
-    { key: "reports", href: "/rapports", label: "Rapports d’activité" },
-    { key: "writing", href: "/production/conducteurs", label: "Conducteur · Rédaction" },
-    { key: "timeline", href: "/production/edition", label: "Timeline · Chef d’édition" },
-    { key: "presenter", href: "/production/presentateur", label: "Conducteur · Présentateur" },
-    { key: "guests", href: "/production/invites", label: "Parcours invités" },
+  const sections = [
+    { key: "redaction", label: "Rédaction", items: [
+      { key: "editorial", href: "/veille", label: "Veille éditoriale" },
+      { key: "tasks", href: "/redaction", label: "Conférences et missions" },
+      { key: "cms", href: "/cms", label: "CMS éditorial" },
+    ] },
+    { key: "production", label: "Production & antenne", items: [
+      { key: "timeline", href: "/production/edition", label: "Suivi de production" },
+      { key: "writing", href: "/production/conducteurs", label: "Conducteurs" },
+      { key: "presenter", href: "/production/presentateur", label: "Présentation" },
+      { key: "guests", href: "/production/invites", label: "Invités et intervenants" },
+    ] },
+    { key: "digital", label: "Digital & archives", items: [
+      { key: "digital", href: "/numerique", label: "Publications numériques" },
+      { key: "archives", href: "/archives", label: "Archives éditoriales" },
+    ] },
   ] as const;
+  const [expanded, setExpanded] = useState<string | null>(null);
   const canUseTeamTools = appRole === "admin" || appRole === "rh" || appRole === "pointeur";
 
   const logout = async () => {
@@ -47,18 +52,42 @@ export function Sidebar() {
     <>
       <div className="mb-4 rounded-xl bg-white/5 p-2"><AnimatedTvEye compact /></div>
       <NotificationCenter />
-      <nav className="space-y-1">
-        {modules.filter((item) => canAccessProductionModule(appRole, roleMetiers, item.key)).map((item) => (
-          <Link key={item.key} href={item.href} onClick={() => setMobileOpen(false)}
-            className={linkClass(pathname === item.href)}>{item.label}</Link>
-        ))}
-      </nav>
+      {canAccessProductionModule(appRole, roleMetiers, "overview") && (
+        <nav><Link href="/dashboard" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/dashboard")}>Tableau de bord</Link></nav>
+      )}
+      {sections.map((section) => {
+        const available = section.items.filter(item => canAccessProductionModule(appRole, roleMetiers, item.key));
+        if (!available.length) return null;
+        const current = available.some(item => pathname === item.href || pathname.startsWith(item.href + "/"));
+        const open = expanded === section.key || (expanded === null && current);
+        return (
+          <div key={section.key} className="mt-2">
+            <button type="button" aria-expanded={open} onClick={() => setExpanded(open ? "" : section.key)}
+              className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-navy-2">
+              {section.label}<span aria-hidden="true" className="text-slate-400">{open ? "−" : "+"}</span>
+            </button>
+            {open && <nav aria-label={section.label} className="ml-2 space-y-0.5 border-l border-white/15 pl-2">
+              {available.map(item => <Link key={item.key} href={item.href} onClick={() => setMobileOpen(false)}
+                className={linkClass(pathname === item.href || pathname.startsWith(item.href + "/"))}>{item.label}</Link>)}
+            </nav>}
+          </div>
+        );
+      })}
 
-      {canUseTeamTools && <>
+      {(canUseTeamTools || roleMetiers.length > 0) && <>
         <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Équipes</div>
         <nav className="space-y-1">
           <Link href="/equipes" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/equipes")}>Toutes les équipes</Link>
           <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}>Système de pointage</Link>
+          {roleMetiers.length > 0 && <div className="mt-2 border-t border-white/10 pt-2">
+            <button type="button" aria-expanded={expanded === "metiers"} onClick={() => setExpanded(expanded === "metiers" ? "" : "metiers")}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-navy-2">Espaces métier {expanded === "metiers" ? "−" : "+"}</button>
+            {expanded === "metiers" && <nav className="ml-2 border-l border-white/15 pl-2">
+              {ROLES.filter(role => roleMetiers.includes(role.key)).map(role =>
+                <Link key={role.key} href={`/roles/${role.key}`} onClick={() => setMobileOpen(false)}
+                  className={linkClass(pathname === `/roles/${role.key}`)}>{role.label}</Link>)}
+            </nav>}
+          </div>}
         </nav>
       </>}
       {(canAccessGuestStation(appRole, roleMetiers, "accueil") ||
@@ -92,25 +121,6 @@ export function Sidebar() {
         </nav>
       </>}
 
-      {roleMetiers.length > 0 && (
-        <>
-          <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">
-            Mes espaces métier
-          </div>
-          <nav className="space-y-1">
-            {ROLES.filter((role) => roleMetiers.includes(role.key)).map((r) => (
-              <Link
-                key={r.key}
-                href={`/roles/${r.key}`}
-                onClick={() => setMobileOpen(false)}
-                className={linkClass(pathname === `/roles/${r.key}`)}
-              >
-                {r.label}
-              </Link>
-            ))}
-          </nav>
-        </>
-      )}
     </>
   );
   return (
@@ -118,7 +128,7 @@ export function Sidebar() {
       <div className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
         <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
           <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={36} height={38} priority className="h-9 w-9 object-contain" />
-          <span className="truncate text-base font-black tracking-tight text-navy">TV+A OS</span>
+          <span className="truncate text-base font-black tracking-tight text-navy">OS</span>
         </Link>
         <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
           aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}
@@ -138,7 +148,7 @@ export function Sidebar() {
           <div className="flex min-w-0 items-center gap-3">
             <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={52} height={54} priority className="h-12 w-12 object-contain" />
             <div className="min-w-0">
-              <div className="text-2xl font-black tracking-tight">TV+A OS</div>
+              <div className="text-2xl font-black tracking-tight">OS</div>
               <div className="mt-1 text-[11px] uppercase tracking-widest text-slate-400">Groupe TV+ Afrique</div>
             </div>
           </div>

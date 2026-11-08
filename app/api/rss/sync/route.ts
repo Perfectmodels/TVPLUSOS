@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeUser } from "@/lib/admin-api";
-import { fetchAllFeeds, remixArticle } from "@/lib/rss";
+import { fetchAllFeeds, remixArticle, suggestEditorialAngles } from "@/lib/rss";
 import { slugify } from "@/lib/cms";
 import { hasBusinessRole } from "@/lib/types";
 
@@ -11,6 +11,7 @@ export async function GET() {
     const remixed = articles.map((article) => ({
       ...article,
       remixed: remixArticle(article),
+      angles: suggestEditorialAngles(article),
     }));
     return NextResponse.json({ articles: remixed, count: remixed.length, refreshedAt: new Date().toISOString() });
   } catch (error) {
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
     const remixed = articles.map((article) => ({
       ...article,
       remixed: remixArticle(article),
+      angles: suggestEditorialAngles(article),
     }));
 
     // Auto-integrate: create CMS content entries for new articles (dedup by slug)
