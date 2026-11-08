@@ -283,6 +283,7 @@ export function GuestSupervision() {
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="font-bold text-navy">{guest.name}</div>
+                        <div className="mt-1 text-xs font-semibold tracking-wide text-blue-700">{guest.guest_reference}</div>
                         <div className="mt-1 text-xs text-slate-500">
                           {guest.email}{guest.phone ? ` · ${guest.phone}` : ""}
                           {guest.show_name ? ` · ${guest.show_name}` : ""}
