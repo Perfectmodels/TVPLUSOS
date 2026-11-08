@@ -998,6 +998,7 @@ function TimelineBoard({
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     if (!liveSubjectId) return;
+    setClock(Date.now());
     const interval = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(interval);
   }, [liveSubjectId]);
