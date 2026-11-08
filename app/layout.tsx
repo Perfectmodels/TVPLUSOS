@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { AppShell } from "@/components/app-shell";
+import { ToastViewport } from "@/components/toast-viewport";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
@@ -48,6 +49,7 @@ export default function RootLayout({
     <html lang="fr">
       <body className="font-sans antialiased">
         <AppShell>{children}</AppShell>
+        <ToastViewport />
       </body>
     </html>
   );
