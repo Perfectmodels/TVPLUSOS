@@ -135,11 +135,7 @@ export function Sidebar() {
           <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={36} height={38} priority className="h-9 w-9 object-contain" />
           <span className="truncate text-base font-black tracking-tight text-navy">OS</span>
         </Link>
-        <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
-          aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}
-          className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl text-navy">
-          {mobileOpen ? "×" : "☰"}
-        </button>
+
 
       </div>
 
