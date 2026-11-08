@@ -128,7 +128,7 @@ export function Sidebar() {
       <div className="sticky top-0 z-30 flex h-16 w-full items-center justify-between border-b border-slate-200 bg-white px-4 shadow-sm md:hidden">
         <Link href="/dashboard" className="flex min-w-0 items-center gap-2">
           <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={36} height={38} priority className="h-9 w-9 object-contain" />
-          <span className="truncate text-base font-black tracking-tight text-navy">TV+A OS</span>
+          <span className="truncate text-base font-black tracking-tight text-navy">OS</span>
         </Link>
         <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}
           aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}
@@ -148,7 +148,7 @@ export function Sidebar() {
           <div className="flex min-w-0 items-center gap-3">
             <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={52} height={54} priority className="h-12 w-12 object-contain" />
             <div className="min-w-0">
-              <div className="text-2xl font-black tracking-tight">TV+A OS</div>
+              <div className="text-2xl font-black tracking-tight">OS</div>
               <div className="mt-1 text-[11px] uppercase tracking-widest text-slate-400">Groupe TV+ Afrique</div>
             </div>
           </div>
