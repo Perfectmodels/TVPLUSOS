@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { KpiCard } from "@/components/kpi-card";
 import { CentralIndicators } from "@/components/central-indicators";
 import { authenticatedRequest } from "@/lib/api-client";
+import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { GUEST_STAGES, type GuestStage } from "@/lib/production";
 import { useTeamStore } from "@/lib/store";
 
@@ -127,6 +128,8 @@ export function ProductionOverview() {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useNewsroomRealtime(loadOverview);
 
   const query = search.trim().toLocaleLowerCase("fr");
   const visibleSchedule = useMemo(
