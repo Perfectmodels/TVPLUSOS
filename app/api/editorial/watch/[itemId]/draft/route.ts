@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { authorizeUser } from "@/lib/admin-api";
 import { slugify } from "@/lib/cms";
 
@@ -26,7 +27,7 @@ async function resolveWatch(request: Request, id: string) {
   return { auth, watch };
 }
 
-async function findDraft(client: any, watch: { id: string; title: string; source_url: string }) {
+async function findDraft(client: SupabaseClient, watch: { id: string; title: string; source_url: string }) {
   // New ingestions carry a stable watch identifier; older ingestions can be located by their slugs.
   const marker = `veille:${watch.id}`;
   const { data: tagged, error: taggedError } = await client.from("cms_contents")
