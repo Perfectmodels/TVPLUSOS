@@ -76,7 +76,7 @@ export function CentralIndicators() {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-slate-500">« — » signifie que cet indicateur n'est pas accessible pour votre rôle.</p>
+      <p className="mt-3 text-xs text-slate-500">« — » signifie que cet indicateur n’est pas accessible pour votre rôle.</p>
     </section>
   );
 }
