@@ -18,6 +18,7 @@ export function notify(message: ToastMessage) {
 }
 
 type VisibleToast = ToastMessage & { id: string };
+const icon: Record<ToastKind, string> = { success: "✓", error: "!", warning: "!", info: "i" };
 const tone: Record<ToastKind, string> = {
   success: "border-emerald-300 bg-emerald-50 text-emerald-950",
   error: "border-red-300 bg-red-50 text-red-950",
@@ -47,12 +48,13 @@ export function ToastViewport() {
   }, [items, dismiss]);
 
   return (
-    <div aria-label="Notifications" className="pointer-events-none fixed inset-x-3 bottom-3 z-[100] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[min(420px,calc(100vw-40px))]">
+    <div aria-label="Notifications" className="pointer-events-none fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-[100] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[min(420px,calc(100vw-40px))]">
       {items.map(item => (
         <div key={item.id} role={item.kind === "error" ? "alert" : "status"}
-          className={`pointer-events-auto rounded-xl border p-4 shadow-lg ${tone[item.kind]}`}>
+          className={`pointer-events-auto rounded-2xl border p-4 shadow-xl ring-1 ring-black/5 motion-rise-in ${tone[item.kind]}`}>
           <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
+            <span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-current/20 text-sm font-black">{icon[item.kind]}</span>
+            <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">{item.title}</p>
               {item.description && <p className="mt-1 text-sm leading-5">{item.description}</p>}
             </div>
