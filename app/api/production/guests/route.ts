@@ -23,7 +23,7 @@ export async function GET(request: Request) {
   const requestedDate = url.searchParams.get("date");
   let query = authorization.client
     .from("production_guests")
-    .select("id, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
+    .select("id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
     .is("archived_at", null)
     .order("air_date", { ascending: true })
     .order("name");
@@ -84,7 +84,7 @@ export async function POST(request: Request) {
       air_date: body.airDate,
       invited_by: authorization.userId,
     })
-    .select("id, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
+    .select("id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
