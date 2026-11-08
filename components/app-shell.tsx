@@ -108,9 +108,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen w-full min-w-0">
+    <div className="flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <Sidebar />
-      <main className="motion-fade-in min-h-screen min-w-0 w-full flex-1 overflow-x-clip">
+      <main id="contenu-principal" className="motion-fade-in min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 overflow-x-clip md:min-h-screen">
         {(initializationError || error) && (
           <div className="break-anywhere border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:px-8">
             Erreur de synchronisation : {initializationError || error}
