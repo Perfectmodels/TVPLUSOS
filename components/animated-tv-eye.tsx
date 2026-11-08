@@ -4,9 +4,11 @@ import { useState } from "react";
 
 export function AnimatedTvEye({ compact = false }: { compact?: boolean }) {
   const [paused, setPaused] = useState(false);
+  const [gifAvailable, setGifAvailable] = useState(true);
   return (
     <div className={`tv-eye-wrap relative mx-auto ${compact ? "w-28" : "w-full max-w-[420px]"}`}>
-      <svg viewBox="0 0 480 280" role="img" aria-label="Œil bleu animé de TV+A OS" className={`w-full drop-shadow-[0_12px_30px_rgba(12,55,140,.22)] ${paused ? "tv-eye-paused" : ""}`}>
+      {gifAvailable && <img src="/tv-eye.gif" alt="Œil bleu animé" onError={() => setGifAvailable(false)} className="w-full h-auto object-contain" />}
+      {!gifAvailable && <svg viewBox="0 0 480 280" role="img" aria-label="Œil bleu animé de TV+A OS" className={`w-full drop-shadow-[0_12px_30px_rgba(12,55,140,.22)] ${paused ? "tv-eye-paused" : ""}`}>
         <defs>
           <radialGradient id="tvEyeIris"><stop offset="0" stopColor="#010d30"/><stop offset=".28" stopColor="#0643a9"/><stop offset=".56" stopColor="#037de5"/><stop offset=".79" stopColor="#083a8b"/><stop offset="1" stopColor="#03132e"/></radialGradient>
           <radialGradient id="tvEyeWhite"><stop stopColor="#fff"/><stop offset=".85" stopColor="#f7fbff"/><stop offset="1" stopColor="#d7e1ed"/></radialGradient>
@@ -38,8 +40,8 @@ export function AnimatedTvEye({ compact = false }: { compact?: boolean }) {
         })}
         <path className="tv-eye-upper" d="M15 0 H465 V140 Q240 -28 15 140 Z" fill="url(#tvEyeSkin)"/>
         <path className="tv-eye-lower" d="M15 280 H465 V140 Q240 310 15 140 Z" fill="url(#tvEyeSkin)"/>
-      </svg>
-      <button type="button" onClick={() => setPaused(v => !v)} aria-label={paused ? "Activer l'animation de l'œil" : "Mettre l'animation de l'œil en pause"} className="absolute bottom-0 right-0 rounded-full border border-slate-300/40 bg-slate-950/60 px-3 py-1 text-[10px] font-medium text-white backdrop-blur">{paused ? "Animer" : "Pause"}</button>
+      </svg>}
+      {!gifAvailable && <button type="button" onClick={() => setPaused(v => !v)} aria-label={paused ? "Activer l'animation de l'œil" : "Mettre l'animation de l'œil en pause"} className="absolute bottom-0 right-0 rounded-full border border-slate-300/40 bg-slate-950/60 px-3 py-1 text-[10px] font-medium text-white backdrop-blur">{paused ? "Animer" : "Pause"}</button>}
       <style jsx>{`
         .tv-eye-gaze { transform-origin: 240px 140px; animation: gaze 9s ease-in-out infinite; }
         .tv-eye-upper { transform-origin: 240px 0px; animation: upperBlink 7s ease-in-out infinite; }
