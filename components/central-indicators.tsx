@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { authenticatedRequest } from "@/lib/api-client";
+import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 
 type Indicators = Record<string, number | null>;
 type Snapshot = {
@@ -43,6 +44,7 @@ export function CentralIndicators() {
   }, []);
 
   useEffect(() => { void refresh(); }, [refresh]);
+  useNewsroomRealtime(refresh);
 
   return (
     <section aria-label="Indicateurs transversaux" className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
