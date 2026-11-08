@@ -231,13 +231,14 @@ export async function PATCH(
     .from("production_subjects")
     .update(changes)
     .eq("id", params.subjectId)
+    .eq("workflow_state", current.workflow_state)
     .is("archived_at", null)
     .select(
       "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
     )
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+  if (!data) return NextResponse.json({ error: "Le sujet a été modifié entre-temps. Rechargez-le avant de poursuivre.", code: "CONCURRENT_UPDATE" }, { status: 409 });
 
   let jriName: string | null = null;
   if (data.jri_id) {
