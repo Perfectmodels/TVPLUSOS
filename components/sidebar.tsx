@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { BarChart3, BookOpenText, CalendarDays, ChevronDown, Clapperboard, FileText, FolderArchive, LayoutDashboard, Menu, RadioTower, Settings2, Users, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -17,7 +16,6 @@ export function Sidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const sections = [
@@ -50,8 +48,8 @@ export function Sidebar() {
     active ? "bg-blue-600/90 font-semibold text-white shadow-sm shadow-blue-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white",
   );
   const navIcon = (key: string) => {
-    const Icon = ({ editorial: BookOpenText, tasks: CalendarDays, cms: FileText, timeline: RadioTower, writing: Clapperboard, presenter: RadioTower, guests: Users, digital: BarChart3, archives: FolderArchive } as Record<string, typeof BarChart3>)[key] ?? LayoutDashboard;
-    return <Icon aria-hidden="true" size={17} className="mr-3 shrink-0 opacity-85" />;
+    const symbols: Record<string, string> = { editorial: "◈", tasks: "▦", cms: "▤", timeline: "◉", writing: "≡", presenter: "◉", guests: "♙", digital: "▥", archives: "▣" };
+    return <span aria-hidden="true" className="mr-3 inline-flex w-5 shrink-0 justify-center text-base text-blue-200">{symbols[key] ?? "◈"}</span>;
   };
 
   const navigation = (
@@ -59,7 +57,7 @@ export function Sidebar() {
       <div className="mb-5 rounded-xl border border-white/10 bg-white/5 p-2"><AnimatedTvEye compact /></div>
       <NotificationCenter />
       {canAccessProductionModule(appRole, roleMetiers, "overview") && (
-        <nav><Link href="/dashboard" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/dashboard")}><LayoutDashboard size={17} className="mr-3 shrink-0" />Tableau de bord</Link></nav>
+        <nav><Link href="/dashboard" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/dashboard")}><span aria-hidden="true" className="mr-3 text-base text-blue-200">▦</span>Tableau de bord</Link></nav>
       )}
       {sections.map((section) => {
         const available = section.items.filter(item => canAccessProductionModule(appRole, roleMetiers, item.key));
@@ -70,7 +68,7 @@ export function Sidebar() {
           <div key={section.key} className="mt-2">
             <button type="button" aria-expanded={open} onClick={() => setExpanded(open ? "" : section.key)}
               className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-navy-2">
-              {section.label}<ChevronDown size={15} aria-hidden="true" className={cn("text-slate-400 transition-transform", open && "rotate-180")} />
+              {section.label}<span aria-hidden="true" className={cn("text-slate-400 transition-transform", open && "rotate-180")}>⌄</span>
             </button>
             {open && <nav aria-label={section.label} className="ml-2 space-y-0.5 border-l border-white/15 pl-2">
               {available.map(item => <Link key={item.key} href={item.href} onClick={() => setMobileOpen(false)}
@@ -83,8 +81,8 @@ export function Sidebar() {
       {(canUseTeamTools || roleMetiers.length > 0) && <>
         <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Équipes</div>
         <nav className="space-y-1">
-          <Link href="/equipes" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/equipes")}><Users size={17} className="mr-3" />Toutes les équipes</Link>
-          <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}><CalendarDays size={17} className="mr-3" />Système de pointage</Link>
+          <Link href="/equipes" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/equipes")}><span aria-hidden="true" className="mr-3">♙</span>Toutes les équipes</Link>
+          <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}><span aria-hidden="true" className="mr-3">▦</span>Système de pointage</Link>
           {roleMetiers.length > 0 && <div className="mt-2 border-t border-white/10 pt-2">
             <button type="button" aria-expanded={expanded === "metiers"} onClick={() => setExpanded(expanded === "metiers" ? "" : "metiers")}
               className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-navy-2">Espaces métier {expanded === "metiers" ? "−" : "+"}</button>
@@ -123,7 +121,7 @@ export function Sidebar() {
       {appRole === "admin" && <>
         <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Administration</div>
         <nav className="space-y-1">
-          <Link href="/admin" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/admin")}><Settings2 size={17} className="mr-3" />Gestion des accès</Link>
+          <Link href="/admin" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/admin")}><span aria-hidden="true" className="mr-3">⚙</span>Gestion des accès</Link>
         </nav>
       </>}
 
