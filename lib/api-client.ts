@@ -9,7 +9,7 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
 
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${data.session.access_token}`);
-  if (init.body) headers.set("Content-Type", "application/json");
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
 
   const response = await fetch(path, { ...init, headers });
   let payload: unknown;
