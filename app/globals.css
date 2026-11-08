@@ -138,3 +138,19 @@ main, section, article, aside, form {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Shared interaction and accessibility foundations */
+:where(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 3px;
+}
+:where(button, a)[aria-disabled="true"], :where(button:disabled) {
+  cursor: not-allowed;
+}
+:where(button, a):not(:disabled):active {
+  transition-duration: 90ms;
+}
+::selection { background: #bfdbfe; color: #0a1931; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pulse { animation: none !important; }
+}
