@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { fetchAllFeeds, remixArticle } from "@/lib/rss";
+import { fetchAllFeeds, remixArticle, suggestEditorialAngles } from "@/lib/rss";
 
 export async function GET() {
   try {
@@ -7,6 +7,7 @@ export async function GET() {
     const remixed = articles.map((article) => ({
       ...article,
       remixed: remixArticle(article),
+      angles: suggestEditorialAngles(article),
     }));
     return NextResponse.json({ articles: remixed, count: remixed.length, refreshedAt: new Date().toISOString() });
   } catch (error) {
