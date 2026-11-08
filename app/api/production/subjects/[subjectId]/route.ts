@@ -94,7 +94,7 @@ export async function PATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id")
+    .select("id, jri_id, workflow_state")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
@@ -156,6 +156,22 @@ export async function PATCH(
   if (body.workflowState !== undefined) {
     if (!isSubjectWorkflow(body.workflowState)) {
       return NextResponse.json({ error: "L’étape de workflow est invalide." }, { status: 400 });
+    }
+    // Advance one stage at a time; editorial managers may also move a subject back for corrections.
+    const stages = ["a_ecrire", "en_redaction", "terrain", "montage", "validation", "livre", "diffuse"];
+    const from = stages.indexOf(current.workflow_state);
+    const to = stages.indexOf(body.workflowState);
+    if (from < 0 || to < 0 || (!isEditor && to !== from + 1) || (isEditor && to > from + 1)) {
+      return NextResponse.json(
+        { error: "La transition demandée est invalide : avancez à l’étape suivante." },
+        { status: 409 },
+      );
+    }
+    if (isJournalist && ["validation", "livre", "diffuse"].includes(body.workflowState)) {
+      return NextResponse.json(
+        { error: "La validation et la diffusion sont réservées à la rédaction." },
+        { status: 403 },
+      );
     }
     changes.workflow_state = body.workflowState;
   }
