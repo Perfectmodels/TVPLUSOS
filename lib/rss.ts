@@ -150,7 +150,7 @@ export async function fetchAllFeeds(feeds: RssFeed[] = DEFAULT_FEEDS): Promise<R
     const key = article.link.replace(/\/$/, "").toLowerCase();
     if (key && !unique.has(key)) unique.set(key, article);
   }
-  return [...unique.values()].sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
+  return Array.from(unique.values()).sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
 }
 
 // RSS descriptions are source material, not independently verified reporting.
