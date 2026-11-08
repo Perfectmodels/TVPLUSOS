@@ -22,7 +22,7 @@ export async function POST(
 
   const { data: guest, error: guestError } = await authorization.client
     .from("production_guests")
-    .select("id, stage")
+    .select("id, stage, guest_reference")
     .eq("id", params.guestId)
     .is("archived_at", null)
     .maybeSingle();
@@ -62,6 +62,7 @@ export async function POST(
     const token = createGuestQrToken(guest.id, version);
     return NextResponse.json({
       token,
+      guestReference: guest.guest_reference,
       expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     });
   } catch (error) {
