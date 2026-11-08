@@ -1,8 +1,1 @@
-{
-  "crons": [
-    {
-      "path": "/api/cron/editorial-watch",
-      "schedule": "*/30 * * * *"
-    }
-  ]
-}
+{}
