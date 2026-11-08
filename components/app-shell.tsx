@@ -81,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-slate-50 p-6">
         <section role="alert" className="w-full max-w-lg rounded-2xl border border-amber-200 bg-white p-6 shadow-sm">
           <h1 className="text-xl font-bold text-navy">Tableau de bord indisponible</h1>
-          <p className="mt-2 text-sm text-slate-700">Votre session est ouverte, mais les autorisations du compte n'ont pas pu être chargées. Aucune donnée n'a été supprimée.</p>
+          <p className="mt-2 text-sm text-slate-700">Votre session est ouverte, mais les autorisations du compte n’ont pas pu être chargées. Aucune donnée n’a été supprimée.</p>
           {(initializationError || error) && <p className="mt-3 break-words text-sm text-red-700">{initializationError || error}</p>}
           <button type="button" onClick={() => { setIsInitializing(true); setInitializationError(null); void load().catch((cause: unknown) => setInitializationError(cause instanceof Error ? cause.message : String(cause))).finally(() => setIsInitializing(false)); }} className="mt-5 rounded-lg bg-blue-700 px-4 py-2 text-sm font-semibold text-white">Réessayer le chargement</button>
         </section>
