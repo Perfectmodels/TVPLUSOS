@@ -148,7 +148,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     if (appRole === "admin" || roleMetiers.includes(config.key)) {
       void loadWorkspace(0, false);
     } else {
-      router.replace(appRole === "admin" ? "/admin" : "/equipes");
+      router.replace("/equipes");
     }
   }, [appRole, config.key, loadWorkspace, roleMetiers, router]);
 
