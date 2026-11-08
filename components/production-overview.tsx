@@ -202,11 +202,11 @@ export function ProductionOverview() {
     .join("");
 
   return (
-    <div className="min-h-screen bg-slate-100/80">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 shadow-sm backdrop-blur md:px-8">
+    <div className="premium-dashboard min-h-screen bg-[#f3f6fc]">
+      <header className="premium-dashboard-header relative z-10 flex flex-wrap items-center gap-3 border-b border-white/10 px-5 py-6 text-white shadow-lg md:px-8 md:py-8">
         <div className="min-w-52 flex-1">
-          <h1 className="text-xl font-black text-navy sm:text-2xl">Tableau de bord</h1>
-          <p className="text-xs text-slate-500 sm:text-sm">
+          <h1 className="text-xl font-black text-white sm:text-2xl">Tableau de bord</h1>
+          <p className="text-xs text-blue-100 sm:text-sm">
             Supervision de la production et de la diffusion
           </p>
         </div>
@@ -217,21 +217,21 @@ export function ProductionOverview() {
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="Rechercher émissions, journalistes…"
-            className="w-full rounded-full border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none transition focus:border-blue-400 focus:bg-white"
+            className="w-full rounded-xl border border-white/20 bg-white/95 px-4 py-2.5 text-sm text-slate-900 outline-none transition focus:border-blue-300 focus:bg-white"
           />
         </label>
         <button
           type="button"
           onClick={() => document.getElementById("production-alerts")?.scrollIntoView({ behavior: "smooth" })}
           aria-label={`${overview?.alertCount ?? 0} alertes en attente`}
-          className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"
+          className="relative rounded-xl border border-white/20 bg-white/10 p-2.5 text-white hover:bg-white/20"
         >
           <span aria-hidden="true">♧</span>
           {!!overview?.alertCount && (
             <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500" />
           )}
         </button>
-        <label className="rounded-xl p-2 text-slate-600 hover:bg-slate-100">
+        <label className="rounded-xl bg-white/95 p-2 text-slate-800 hover:bg-white">
           <span className="sr-only">Date du tableau de bord</span>
           <input
             type="date"
@@ -240,18 +240,18 @@ export function ProductionOverview() {
             className="max-w-36 bg-transparent text-sm outline-none"
           />
         </label>
-        <div className="flex items-center gap-2 border-l border-slate-200 pl-3">
+        <div className="flex items-center gap-2 border-l border-white/20 pl-3">
           <div className="text-right">
-            <div className="text-sm font-bold text-navy">{userName || "Utilisateur"}</div>
-            <div className="text-[11px] text-emerald-700">En ligne</div>
+            <div className="text-sm font-bold text-white">{userName || "Utilisateur"}</div>
+            <div className="text-[11px] text-emerald-200">En ligne</div>
           </div>
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-navy text-sm font-bold text-white">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full border border-white/30 bg-white/20 text-sm font-bold text-white">
             {initials || "TV"}
           </span>
         </div>
       </header>
 
-      <main className="space-y-7 p-5 md:p-8">
+      <main className="space-y-7 p-4 sm:p-6 md:p-8">
         <section className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-3xl font-black tracking-tight text-navy">
