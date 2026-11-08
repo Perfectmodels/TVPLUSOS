@@ -9,6 +9,7 @@ import { authenticatedRequest } from "@/lib/api-client";
 import { canManageGuests, GUEST_STAGES, type GuestStage } from "@/lib/production";
 import { useTeamStore } from "@/lib/store";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
+import { notify } from "@/components/toast-viewport";
 
 type Guest = {
   id: string;
@@ -116,6 +117,7 @@ export function GuestSupervision() {
       setPhone("");
       setShowName("");
       setNotice("L’invitation est enregistrée. Confirmez son envoi pour poursuivre le parcours.");
+      notify({ kind: "success", title: "Invité enregistré", description: "Vous pouvez maintenant confirmer son invitation." });
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "Impossible d’enregistrer l’invité.");
     } finally {
@@ -136,6 +138,7 @@ export function GuestSupervision() {
       if (!isGuest(updated)) throw new Error("Le serveur n’a pas confirmé le changement d’étape.");
       setGuests((current) => current.map((entry) => (entry.id === guest.id ? updated : entry)));
       setNotice(`${guest.name} · ${GUEST_STAGES.find((stage) => stage.value === updated.stage)?.label}.`);
+      notify({ kind: "success", title: "Étape validée", description: `${guest.name} : ${GUEST_STAGES.find((stage) => stage.value === updated.stage)?.label}.` });
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : "Impossible de faire avancer l’invité.");
     } finally {
@@ -164,6 +167,7 @@ export function GuestSupervision() {
         errorCorrectionLevel: "M",
       });
       setQr({ guestName: `${guest.name} · ${guest.guest_reference}`, image, expiresAt: payload.expiresAt });
+      notify({ kind: "success", title: "QR invité généré", description: `Identifiant ${guest.guest_reference}.` });
       await loadGuests();
     } catch (qrError) {
       setError(qrError instanceof Error ? qrError.message : "Impossible de générer le QR Code.");
@@ -181,6 +185,7 @@ export function GuestSupervision() {
       });
       setGuests((current) => current.filter((entry) => entry.id !== guest.id));
       setNotice("L’invitation a été archivée.");
+      notify({ kind: "success", title: "Invitation archivée", description: "L’invité a été retiré du parcours actif." });
       setGuestToArchive(null);
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : "Impossible d’archiver l’invité.");
