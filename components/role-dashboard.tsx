@@ -145,7 +145,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   useNewsroomRealtime(() => { void loadWorkspace(0, false); }, ["workspace_items"]);
 
   useEffect(() => {
-    if (roleMetiers.includes(config.key)) {
+    if (appRole === "admin" || roleMetiers.includes(config.key)) {
       void loadWorkspace(0, false);
     } else {
       router.replace(appRole === "admin" ? "/admin" : "/equipes");
@@ -276,7 +276,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     }
   };
 
-  if (!roleMetiers.includes(config.key)) return null;
+  if (appRole !== "admin" && !roleMetiers.includes(config.key)) return null;
 
   return (
     <>
