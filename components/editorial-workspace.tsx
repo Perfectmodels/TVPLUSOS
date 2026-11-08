@@ -198,19 +198,32 @@ export function EditorialWorkspace() {
     setRssLoading(true);
     setRssError(null);
     try {
-      const response = await authenticatedRequest("/api/rss/sync", { method: "POST" });
+      const response = await authenticatedRequest("/api/rss/sync");
       if (!isRecord(response)) throw new Error("Réponse RSS invalide.");
       setRssArticles(Array.isArray(response.articles) ? response.articles : []);
       setRssLastRefresh(typeof response.refreshedAt === "string" ? response.refreshedAt : new Date().toISOString());
-      if (typeof response.created === "number" && response.created > 0) {
-        setNotice(`${response.created} article${response.created === 1 ? "" : "s"} remixé${response.created === 1 ? "" : "s"} et intégré${response.created === 1 ? "" : "s"} automatiquement au CMS.`);
-      }
     } catch (rssLoadError) {
       setRssError(rssLoadError instanceof Error ? rssLoadError.message : "Erreur lors de la synchronisation RSS.");
     } finally {
       setRssLoading(false);
     }
   }, []);
+
+  const importRssToCms = useCallback(async () => {
+    setRssLoading(true);
+    setRssError(null);
+    try {
+      const result = await authenticatedRequest("/api/rss/sync", { method: "POST" });
+      if (!isRecord(result)) throw new Error("Réponse d'importation invalide.");
+      const count = typeof result.created === "number" ? result.created : 0;
+      setNotice(`${count} nouveau${count === 1 ? "" : "x"} brouillon${count === 1 ? "" : "s"} importé${count === 1 ? "" : "s"} dans le CMS.`);
+      await load();
+    } catch (error) {
+      setRssError(error instanceof Error ? error.message : "Importation impossible.");
+    } finally {
+      setRssLoading(false);
+    }
+  }, [load]);
 
   useEffect(() => { void loadRss(); }, [loadRss]);
 
@@ -553,6 +566,7 @@ export function EditorialWorkspace() {
               <button type="button" onClick={() => setRssAutoRefresh((v) => !v)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${rssAutoRefresh ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-300 text-navy"}`}>
                 {rssAutoRefresh ? "Auto-actualisation active" : "Auto-actualisation désactivée"}
               </button>
+              <button type="button" onClick={() => void importRssToCms()} disabled={rssLoading} className="rounded-lg border border-blue-300 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800 disabled:opacity-50">Importer dans le CMS</button>
               <button type="button" onClick={() => void loadRss()} disabled={rssLoading} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50 disabled:opacity-50">
                 {rssLoading ? "Chargement…" : "Actualiser"}
               </button>
