@@ -50,12 +50,14 @@ export async function GET(request: Request) {
         { type: "paragraph", content: `Source initiale : ${article.source} — ${article.link}` },
         ...angles.map(a => ({ type: "paragraph", content: `Angle possible : ${a.title}. ${a.brief}` })),
       ],
-      status: "a_valider", seo_title: article.title.slice(0, 200),
-      seo_description: (ai?.summary || remixed.summary).slice(0, 300), is_featured: false,
+      status: "brouillon", seo_title: article.title.slice(0, 200),
+      seo_description: (ai?.summary || remixed.summary).slice(0, 300),
+      seo_keywords: [`veille:${watch.id}`], is_featured: false,
     });
     if (cmsError) {
       errors.push(cmsError.message);
-      await db.from("editorial_watch_items").delete().eq("id", watch.id);
+      // Keep the automatic watch item pending even if draft creation fails.
+      // The editor can create/recover its draft when opening the news item.
       continue;
     }
     created++;
