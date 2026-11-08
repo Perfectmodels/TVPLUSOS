@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NotificationCenter } from "@/components/notification-center";
+import { AnimatedTvEye } from "@/components/animated-tv-eye";
 import { canAccessGuestStation, canAccessProductionModule } from "@/lib/production";
 import { ROLES } from "@/lib/roles";
 import { supabase } from "@/lib/supabase";
@@ -44,6 +45,7 @@ export function Sidebar() {
 
   const navigation = (
     <>
+      <div className="mb-4 rounded-xl bg-white/5 p-2"><AnimatedTvEye compact /></div>
       <NotificationCenter />
       <nav className="space-y-1">
         {modules.filter((item) => canAccessProductionModule(appRole, roleMetiers, item.key)).map((item) => (

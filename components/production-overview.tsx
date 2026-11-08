@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
+import { CentralIndicators } from "@/components/central-indicators";
 import { authenticatedRequest } from "@/lib/api-client";
+import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { GUEST_STAGES, type GuestStage } from "@/lib/production";
 import { useTeamStore } from "@/lib/store";
 
@@ -126,6 +128,8 @@ export function ProductionOverview() {
   useEffect(() => {
     void loadOverview();
   }, [loadOverview]);
+
+  useNewsroomRealtime(loadOverview);
 
   const query = search.trim().toLocaleLowerCase("fr");
   const visibleSchedule = useMemo(
@@ -319,6 +323,8 @@ export function ProductionOverview() {
             tone={overview?.alertCount ? "alerte" : "live"}
           />
         </section>
+
+        <CentralIndicators />
 
         <div className="grid gap-6 xl:grid-cols-[1.35fr_0.9fr]">
           <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">

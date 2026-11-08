@@ -94,7 +94,7 @@ export async function PATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id")
+    .select("id, jri_id, workflow_state")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
@@ -157,6 +157,22 @@ export async function PATCH(
     if (!isSubjectWorkflow(body.workflowState)) {
       return NextResponse.json({ error: "L’étape de workflow est invalide." }, { status: 400 });
     }
+    // Advance one stage at a time; editorial managers may also move a subject back for corrections.
+    const stages = ["a_ecrire", "en_redaction", "terrain", "montage", "validation", "livre", "diffuse"];
+    const from = stages.indexOf(current.workflow_state);
+    const to = stages.indexOf(body.workflowState);
+    if (from < 0 || to < 0 || (!isEditor && to !== from + 1) || (isEditor && to > from + 1)) {
+      return NextResponse.json(
+        { error: "La transition demandée est invalide : avancez à l’étape suivante." },
+        { status: 409 },
+      );
+    }
+    if (isJournalist && ["validation", "livre", "diffuse"].includes(body.workflowState)) {
+      return NextResponse.json(
+        { error: "La validation et la diffusion sont réservées à la rédaction." },
+        { status: 403 },
+      );
+    }
     changes.workflow_state = body.workflowState;
   }
   if (body.jriId !== undefined) {
@@ -215,13 +231,14 @@ export async function PATCH(
     .from("production_subjects")
     .update(changes)
     .eq("id", params.subjectId)
+    .eq("workflow_state", current.workflow_state)
     .is("archived_at", null)
     .select(
       "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
     )
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
+  if (!data) return NextResponse.json({ error: "Le sujet a été modifié entre-temps. Rechargez-le avant de poursuivre.", code: "CONCURRENT_UPDATE" }, { status: 409 });
 
   let jriName: string | null = null;
   if (data.jri_id) {

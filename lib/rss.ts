@@ -90,7 +90,7 @@ export async function fetchRssFeed(feed: RssFeed): Promise<RssArticle[]> {
       title: item.title,
       link: item.link,
       description: item.description.slice(0, 500),
-      publishedAt: item.pubDate ? new Date(item.pubDate).toISOString() : new Date().toISOString(),
+      publishedAt: item.pubDate && !Number.isNaN(Date.parse(item.pubDate)) ? new Date(item.pubDate).toISOString() : "",
       source: feed.name,
       category: feed.category,
       country: feed.country,
@@ -109,37 +109,21 @@ export async function fetchAllFeeds(feeds: RssFeed[] = DEFAULT_FEEDS): Promise<R
       articles.push(...result.value);
     }
   }
-  return articles.sort((a, b) => new Date(b.publishedAt).getTime() - new Date(a.publishedAt).getTime());
+  return articles.sort((a, b) => (Date.parse(b.publishedAt) || 0) - (Date.parse(a.publishedAt) || 0));
 }
 
+// RSS descriptions are source material, not independently verified reporting.
+// Keep titles stable for deduplication and avoid claims of corroboration.
 export function remixArticle(article: RssArticle): { title: string; summary: string; content: string } {
-  const originalTitle = article.title;
-  const originalDesc = article.description;
-
-  // Create a remixed title that rephrases the original
-  const titlePrefixes = ["Selon les informations disponibles", "D'après les sources", "Les dernières informations indiquent", "Des sources concordantes signalent"];
-  const prefix = titlePrefixes[Math.floor(Math.random() * titlePrefixes.length)];
-
-  // Build a remixed summary that reformulates the content
-  const sentences = originalDesc.split(/[.!?]+/).filter((s) => s.trim().length > 10);
-  const remixedSentences = sentences.map((sentence) => {
-    const words = sentence.trim().split(/\s+/);
-    if (words.length < 5) return sentence.trim();
-    // Simple reformulation: reorder and rephrase
-    const reformulated = words.map((word, idx) => {
-      if (idx === 0) return word.charAt(0).toUpperCase() + word.slice(1);
-      return word;
-    }).join(" ");
-    return reformulated;
-  });
-
-  const remixedTitle = `${prefix}, ${originalTitle.charAt(0).toLowerCase() + originalTitle.slice(1)}`;
-  const remixedSummary = remixedSentences.join(". ").slice(0, 300) + (remixedSentences.length > 0 ? "." : "");
-  const remixedContent = `${remixedSummary}\n\nSource originale : ${article.source} — ${article.link}`;
-
+  const summary = article.description.trim().slice(0, 300);
   return {
-    title: remixedTitle,
-    summary: remixedSummary || originalDesc.slice(0, 200),
-    content: remixedContent,
+    title: article.title.trim(),
+    summary,
+    content: [
+      "Proposition de veille — à vérifier avant rédaction et publication.",
+      summary,
+      `Source : ${article.source}`,
+      `Lien original : ${article.link}`,
+    ].filter(Boolean).join("\n\n"),
   };
 }

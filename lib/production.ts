@@ -92,6 +92,8 @@ export const SUBJECT_TYPES = [
 export const SUBJECT_WORKFLOW = [
   { value: "a_ecrire", label: "À écrire" },
   { value: "en_redaction", label: "Rédaction" },
+  { value: "terrain", label: "Terrain" },
+  { value: "montage", label: "Montage" },
   { value: "validation", label: "Validation" },
   { value: "livre", label: "Livré" },
   { value: "diffuse", label: "Diffusé" },

@@ -50,7 +50,16 @@ export async function POST(request: Request) {
     // Auto-integrate: create CMS content entries for new articles (dedup by slug)
     let created = 0;
     let skipped = 0;
-    for (const article of remixed.slice(0, 10)) {
+    for (const article of remixed.slice(0, 30)) {
+      // Prefer the original URL over a title to identify imported news.
+      if (!article.link || !/^https?:\/\//i.test(article.link)) { skipped++; continue; }
+      const { data: knownSource, error: sourceError } = await authorization.client
+        .from("editorial_watch_items")
+        .select("id")
+        .eq("source_url", article.link)
+        .limit(1);
+      if (sourceError) throw sourceError;
+      if (knownSource?.length) { skipped++; continue; }
       const slug = slugify(article.remixed.title).slice(0, 200);
       // Check if already exists
       const { data: existing } = await authorization.client
@@ -81,22 +90,24 @@ export async function POST(request: Request) {
           is_featured: false,
         });
 
-      if (!insertError) {
-        created++;
-        // Also create a watch item
-        await authorization.client.from("editorial_watch_items").insert({
-          title: article.remixed.title,
+      if (insertError) {
+        if (insertError.code === "23505") { skipped++; continue; }
+        throw insertError;
+      }
+      created++;
+      const { error: watchError } = await authorization.client.from("editorial_watch_items").insert({
+          title: article.remixed.title.slice(0, 200),
           content: article.remixed.content,
           summary: article.remixed.summary,
           source_url: article.link,
           country: article.country,
           urgency: "normale",
-          reliability: "moyenne",
+          reliability: "inconnue",
           status: "nouveau",
           created_by: authorization.userId,
           updated_by: authorization.userId,
         });
-      }
+      if (watchError) throw watchError;
     }
 
     return NextResponse.json({

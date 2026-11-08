@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { AnimatedTvEye } from "@/components/animated-tv-eye";
 import { isRoleKey, normalizeRoleMetiers } from "@/lib/types";
 
 export default function LoginPage() {
@@ -88,7 +89,8 @@ export default function LoginPage() {
                 </span>
               </Link>
 
-              <div className="mt-12 max-w-md">
+              <div className="mt-8 max-w-md">
+                <AnimatedTvEye />
                 <div className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[0.2em] text-emerald-200">
                   <span className="h-2 w-2 rounded-full bg-emerald-400" />
                   Accès sécurisé
@@ -97,7 +99,7 @@ export default function LoginPage() {
                   La coordination de vos équipes, <span className="text-blue-300">en un seul portail.</span>
                 </h1>
                 <p className="mt-5 text-base leading-7 text-slate-300">
-                  Consultez les équipes, suivez les pointages, analysez la présence et pilotez les opérations au quotidien.
+                  Pilotez la rédaction, la production, les émissions et les équipes de TV+ Afrique depuis un espace unifié.
                 </p>
               </div>
             </div>
