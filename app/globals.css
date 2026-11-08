@@ -154,3 +154,27 @@ main, section, article, aside, form {
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse { animation: none !important; }
 }
+
+/* TV+A OS premium newsroom dashboard */
+.premium-dashboard-header {
+  background:
+    radial-gradient(circle at 82% 0%, rgba(242, 72, 211, .42), transparent 38%),
+    radial-gradient(circle at 24% 100%, rgba(59, 130, 246, .65), transparent 52%),
+    linear-gradient(112deg, #172457 0%, #244fc3 52%, #7628b2 100%);
+}
+.premium-dashboard :where(section.rounded-card, section.rounded-2xl, div.rounded-card) {
+  border-color: #e4eaf4;
+}
+.premium-dashboard :where(input, select, button) {
+  transition: border-color .16s ease, background-color .16s ease, box-shadow .16s ease;
+}
+.premium-dashboard :where(button, a):focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 3px;
+}
+.premium-dashboard :where(table) {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .premium-dashboard-header { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+}
