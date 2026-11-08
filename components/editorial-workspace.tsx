@@ -171,7 +171,7 @@ export function EditorialWorkspace() {
   });
   const [eventFormOpen, setEventFormOpen] = useState(false);
   const [eventForm, setEventForm] = useState({ title: "", description: "", country: "", location: "", priority: "normale" as EditorialEvent["priority"] });
-  const [rssArticles, setRssArticles] = useState<Array<{ id: string; title: string; link: string; description: string; publishedAt: string; source: string; category: string; country: string; feedName: string; remixed: { title: string; summary: string; content: string } }>>([]);
+  const [rssArticles, setRssArticles] = useState<Array<{ id: string; title: string; link: string; description: string; publishedAt: string; source: string; category: string; country: string; feedName: string; remixed: { title: string; summary: string; content: string }; angles?: Array<{ key: string; label: string; title: string; brief: string }> }>>([]);
   const [rssLoading, setRssLoading] = useState(false);
   const [rssError, setRssError] = useState<string | null>(null);
   const [rssLastRefresh, setRssLastRefresh] = useState<string | null>(null);
@@ -216,7 +216,7 @@ export function EditorialWorkspace() {
 
   useEffect(() => {
     if (!rssAutoRefresh) return;
-    const interval = window.setInterval(() => void loadRss(), 5 * 60 * 1000);
+    const interval = window.setInterval(() => void loadRss(), 30 * 60 * 1000);
     return () => window.clearInterval(interval);
   }, [rssAutoRefresh, loadRss]);
 
@@ -573,8 +573,10 @@ export function EditorialWorkspace() {
                     </div>
                     <h3 className="mt-2 text-sm font-bold text-navy">{article.remixed.title}</h3>
                     <p className="mt-1 text-xs leading-5 text-slate-600">{article.remixed.summary}</p>
+                    {article.angles?.length ? <div className="mt-3 space-y-1 rounded-lg bg-blue-50 p-3 text-xs text-navy"><strong>Angles de traitement possibles</strong>{article.angles.map(angle => <p key={angle.key}><span className="font-semibold">{angle.label} :</span> {angle.title}</p>)}</div> : null}
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">Intégré automatiquement au CMS</span>
+                      <a href="/cms" className="rounded-lg border border-blue-300 px-3 py-2 text-xs font-semibold text-blue-800">Ouvrir la rédaction CMS</a>
+                      <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-semibold text-emerald-800">Proposition de veille · vérifier dans le CMS</span>
                       <button type="button" onClick={() => { setWatchForm({ title: article.remixed.title, content: article.remixed.content, summary: article.remixed.summary, sourceUrl: article.link, country: article.country, urgency: "normale", reliability: "moyenne", sourceIds: [] }); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Pré-remplir le formulaire</button>
                     </div>
                   </article>
