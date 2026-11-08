@@ -16,6 +16,9 @@ export async function GET(request: Request) {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
+  if (!canManageCms(authorization.appRole, authorization.roleMetiers)) {
+    return NextResponse.json({ error: "La consultation des contenus éditoriaux est réservée aux profils autorisés." }, { status: 403 });
+  }
 
   const params = new URL(request.url).searchParams;
   const status = params.get("status");
