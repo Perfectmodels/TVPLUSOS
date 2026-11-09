@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
-import { hasBusinessRole } from "@/lib/types";
+import { canManageEditorial } from "@/lib/editorial";
+import { hasBusinessRole, normalizeRoleMetiers } from "@/lib/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -21,28 +22,37 @@ export async function GET(request: Request) {
 
   let query = authorization.client
     .from("production_conductors")
-    .select("id, name, air_date, created_at, updated_at")
+    .select("id, name, air_date, presenter_id, created_at, updated_at")
     .is("archived_at", null)
     .order("air_date", { ascending: false })
     .limit(100);
-  const canReviewAll = authorization.appRole === "admin" ||
-    hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
-    hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
-    hasBusinessRole(authorization.roleMetiers, "chef_edition");
-  if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll) {
-    const { data: assignments, error: assignmentError } = await authorization.client
-      .from("production_subjects")
-      .select("conductor_id")
-      .eq("jri_id", authorization.userId)
-      .is("archived_at", null);
-    if (assignmentError) {
-      return NextResponse.json({ error: assignmentError.message }, { status: 500 });
+  const canReviewAll = canManageEditorial(authorization.appRole, authorization.roleMetiers) ||
+    hasBusinessRole(authorization.roleMetiers, "president_directeur_general");
+  const isReporter = hasBusinessRole(authorization.roleMetiers, "journaliste") ||
+    hasBusinessRole(authorization.roleMetiers, "correspondant");
+  const isPresenter = hasBusinessRole(authorization.roleMetiers, "presentateur");
+  if (!canReviewAll && (isReporter || isPresenter)) {
+    const assignedConductorIds = new Set<string>();
+    if (isPresenter) {
+      const { data, error } = await authorization.client
+        .from("production_conductors")
+        .select("id")
+        .eq("presenter_id", authorization.userId)
+        .is("archived_at", null);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      for (const conductor of data ?? []) assignedConductorIds.add(conductor.id);
     }
-    const assignedConductorIds = Array.from(
-      new Set((assignments ?? []).map((assignment) => assignment.conductor_id)),
-    );
-    if (!assignedConductorIds.length) return NextResponse.json({ conductors: [] });
-    query = query.in("id", assignedConductorIds);
+    if (isReporter) {
+      const { data, error } = await authorization.client
+        .from("production_subjects")
+        .select("conductor_id")
+        .eq("jri_id", authorization.userId)
+        .is("archived_at", null);
+      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+      for (const assignment of data ?? []) assignedConductorIds.add(assignment.conductor_id);
+    }
+    if (!assignedConductorIds.size) return NextResponse.json({ conductors: [] });
+    query = query.in("id", Array.from(assignedConductorIds));
   }
   const { data, error } = await query;
 
@@ -62,11 +72,13 @@ export async function POST(request: Request) {
   }
   if (
     !isRecord(body) ||
-    Object.keys(body).some((key) => key !== "name" && key !== "airDate") ||
+    Object.keys(body).some((key) => !["name", "airDate", "presenterId"].includes(key)) ||
     typeof body.name !== "string" ||
     !body.name.trim() ||
     body.name.trim().length > 120 ||
-    !isIsoDate(body.airDate)
+    !isIsoDate(body.airDate) ||
+    (body.presenterId !== undefined && body.presenterId !== null &&
+      (typeof body.presenterId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(body.presenterId)))
   ) {
     return NextResponse.json(
       { error: "Un nom de conducteur et une date de diffusion valides sont obligatoires." },
@@ -74,14 +86,34 @@ export async function POST(request: Request) {
     );
   }
 
+  if (body.presenterId !== undefined && !canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
+    return NextResponse.json({ error: "Seule la direction éditoriale peut affecter un présentateur." }, { status: 403 });
+  }
+  if (typeof body.presenterId === "string") {
+    const { data: profile, error } = await authorization.client
+      .from("profiles")
+      .select("id, role_metier, role_metiers")
+      .neq("role", "en_attente")
+      .eq("id", body.presenterId)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!profile || !hasBusinessRole(
+      normalizeRoleMetiers(profile.role_metiers, profile.role_metier),
+      "presentateur",
+    )) {
+      return NextResponse.json({ error: "Le compte sélectionné n’a pas la fonction Présentateur." }, { status: 400 });
+    }
+  }
+
   const { data, error } = await authorization.client
     .from("production_conductors")
     .insert({
       name: body.name.trim(),
       air_date: body.airDate,
+      presenter_id: typeof body.presenterId === "string" ? body.presenterId : null,
       created_by: authorization.userId,
     })
-    .select("id, name, air_date, created_at, updated_at")
+    .select("id, name, air_date, presenter_id, created_at, updated_at")
     .single();
 
   if (error) {

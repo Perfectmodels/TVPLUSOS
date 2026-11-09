@@ -83,7 +83,7 @@ export async function PATCH(
     ["studioNotes", "cameraSource"].forEach((key) => allowedKeys.add(key));
   }
   if (isJournalist) {
-    ["angle", "workflowState"].forEach((key) => allowedKeys.add(key));
+    ["angle", "script", "workflowState"].forEach((key) => allowedKeys.add(key));
   }
   if (Object.keys(body).some((key) => !allowedKeys.has(key))) {
     return NextResponse.json(
@@ -94,7 +94,7 @@ export async function PATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id, workflow_state")
+    .select("id, conductor_id, jri_id, workflow_state, script, presenter_ready")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
@@ -102,6 +102,18 @@ export async function PATCH(
   if (!current) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
   if (isJournalist && current.jri_id !== authorization.userId) {
     return NextResponse.json({ error: "Ce sujet ne vous est pas affecté." }, { status: 403 });
+  }
+  if (isPresenter && !isEditor) {
+    const { data: conductor, error: conductorError } = await authorization.client
+      .from("production_conductors")
+      .select("presenter_id")
+      .eq("id", current.conductor_id)
+      .is("archived_at", null)
+      .maybeSingle();
+    if (conductorError) return NextResponse.json({ error: conductorError.message }, { status: 500 });
+    if (!conductor || conductor.presenter_id !== authorization.userId) {
+      return NextResponse.json({ error: "Ce sujet ne relève pas d’une émission qui vous est affectée." }, { status: 403 });
+    }
   }
 
   const changes: Record<string, unknown> = {
@@ -126,6 +138,22 @@ export async function PATCH(
       return NextResponse.json({ error: `Le champ ${field} est invalide.` }, { status: 400 });
     }
     changes[config.column] = body[field].trim();
+  }
+  if (
+    (isJournalist || isPresenter) &&
+    (body.script !== undefined || (isPresenter && body.studioNotes !== undefined)) &&
+    (current.presenter_ready || ["validation", "livre", "diffuse"].includes(current.workflow_state))
+  ) {
+    return NextResponse.json(
+      { error: "Le script est verrouillé après la préparation ou pendant la validation. Demandez une correction à la rédaction." },
+      { status: 409 },
+    );
+  }
+  if (isPresenter && body.presenterReady === false && current.presenter_ready) {
+    return NextResponse.json(
+      { error: "Une préparation marquée prête ne peut être rouverte que par la rédaction." },
+      { status: 403 },
+    );
   }
 
   if (body.subjectType !== undefined) {
@@ -167,10 +195,20 @@ export async function PATCH(
         { status: 409 },
       );
     }
-    if (isJournalist && ["validation", "livre", "diffuse"].includes(body.workflowState)) {
+    if (isJournalist && ["livre", "diffuse"].includes(body.workflowState)) {
       return NextResponse.json(
-        { error: "La validation et la diffusion sont réservées à la rédaction." },
+        { error: "La validation finale et la diffusion sont réservées à la rédaction." },
         { status: 403 },
+      );
+    }
+    if (
+      isJournalist &&
+      body.workflowState === "validation" &&
+      !String(body.script ?? current.script ?? "").trim()
+    ) {
+      return NextResponse.json(
+        { error: "Enregistrez le script avant de le transmettre à la validation." },
+        { status: 400 },
       );
     }
     changes.workflow_state = body.workflowState;

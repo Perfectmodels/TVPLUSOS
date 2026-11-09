@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { EDITORIAL_SHOWS } from "@/lib/editorial-directory";
+import { workDay } from "@/lib/newsroom";
 import {
   isSubjectType,
   isSubjectWorkflow,
@@ -22,11 +23,13 @@ type Conductor = {
   id: string;
   name: string;
   air_date: string;
+  presenter_id: string | null;
   created_at: string;
   updated_at: string;
 };
 
 type Journalist = { id: string; nom: string };
+type Presenter = { id: string; nom: string };
 type EditorialEventOption = {
   id: string;
   title: string;
@@ -102,12 +105,17 @@ function isConductor(value: unknown): value is Conductor {
     typeof value.id === "string" &&
     typeof value.name === "string" &&
     typeof value.air_date === "string" &&
+    (typeof value.presenter_id === "string" || value.presenter_id === null) &&
     typeof value.created_at === "string" &&
     typeof value.updated_at === "string"
   );
 }
 
 function isJournalistRecord(value: unknown): value is Journalist {
+  return isRecord(value) && typeof value.id === "string" && typeof value.nom === "string";
+}
+
+function isPresenterRecord(value: unknown): value is Presenter {
   return isRecord(value) && typeof value.id === "string" && typeof value.nom === "string";
 }
 
@@ -215,8 +223,10 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const isLiveController = canControlLive(appRole, roleMetiers);
   const [conductors, setConductors] = useState<Conductor[]>([]);
   const [journalists, setJournalists] = useState<Journalist[]>([]);
+  const [presenters, setPresenters] = useState<Presenter[]>([]);
   const [editorialEvents, setEditorialEvents] = useState<EditorialEventOption[]>([]);
   const [selectedId, setSelectedId] = useState("");
+  const [selectedPresenterId, setSelectedPresenterId] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -224,7 +234,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [conductorName, setConductorName] = useState("");
-  const [conductorDate, setConductorDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [conductorDate, setConductorDate] = useState(workDay);
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -240,13 +250,33 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       }
       const list = payload.conductors as Conductor[];
       setConductors(list);
-      setSelectedId((current) => current || list[0]?.id || "");
+      const requestedId = typeof window === "undefined"
+        ? ""
+        : new URLSearchParams(window.location.search).get("conductor") ?? "";
+      setSelectedId((current) =>
+        list.some((conductor) => conductor.id === current)
+          ? current
+          : list.find((conductor) => conductor.id === requestedId)?.id ?? list[0]?.id ?? "",
+      );
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Impossible de charger les conducteurs.");
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const loadPresenters = useCallback(async () => {
+    if (mode !== "writing" || !canEdit) return;
+    try {
+      const payload = await authenticatedRequest("/api/production/presenters");
+      if (!isRecord(payload) || !Array.isArray(payload.presenters) || !payload.presenters.every(isPresenterRecord)) {
+        throw new Error("La liste des présentateurs reçue est invalide.");
+      }
+      setPresenters(payload.presenters as Presenter[]);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les présentateurs.");
+    }
+  }, [canEdit, mode]);
 
   const loadJournalists = useCallback(async () => {
     if (mode !== "writing") return;
@@ -308,8 +338,13 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   useEffect(() => {
     void loadConductors();
     void loadJournalists();
+    void loadPresenters();
     void loadEditorialEvents();
-  }, [loadConductors, loadJournalists, loadEditorialEvents]);
+  }, [loadConductors, loadJournalists, loadPresenters, loadEditorialEvents]);
+
+  useEffect(() => {
+    setSelectedPresenterId(conductors.find((conductor) => conductor.id === selectedId)?.presenter_id ?? "");
+  }, [conductors, selectedId]);
 
   useEffect(() => {
     void loadDetail(selectedId);
@@ -323,7 +358,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     try {
       const payload = await authenticatedRequest("/api/production/conductors", {
         method: "POST",
-        body: JSON.stringify({ name: conductorName, airDate: conductorDate }),
+        body: JSON.stringify({ name: conductorName, airDate: conductorDate, presenterId: selectedPresenterId || null }),
       });
       if (!isRecord(payload) || !isConductor(payload.conductor)) {
         throw new Error("Le serveur n’a pas confirmé le conducteur.");
@@ -334,6 +369,29 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       setNotice("Le conducteur a été créé.");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de créer le conducteur.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const savePresenterAssignment = async () => {
+    if (!selectedId) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const payload = await authenticatedRequest(`/api/production/conductors/${encodeURIComponent(selectedId)}`, {
+        method: "PATCH",
+        body: JSON.stringify({ presenterId: selectedPresenterId || null }),
+      });
+      if (!isRecord(payload) || !isConductor(payload.conductor)) {
+        throw new Error("Le serveur n’a pas confirmé l’affectation du présentateur.");
+      }
+      const updated = payload.conductor as Conductor;
+      setConductors((current) => current.map((conductor) => conductor.id === updated.id ? updated : conductor));
+      setNotice(updated.presenter_id ? "Le présentateur a été affecté à cette émission." : "L’affectation du présentateur a été retirée.");
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : "Impossible d’affecter le présentateur.");
     } finally {
       setSaving(false);
     }
@@ -573,7 +631,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
           {mode === "writing" && canEdit && (
             <form
               onSubmit={createConductor}
-              className="grid gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto_auto]"
+              className="grid gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto]"
             >
               <label className="space-y-1.5 text-sm font-semibold text-slate-700">
                 Nom du conducteur
@@ -596,6 +654,19 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                   className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
                 />
               </label>
+              <label className="space-y-1.5 text-sm font-semibold text-slate-700">
+                Présentateur
+                <select
+                  value={selectedPresenterId}
+                  onChange={(event) => setSelectedPresenterId(event.target.value)}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+                >
+                  <option value="">À affecter</option>
+                  {presenters.map((presenter) => (
+                    <option key={presenter.id} value={presenter.id}>{presenter.nom}</option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="submit"
                 disabled={saving}
@@ -606,6 +677,32 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             </form>
           )}
         </section>
+
+        {mode === "writing" && canEdit && selectedConductor && (
+          <section className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end">
+            <label className="flex-1 space-y-1.5 text-sm font-semibold text-slate-700">
+              Présentateur affecté à cette émission
+              <select
+                value={selectedPresenterId}
+                onChange={(event) => setSelectedPresenterId(event.target.value)}
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
+              >
+                <option value="">Aucun présentateur affecté</option>
+                {presenters.map((presenter) => (
+                  <option key={presenter.id} value={presenter.id}>{presenter.nom}</option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="button"
+              disabled={saving || selectedPresenterId === (selectedConductor.presenter_id ?? "")}
+              onClick={() => void savePresenterAssignment()}
+              className="min-h-11 rounded-lg bg-navy px-4 text-sm font-semibold text-white disabled:opacity-50"
+            >
+              Affecter le présentateur
+            </button>
+          </section>
+        )}
 
         {formOpen && (mode === "writing" || mode === "timeline") && canEdit && (
           <section className="rounded-card border border-blue-100 bg-white p-5 shadow-sm md:p-6">
@@ -1252,6 +1349,8 @@ function PresenterBoard({
                   script: subject.script,
                   studioNotes: subject.studio_notes,
                 };
+                const scriptLocked = subject.presenter_ready ||
+                  ["validation", "livre", "diffuse"].includes(subject.workflow_state);
                 return (
                   <article key={subject.id} className="rounded-2xl border border-slate-200 p-4 md:p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1277,6 +1376,7 @@ function PresenterBoard({
                         <textarea
                           rows={5}
                           maxLength={12000}
+                          disabled={scriptLocked || saving}
                           value={draft.script}
                           onChange={(event) =>
                             setDrafts((current) => ({
@@ -1284,7 +1384,7 @@ function PresenterBoard({
                               [subject.id]: { ...draft, script: event.target.value },
                             }))
                           }
-                          className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                          className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal disabled:bg-slate-100 disabled:text-slate-500"
                           placeholder="Texte, lancement, relances et transitions"
                         />
                       </label>
@@ -1293,6 +1393,7 @@ function PresenterBoard({
                         <textarea
                           rows={5}
                           maxLength={4000}
+                          disabled={scriptLocked || saving}
                           value={draft.studioNotes}
                           onChange={(event) =>
                             setDrafts((current) => ({
@@ -1300,7 +1401,7 @@ function PresenterBoard({
                               [subject.id]: { ...draft, studioNotes: event.target.value },
                             }))
                           }
-                          className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
+                          className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal disabled:bg-slate-100 disabled:text-slate-500"
                           placeholder="Oreillette, placement, transitions et points de vigilance"
                         />
                       </label>
@@ -1312,7 +1413,7 @@ function PresenterBoard({
                       <div className="flex gap-2">
                         <button
                           type="button"
-                          disabled={saving}
+                          disabled={saving || scriptLocked}
                           onClick={() =>
                             void onPatch(subject.id, {
                               presenterReady: !subject.presenter_ready,
@@ -1324,7 +1425,7 @@ function PresenterBoard({
                         </button>
                         <button
                           type="button"
-                          disabled={saving}
+                          disabled={saving || scriptLocked}
                           onClick={() =>
                             void onPatch(subject.id, {
                               script: draft.script,
@@ -1333,9 +1434,10 @@ function PresenterBoard({
                           }
                           className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                         >
-                          {saving ? "Enregistrement…" : "Enregistrer"}
+                          {scriptLocked ? "Script verrouillé" : saving ? "Enregistrement…" : "Enregistrer"}
                         </button>
                       </div>
+                      {scriptLocked && <p className="mt-2 text-xs text-slate-500">Ce script est en préparation validée ou en file de validation. Toute correction doit être demandée à la rédaction.</p>}
                     </div>
                   </article>
                 );

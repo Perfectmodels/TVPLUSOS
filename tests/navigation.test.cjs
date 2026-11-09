@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const root = path.join(__dirname, "..");
 function load(file, overrides = {}, env = process.env) {
+  if (!fs.existsSync(path.join(root, file)) && fs.existsSync(path.join(root, file + "x"))) file += "x";
   const module = { exports: {} };
   const source = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   new Function("require", "module", "exports", "process", source)((name) => {
@@ -108,10 +109,60 @@ test("Le menu expose des pages réelles, y compris le suivi et le répertoire", 
   const html = renderToStaticMarkup(React.createElement(Sidebar));
   assert.ok(html.includes('href="/redaction/suivi"')); assert.ok(html.includes('href="/redaction/repertoire"')); assert.ok(html.includes('href="/rapports"'));
   for (const [, href] of html.matchAll(/href="([^"#]+)"/g)) {
-    const route = href.startsWith("/production/scanner/") ? "/production/scanner/[station]" : href;
+    const cleanPath = href.split("?")[0];
+    const route = cleanPath.startsWith("/production/scanner/") ? "/production/scanner/[station]" : cleanPath.startsWith("/administration/") ? "/administration/[section]" : cleanPath;
     assert.ok(fs.existsSync(path.join(root, "app", route, "page.tsx")), `Page absente : ${href}`);
   }
   assert.ok(html.indexOf('aria-controls="main-navigation"') < html.indexOf('alt="TV+ Afrique"'));
+});
+
+test("Le Chef d’édition reçoit sa navigation dédiée sans commandes de direct", () => {
+  const { getNavigationSections } = load("lib/navigation.ts");
+  const sections = getNavigationSections("rh", ["chef_edition"]);
+  const labels = sections.map((section) => section.label);
+  const links = sections.flatMap((section) => section.items.map((item) => item.href));
+  assert.ok(labels.includes("Mes éditions"));
+  assert.ok(labels.includes("Sujets et reportages"));
+  assert.ok(labels.includes("Scripts et lancements"));
+  assert.ok(links.includes("/production/conducteurs"));
+  assert.ok(links.includes("/rapports"));
+  assert.ok(!links.some((href) => href.includes("/administration/")));
+  const { canControlLive } = load("lib/production.ts");
+  assert.equal(canControlLive("rh", ["chef_edition"]), false);
+  assert.equal(canControlLive("rh", ["realisateur"]), true);
+});
+
+test("Le journaliste reçoit les accès de son espace, sans élargir les profils cumulant plusieurs fonctions", () => {
+  const { getNavigationSections } = load("lib/navigation.ts");
+  const journalistSections = getNavigationSections("rh", ["journaliste"]);
+  const journalistLinks = journalistSections.flatMap((section) => section.items.map((item) => item.href));
+  assert.ok(journalistSections.some((section) => section.label === "Mon espace"));
+  assert.ok(journalistLinks.includes("/redaction/suivi"));
+  assert.ok(journalistLinks.includes("/redaction?tab=missions"));
+  assert.ok(journalistLinks.includes("/production/edition"));
+  assert.ok(journalistLinks.includes("/archives"));
+
+  const correspondentLinks = getNavigationSections("rh", ["correspondant"]).flatMap((section) => section.items.map((item) => item.href));
+  assert.ok(correspondentLinks.includes("/redaction/suivi"));
+  assert.ok(!correspondentLinks.includes("/archives"));
+
+  const combinedSections = getNavigationSections("rh", ["journaliste", "presentateur"]);
+  assert.ok(!combinedSections.some((section) => section.label === "Mon espace"));
+  assert.ok(combinedSections.some((section) => section.items.some((item) => item.href === "/production/presentateur")));
+});
+
+test("Le présentateur reçoit sa navigation dédiée sans accès aux commandes de régie", () => {
+  const { getNavigationSections } = load("lib/navigation.ts");
+  const sections = getNavigationSections("rh", ["presentateur"]);
+  const links = sections.flatMap((section) => section.items.map((item) => item.href));
+  assert.ok(sections.some((section) => section.label === "Présentation & antenne"));
+  assert.ok(links.includes("/production/presentateur"));
+  assert.ok(links.includes("/production/antenne"));
+  assert.ok(links.includes("/redaction/suivi"));
+  assert.ok(!links.includes("/production/conducteurs"));
+  assert.ok(!links.includes("/production/live"));
+  const { canControlLive } = load("lib/production.ts");
+  assert.equal(canControlLive("rh", ["presentateur"]), false);
 });
 
 test("Les widgets partagent le canal temps réel jusqu'au dernier démontage", async () => {

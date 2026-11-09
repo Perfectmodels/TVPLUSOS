@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { canManageGuests } from "@/lib/production";
+import { hasBusinessRole } from "@/lib/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -21,6 +22,64 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const requestedDate = url.searchParams.get("date");
+  if (requestedDate && !isIsoDate(requestedDate)) {
+    return NextResponse.json({ error: "La date demandée est invalide." }, { status: 400 });
+  }
+  if (
+    hasBusinessRole(authorization.roleMetiers, "presentateur") &&
+    !canManageGuests(authorization.appRole, authorization.roleMetiers)
+  ) {
+    const { data: conductors, error: conductorError } = await authorization.client
+      .from("production_conductors")
+      .select("id, name, air_date")
+      .eq("presenter_id", authorization.userId)
+      .is("archived_at", null);
+    if (conductorError) return NextResponse.json({ error: conductorError.message }, { status: 500 });
+    const assigned = (conductors ?? []).filter((conductor) => !requestedDate || conductor.air_date === requestedDate);
+    if (!assigned.length) return NextResponse.json({ guests: [] });
+    const conductorIds = assigned.map((conductor) => conductor.id);
+    const { data: subjects, error: subjectsError } = await authorization.client
+      .from("production_subjects")
+      .select("conductor_id, show_name")
+      .in("conductor_id", conductorIds)
+      .is("archived_at", null);
+    if (subjectsError) return NextResponse.json({ error: subjectsError.message }, { status: 500 });
+    const showsByDate = new Map<string, Set<string>>();
+    for (const conductor of assigned) {
+      const names = showsByDate.get(conductor.air_date) ?? new Set<string>();
+      names.add(conductor.name);
+      for (const subject of subjects ?? []) {
+        if (subject.conductor_id === conductor.id && subject.show_name) names.add(subject.show_name);
+      }
+      showsByDate.set(conductor.air_date, names);
+    }
+    const dates = Array.from(showsByDate.keys());
+    const showNames = Array.from(new Set(Array.from(showsByDate.values()).flatMap((names) => Array.from(names))));
+    const { data, error } = await authorization.client
+      .from("production_guests")
+      .select("id, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
+      .in("air_date", dates)
+      .in("show_name", showNames)
+      .is("archived_at", null)
+      .order("air_date", { ascending: true })
+      .order("name")
+      .limit(200);
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    const guests = (data ?? [])
+      .filter((guest) => showsByDate.get(guest.air_date)?.has(guest.show_name))
+      .map((guest) => ({
+        id: guest.id,
+        name: guest.name,
+        show_name: guest.show_name,
+        air_date: guest.air_date,
+        stage: guest.stage,
+        confirmed_at: guest.confirmed_at,
+        qr_issued_at: guest.qr_issued_at,
+        created_at: guest.created_at,
+      }));
+    return NextResponse.json({ guests });
+  }
+
   let query = authorization.client
     .from("production_guests")
     .select("id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at")
@@ -28,9 +87,6 @@ export async function GET(request: Request) {
     .order("air_date", { ascending: true })
     .order("name");
   if (requestedDate) {
-    if (!isIsoDate(requestedDate)) {
-      return NextResponse.json({ error: "La date demandée est invalide." }, { status: 400 });
-    }
     query = query.eq("air_date", requestedDate);
   }
   const { data, error } = await query.limit(200);

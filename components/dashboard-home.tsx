@@ -2,7 +2,13 @@
 
 import Link from "next/link";
 import { ProductionOverview } from "@/components/production-overview";
+import { AdminControlCenter } from "@/components/admin-control-center";
+import { DigitalWorkspace } from "@/components/digital-workspace";
 import { CentralIndicators } from "@/components/central-indicators";
+import { ExecutiveDashboard } from "@/components/executive-dashboard";
+import { ChiefEditorDashboard } from "@/components/chief-editor-dashboard";
+import { JournalistDashboard } from "@/components/journalist-dashboard";
+import { PresenterDashboard } from "@/components/presenter-dashboard";
 import { PageHeader } from "@/components/page-header";
 import { canAccessProductionModule, type ProductionModule } from "@/lib/production";
 import { ROLES } from "@/lib/roles";
@@ -22,6 +28,12 @@ export function DashboardHome() {
   const appRole = useTeamStore((state) => state.appRole);
   const roles = useTeamStore((state) => state.roleMetiers);
   const name = useTeamStore((state) => state.nomUtilisateur);
+  if (appRole === "admin") return <AdminControlCenter />;
+  if (roles.length === 1 && roles[0] === "community_manager") return <DigitalWorkspace />;
+  if (roles.includes("president_directeur_general")) return <ExecutiveDashboard />;
+  if (roles.length === 1 && roles.includes("chef_edition")) return <ChiefEditorDashboard />;
+  if (roles.length === 1 && (roles[0] === "journaliste" || roles[0] === "correspondant")) return <JournalistDashboard />;
+  if (roles.length === 1 && roles[0] === "presentateur") return <PresenterDashboard />;
   if (canAccessProductionModule(appRole, roles, "overview")) return <ProductionOverview />;
   return <>
     <PageHeader eyebrow="TV+ Afrique · Mon espace" title={`Bonjour ${name || "à l’équipe"}`} description="Vos indicateurs, vos outils et vos opérations métier." />

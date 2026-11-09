@@ -422,6 +422,7 @@ create table if not exists public.production_conductors (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(name) between 1 and 120),
   air_date date not null,
+  presenter_id uuid references public.profiles (id) on delete set null,
   created_by uuid references auth.users (id) on delete set null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -432,6 +433,9 @@ create table if not exists public.production_conductors (
 create index if not exists production_conductors_air_date_idx
   on public.production_conductors (air_date desc)
   where archived_at is null;
+create index if not exists production_conductors_presenter_air_date_idx
+  on public.production_conductors (presenter_id, air_date)
+  where archived_at is null and presenter_id is not null;
 
 create table if not exists public.production_subjects (
   id uuid primary key default gen_random_uuid(),

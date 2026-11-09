@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
-import { hasBusinessRole } from "@/lib/types";
+import { canManageEditorial } from "@/lib/editorial";
+import { hasBusinessRole, normalizeRoleMetiers } from "@/lib/types";
 
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -30,7 +31,7 @@ export async function GET(
 
   const { data: conductor, error: conductorError } = await authorization.client
     .from("production_conductors")
-    .select("id, name, air_date, created_at, updated_at")
+    .select("id, name, air_date, presenter_id, created_at, updated_at")
     .eq("id", params.conductorId)
     .is("archived_at", null)
     .maybeSingle();
@@ -39,6 +40,12 @@ export async function GET(
   }
   if (!conductor) {
     return NextResponse.json({ error: "Ce conducteur est introuvable." }, { status: 404 });
+  }
+  const canReviewAll = canManageEditorial(authorization.appRole, authorization.roleMetiers) ||
+    hasBusinessRole(authorization.roleMetiers, "president_directeur_general");
+  const isPresenter = hasBusinessRole(authorization.roleMetiers, "presentateur");
+  if (isPresenter && !canReviewAll && conductor.presenter_id !== authorization.userId) {
+    return NextResponse.json({ error: "Ce conducteur ne vous est pas affecté." }, { status: 404 });
   }
 
   const { data: subjects, error: subjectsError } = await authorization.client
@@ -55,19 +62,15 @@ export async function GET(
   }
 
   const rows = subjects ?? [];
-  const canReviewAll = authorization.appRole === "admin" ||
-    hasBusinessRole(authorization.roleMetiers, "president_directeur_general") ||
-    hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
-    hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
-    hasBusinessRole(authorization.roleMetiers, "chef_edition");
   const isReporter = hasBusinessRole(authorization.roleMetiers, "journaliste") ||
     hasBusinessRole(authorization.roleMetiers, "correspondant");
   const visibleRows =
-    isReporter && !canReviewAll
+    isReporter && !isPresenter && !canReviewAll
       ? rows.filter((subject) => subject.jri_id === authorization.userId)
       : rows;
   if (
     isReporter &&
+    !isPresenter &&
     !canReviewAll &&
     visibleRows.length === 0
   ) {
@@ -142,26 +145,47 @@ export async function PATCH(
   }
   if (
     !isRecord(body) ||
-    Object.keys(body).some((key) => key !== "name" && key !== "airDate") ||
+    Object.keys(body).some((key) => !["name", "airDate", "presenterId"].includes(key)) ||
     (body.name !== undefined &&
       (typeof body.name !== "string" || !body.name.trim() || body.name.trim().length > 120)) ||
     (body.airDate !== undefined && !isIsoDate(body.airDate)) ||
-    (body.name === undefined && body.airDate === undefined)
+    (body.presenterId !== undefined && body.presenterId !== null &&
+      (typeof body.presenterId !== "string" || !UUID.test(body.presenterId))) ||
+    (body.name === undefined && body.airDate === undefined && body.presenterId === undefined)
   ) {
     return NextResponse.json({ error: "Les informations du conducteur sont invalides." }, { status: 400 });
   }
+  if (body.presenterId !== undefined && !canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
+    return NextResponse.json({ error: "Seule la direction éditoriale peut affecter un présentateur." }, { status: 403 });
+  }
+  if (typeof body.presenterId === "string") {
+    const { data: profile, error } = await authorization.client
+      .from("profiles")
+      .select("id, role_metier, role_metiers")
+      .neq("role", "en_attente")
+      .eq("id", body.presenterId)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (!profile || !hasBusinessRole(
+      normalizeRoleMetiers(profile.role_metiers, profile.role_metier),
+      "presentateur",
+    )) {
+      return NextResponse.json({ error: "Le compte sélectionné n’a pas la fonction Présentateur." }, { status: 400 });
+    }
+  }
 
-  const changes: { name?: string; air_date?: string; updated_at: string } = {
+  const changes: { name?: string; air_date?: string; presenter_id?: string | null; updated_at: string } = {
     updated_at: new Date().toISOString(),
   };
   if (body.name !== undefined) changes.name = (body.name as string).trim();
   if (body.airDate !== undefined) changes.air_date = body.airDate as string;
+  if (body.presenterId !== undefined) changes.presenter_id = typeof body.presenterId === "string" ? body.presenterId : null;
   const { data, error } = await authorization.client
     .from("production_conductors")
     .update(changes)
     .eq("id", params.conductorId)
     .is("archived_at", null)
-    .select("id, name, air_date, created_at, updated_at")
+    .select("id, name, air_date, presenter_id, created_at, updated_at")
     .maybeSingle();
   if (error) {
     return NextResponse.json(
