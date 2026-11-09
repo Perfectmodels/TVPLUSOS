@@ -1,9 +1,10 @@
 import { supabase } from "@/lib/supabase";
+import { withTimeout } from "@/lib/async-timeout";
 
 export async function authenticatedRequest(path: string, init: RequestInit = {}) {
   if (!supabase) throw new Error("Supabase n’est pas configuré.");
 
-  const { data, error } = await supabase.auth.getSession();
+  const { data, error } = await withTimeout(supabase.auth.getSession(), 10000, "La session ne répond pas. Réessayez ou reconnectez-vous.");
   if (error) throw new Error(`Session indisponible : ${error.message}`);
   if (!data.session) throw new Error("Votre session a expiré. Reconnectez-vous.");
 
@@ -11,7 +12,13 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
   headers.set("Authorization", `Bearer ${data.session.access_token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
 
-  const response = await fetch(path, { ...init, headers });
+  const controller = new AbortController();
+  const relayAbort = () => controller.abort(init.signal?.reason);
+  if (init.signal?.aborted) relayAbort();
+  init.signal?.addEventListener("abort", relayAbort, { once: true });
+  const timer = setTimeout(() => controller.abort(), 25000);
+  try {
+  const response = await fetch(path, { ...init, headers, signal: controller.signal, cache: "no-store" });
   let payload: unknown;
   try {
     payload = await response.json();
@@ -29,4 +36,11 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
     throw new Error(message);
   }
   return payload;
+  } catch (cause) {
+    if (controller.signal.aborted && !init.signal?.aborted) throw new Error("Le serveur met trop de temps à répondre. Réessayez dans quelques instants.");
+    throw cause;
+  } finally {
+    clearTimeout(timer);
+    init.signal?.removeEventListener("abort", relayAbort);
+  }
 }

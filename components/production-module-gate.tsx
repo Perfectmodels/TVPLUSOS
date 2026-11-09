@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { type ReactNode } from "react";
+import { AccessDenied } from "@/components/access-denied";
 import { BrandLoader } from "@/components/brand-loader";
 import {
   canAccessGuestStation,
@@ -20,7 +20,6 @@ export function ProductionModuleGate({
   station?: GuestStation;
   children: ReactNode;
 }) {
-  const router = useRouter();
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const loaded = useTeamStore((state) => state.loaded);
@@ -29,12 +28,7 @@ export function ProductionModuleGate({
       ? canAccessGuestStation(appRole, roleMetiers, station)
       : module !== undefined && canAccessProductionModule(appRole, roleMetiers, module);
 
-  useEffect(() => {
-    if (loaded && !allowed) {
-      router.replace(appRole === "admin" ? "/admin" : "/equipes");
-    }
-  }, [allowed, appRole, loaded, router]);
-
-  if (!loaded || !allowed) return <BrandLoader />;
+  if (!loaded) return <BrandLoader />;
+  if (!allowed) return <AccessDenied />;
   return children;
 }

@@ -1,10 +1,5 @@
-import { ProductionModuleGate } from "@/components/production-module-gate";
-import { ProductionOverview } from "@/components/production-overview";
+import { DashboardHome } from "@/components/dashboard-home";
 
 export default function ProductionDashboardPage() {
-  return (
-    <ProductionModuleGate module="overview">
-      <ProductionOverview />
-    </ProductionModuleGate>
-  );
+  return <DashboardHome />;
 }

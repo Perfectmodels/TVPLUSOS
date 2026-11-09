@@ -1,6 +1,7 @@
 import { hasBusinessRole, ROLE_KEYS, type AppRole, type RoleAssignments, type RoleKey } from "@/lib/types";
 
 export const PRODUCTION_MODULES = [
+  "newsroom",
   "overview",
   "editorial",
   "digital",
@@ -18,6 +19,7 @@ export type ProductionModule = (typeof PRODUCTION_MODULES)[number];
 export type GuestStation = "accueil" | "maquillage" | "plateau";
 
 const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
+  newsroom: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "presentateur", "community_manager"],
   overview: ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
   editorial: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"],
   digital: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "community_manager"],

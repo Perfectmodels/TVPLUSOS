@@ -5,6 +5,7 @@ import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
+import { EDITORIAL_SHOWS } from "@/lib/editorial-directory";
 import {
   isSubjectType,
   isSubjectWorkflow,
@@ -652,10 +653,12 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 <input
                   maxLength={120}
                   value={form.showName}
+                  list="editorial-show-options"
                   onChange={(event) => setForm((current) => ({ ...current, showName: event.target.value }))}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Journal de 19 h 30"
+                  placeholder="Choisir une émission ou saisir un nom"
                 />
+                <datalist id="editorial-show-options">{EDITORIAL_SHOWS.map((show) => <option key={show.name} value={show.name} />)}</datalist>
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Type de sujet

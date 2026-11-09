@@ -1,51 +1,73 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { supabase } from "@/lib/supabase";
+import { withTimeout } from "@/lib/async-timeout";
 
-/** Private invalidation channel: only module names travel over the socket.
- * Read the actual records through existing role-checked APIs.
- */
-export function useNewsroomRealtime(onChange: () => void, modules?: readonly string[]) {
-  useEffect(() => {
-    if (!supabase) return;
+type Listener = (module: unknown) => void;
+const listeners = new Set<Listener>();
+let disconnect: (() => void) | null = null;
+
+function subscribe(listener: Listener) {
+  listeners.add(listener);
+  if (!disconnect && supabase) {
     const client = supabase;
     let disposed = false;
+    let connecting = false;
     let channel: ReturnType<typeof client.channel> | null = null;
-    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
-
-    const refresh = () => {
-      if (refreshTimer) clearTimeout(refreshTimer);
-      refreshTimer = setTimeout(() => { if (!disposed) onChange(); }, 350);
+    const connect = async (token?: string) => {
+      if (disposed || channel || connecting) return;
+      connecting = true;
+      try {
+        const accessToken = token ?? (await withTimeout(client.auth.getSession(), 10000, "Temps réel indisponible")).data.session?.access_token;
+        if (disposed || !accessToken) return;
+        await client.realtime.setAuth(accessToken);
+        if (disposed) return;
+        channel = client.channel("tvplus:updates", { config: { private: true } })
+          .on("broadcast", { event: "changed" }, ({ payload }) => { listeners.forEach((notify) => notify(payload?.module)); })
+          .subscribe();
+      } catch { /* Socket failures must not block API reads or manual refresh. */ }
+      finally { connecting = false; }
     };
-
-    const connect = async () => {
-      const { data } = await client.auth.getSession();
-      if (disposed || !data.session) return;
-      client.realtime.setAuth(data.session.access_token);
-      channel = client.channel("tvplus:updates", { config: { private: true } })
-        .on("broadcast", { event: "changed" }, ({ payload }) => {
-          if (!modules?.length || (typeof payload?.module === "string" && modules.includes(payload.module))) refresh();
-        })
-        .subscribe();
-    };
-
     void connect();
-    const { data: authListener } = client.auth.onAuthStateChange((event, session) => {
+    const { data } = client.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
         if (channel) { void client.removeChannel(channel); channel = null; }
       } else if (event === "TOKEN_REFRESHED" && session) {
-        client.realtime.setAuth(session.access_token);
-      } else if (event === "SIGNED_IN" && session && !channel) {
-        void connect();
+        void client.realtime.setAuth(session.access_token).catch(() => undefined);
+      } else if (event === "SIGNED_IN" && session) {
+        void connect(session.access_token);
       }
     });
-
-    return () => {
+    disconnect = () => {
       disposed = true;
-      if (refreshTimer) clearTimeout(refreshTimer);
-      authListener.subscription.unsubscribe();
+      data.subscription.unsubscribe();
       if (channel) void client.removeChannel(channel);
     };
-  }, [onChange, modules]);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) { disconnect?.(); disconnect = null; }
+  };
+}
+
+/** Share one private subscription across dashboard widgets. Only module names travel on the socket. */
+export function useNewsroomRealtime(onChange: () => void, modules?: readonly string[]) {
+  const latestCallback = useRef(onChange);
+  useEffect(() => { latestCallback.current = onChange; }, [onChange]);
+  const moduleKey = modules?.join(",") ?? "";
+  useEffect(() => {
+    if (!supabase) return;
+    let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+    const names = moduleKey ? moduleKey.split(",") : [];
+    const unsubscribe = subscribe((module) => {
+      if (names.length && (typeof module !== "string" || !names.includes(module))) return;
+      if (refreshTimer) clearTimeout(refreshTimer);
+      refreshTimer = setTimeout(() => latestCallback.current(), 350);
+    });
+    return () => {
+      if (refreshTimer) clearTimeout(refreshTimer);
+      unsubscribe();
+    };
+  }, [moduleKey]);
 }

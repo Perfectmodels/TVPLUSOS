@@ -2,8 +2,10 @@ import { create } from "zustand";
 import { authenticatedRequest } from "@/lib/api-client";
 import { seedMembers } from "./seed";
 import { supabase } from "./supabase";
+import { withTimeout } from "./async-timeout";
 import {
   isRoleKey,
+  isAppRole,
   normalizeRoleMetiers,
   type AppRole,
   type Member,
@@ -25,6 +27,7 @@ type TeamState = {
   userId: string | null;
   nomUtilisateur: string;
   load: () => Promise<void>;
+  reset: () => void;
   addMember: (m: NewMember) => Promise<void>;
   updateMember: (id: string, patch: Partial<NewMember>) => Promise<void>;
   removeMember: (id: string) => Promise<void>;
@@ -71,8 +74,11 @@ const isMembreRow = (value: unknown): value is MembreRow =>
   typeof value.email === "string" && typeof value.telephone === "string" &&
   isRoleKey(value.role) && (value.statut === "actif" || value.statut === "conge" || value.statut === "inactif");
 
+let pendingLoad: Promise<void> | null = null;
+let loadGeneration = 0;
+
 export const useTeamStore = create<TeamState>((set) => ({
-  members: seedMembers,
+  members: supabase ? [] : seedMembers,
   pointages: {},
   loaded: !supabase,
   error: null,
@@ -82,50 +88,63 @@ export const useTeamStore = create<TeamState>((set) => ({
   userId: null,
   nomUtilisateur: "",
 
-  load: async () => {
-    if (!supabase) return;
-    const { data: auth } = await supabase.auth.getUser();
+  reset: () => {
+    loadGeneration += 1;
+    pendingLoad = null;
+    set({ members: [], pointages: {}, appRole: null, roleMetier: null, roleMetiers: [], userId: null, nomUtilisateur: "", loaded: false, error: null });
+  },
+
+  load: () => {
+    if (!supabase) return Promise.resolve();
+    if (pendingLoad) return pendingLoad;
+    const client = supabase;
+    const generation = loadGeneration;
+    const safeSet = (state: Partial<TeamState>) => { if (generation === loadGeneration) set(state); };
+    pendingLoad = (async () => {
+    const { data: auth, error: authError } = await withTimeout(client.auth.getUser(), 12000, "La vérification de session a expiré. Réessayez le chargement.");
+    if (authError) throw authError;
     if (!auth.user) {
-      set({ appRole: null, roleMetier: null, roleMetiers: [], userId: null, loaded: true });
+      safeSet({ appRole: null, roleMetier: null, roleMetiers: [], userId: null, members: [], pointages: {}, loaded: true });
       return;
     }
-    const profil = await supabase
+    const profil = await withTimeout(client
       .from("profiles")
       .select("nom, role, role_metier, role_metiers")
       .eq("id", auth.user.id)
-      .single();
+      .single(), 12000, "Le profil utilisateur ne répond pas. Réessayez le chargement.");
     if (profil.error) {
-      set({ error: profil.error.message, loaded: true });
-      return;
+      throw new Error(`Profil indisponible : ${profil.error.message}`);
     }
-    const role = profil.data.role as AppRole;
+    if (!isAppRole(profil.data.role)) throw new Error("Le niveau d’accès du profil est invalide. Contactez un administrateur.");
+    const role = profil.data.role;
     const roleMetiers = normalizeRoleMetiers(profil.data.role_metiers, profil.data.role_metier);
     const roleMetier = isRoleKey(profil.data.role_metier)
       ? profil.data.role_metier
       : roleMetiers[0] ?? null;
-    set({
+    safeSet({
       appRole: role,
       roleMetier,
       roleMetiers,
       userId: auth.user.id,
       nomUtilisateur: profil.data.nom,
       loaded: true,
+      error: null,
     });
     if (role === "en_attente") return;
 
-    const [membres, pointages] = await Promise.all([
-      supabase.from("membres").select("*").order("nom"),
-      supabase
+    const [membres, pointages] = await withTimeout(Promise.all([
+      client.from("membres").select("*").order("nom"),
+      client
         .from("pointages")
         .select("membre_id, arrivee, depart")
         .eq("jour", aujourdhui()),
-    ]);
+    ]), 12000, "Les équipes et pointages sont temporairement indisponibles.");
     const err = membres.error ?? pointages.error;
     if (err) {
-      set({ error: err.message, loaded: true });
+      safeSet({ error: err.message, loaded: true });
       return;
     }
-    set({
+    safeSet({
       members: (membres.data as MembreRow[]).map(toMember),
       pointages: Object.fromEntries(
         (pointages.data as PointageRow[]).map((r) => [
@@ -136,6 +155,10 @@ export const useTeamStore = create<TeamState>((set) => ({
       loaded: true,
       error: null,
     });
+    })().catch((cause: unknown) => {
+      safeSet({ loaded: true, error: errorMessage(cause) });
+    }).finally(() => { if (generation === loadGeneration) pendingLoad = null; });
+    return pendingLoad;
   },
 
   addMember: async (m) => {

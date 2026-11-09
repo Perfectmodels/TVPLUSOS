@@ -46,7 +46,13 @@ Le mobile est une expérience métier à part entière : tâches terrain, consul
 
 **Important :** l'ajout d'une migration dans le dépôt ne l'applique pas automatiquement à Supabase. Ne l'exécutez qu'après sauvegarde et vérification de la base ciblée.
 
+## Suivi opérationnel de la rédaction
+
+Le module `/redaction/suivi` ajoute les propositions et affectations, le parcours horodaté terrain → montage → habillage → publication, les objectifs JRI et présentateur, ainsi que le bilan digital par format. Son activation nécessite le script additif `supabase/newsroom.sql`. Voir `docs/SUIVI-REDACTION.md` pour les accès, règles de comptage et limites d'intégration avec le CMS et les conducteurs.
+
 ## Développement
+
+Les exigences et priorités fonctionnelles sont regroupées dans `docs/CAHIER-DES-CHARGES-2.0.md`. L'audit de navigation et ses vérifications sont consignés dans `docs/AUDIT-NAVIGATION-2026-11-09.md`.
 
 ```bash
 npm install

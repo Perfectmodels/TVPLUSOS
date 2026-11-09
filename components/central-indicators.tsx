@@ -4,12 +4,16 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { authenticatedRequest } from "@/lib/api-client";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
+import { ActivityChart } from "@/components/activity-chart";
+import { canAccessProductionModule, type ProductionModule } from "@/lib/production";
+import { useTeamStore } from "@/lib/store";
 
 type Indicators = Record<string, number | null>;
 type Snapshot = {
   generatedAt: string;
   scope: "organisation" | "personnel";
   indicators: Indicators;
+  warnings?: string[];
 };
 
 const LABELS: { key: string; label: string; href: string }[] = [
@@ -22,7 +26,10 @@ const LABELS: { key: string; label: string; href: string }[] = [
   { key: "taches", label: "Tâches", href: "/redaction" },
 ];
 
-export function CentralIndicators() {
+export function CentralIndicators({ showChart = true }: { showChart?: boolean }) {
+  const appRole = useTeamStore((state) => state.appRole);
+  const roles = useTeamStore((state) => state.roleMetiers);
+  const moduleFor: Record<string, ProductionModule> = { veille: "editorial", sujets: "timeline", conducteurs: "writing", contenus: "cms", publications: "digital", missions: "tasks", taches: "tasks" };
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -33,7 +40,8 @@ export function CentralIndicators() {
     try {
       const data = await authenticatedRequest("/api/dashboard/central");
       if (!data || typeof data !== "object" || !("indicators" in data) ||
-          !("scope" in data) || !("generatedAt" in data)) {
+          !("scope" in data) || !("generatedAt" in data) || !data.indicators || typeof data.indicators !== "object" ||
+          !Object.values(data.indicators).every((count) => count === null || (typeof count === "number" && Number.isFinite(count) && count >= 0))) {
         throw new Error("Réponse des indicateurs invalide.");
       }
       setSnapshot(data as Snapshot);
@@ -72,12 +80,14 @@ export function CentralIndicators() {
               <p className="mt-2 text-2xl font-black text-navy">
                 {loading && !snapshot ? <span role="status" aria-label="Chargement" className="block h-7 w-14 animate-pulse rounded-md bg-slate-200" /> : count == null ? "—" : count.toLocaleString("fr-FR")}
               </p>
-              {count != null && <Link href={href} className="mt-3 inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Ouvrir le module <span aria-hidden="true" className="ml-1">→</span></Link>}
+              {canAccessProductionModule(appRole, roles, moduleFor[key]) && <Link href={href} className="mt-3 inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Ouvrir le module <span aria-hidden="true" className="ml-1">→</span></Link>}
             </div>
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-slate-500">« — » signifie que cet indicateur n’est pas accessible pour votre rôle.</p>
+      <p className="mt-3 text-xs text-slate-500">« — » : indicateur indisponible ou hors de votre périmètre. Les compteurs représentent les éléments non archivés, toutes dates confondues.</p>
+      {!!snapshot?.warnings?.length && <p role="status" className="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">Sources temporairement indisponibles : {snapshot.warnings.map((key) => LABELS.find((entry) => entry.key === key)?.label ?? key).join(", ")}. Les autres indicateurs restent disponibles.</p>}
+      {showChart && snapshot && <div className="mt-5"><ActivityChart title="Répartition de l’activité" description={snapshot.scope === "organisation" ? "Nombre d’éléments non archivés par module dans l’organisation." : "Nombre d’éléments dans votre périmètre personnel."} values={LABELS.flatMap(({ key, label }) => { const count = snapshot.indicators[key]; return typeof count === "number" ? [{ label, value: count }] : []; })} /></div>}
     </section>
   );
 }

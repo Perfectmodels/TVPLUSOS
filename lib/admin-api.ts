@@ -134,7 +134,7 @@ export async function authorizeWorkspace(
 ): Promise<Authorization> {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization;
-  if (authorization.appRole === "en_attente" || !hasBusinessRole(authorization.roleMetiers, roleKey)) {
+  if (authorization.appRole === "en_attente" || (authorization.appRole !== "admin" && !hasBusinessRole(authorization.roleMetiers, roleKey))) {
     return {
       response: NextResponse.json(
         { error: "Vous n’avez pas accès à cet espace métier." },

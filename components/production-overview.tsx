@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { CentralIndicators } from "@/components/central-indicators";
+import { ActivityChart } from "@/components/activity-chart";
 import { authenticatedRequest } from "@/lib/api-client";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
-import { GUEST_STAGES, type GuestStage } from "@/lib/production";
+import { GUEST_STAGES, SUBJECT_WORKFLOW, canAccessProductionModule, type GuestStage } from "@/lib/production";
+import { workDay } from "@/lib/newsroom";
 import { useTeamStore } from "@/lib/store";
 
 type ScheduleEntry = {
@@ -94,7 +96,9 @@ const timeLabel = (value: string | null) =>
 
 export function ProductionOverview() {
   const userName = useTeamStore((state) => state.nomUtilisateur);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const appRole = useTeamStore((state) => state.appRole);
+  const roles = useTeamStore((state) => state.roleMetiers);
+  const [date, setDate] = useState(workDay);
   const [search, setSearch] = useState("");
   const [overview, setOverview] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
@@ -115,6 +119,7 @@ export function ProductionOverview() {
       if (!isOverview(payload)) throw new Error("Les données du tableau de bord sont invalides.");
       setOverview(payload);
     } catch (loadError) {
+      setOverview(null);
       setError(
         loadError instanceof Error
           ? loadError.message
@@ -236,7 +241,7 @@ export function ProductionOverview() {
           <input
             type="date"
             value={date}
-            onChange={(event) => setDate(event.target.value)}
+            onChange={(event) => { if (event.target.value) setDate(event.target.value); }}
             className="max-w-36 bg-transparent text-sm outline-none"
           />
         </label>
@@ -254,7 +259,7 @@ export function ProductionOverview() {
       <main className="space-y-7 p-5 md:p-8">
         <section className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 className="text-3xl font-black tracking-tight text-navy">
+            <h2 className="break-anywhere text-2xl font-black tracking-tight text-navy sm:text-3xl">
               Bonjour {userName || "à l’équipe"} <span aria-hidden="true">👋</span>
             </h2>
             <p className="mt-2 text-sm text-slate-600">
@@ -287,13 +292,13 @@ export function ProductionOverview() {
         <section aria-label="Indicateurs de production" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard
             label="Conducteurs"
-            value={loading ? "…" : overview?.conductorsCount ?? 0}
-            hint={`${overview?.subjectsCount ?? 0} séquences planifiées`}
+            value={loading ? "…" : overview?.conductorsCount ?? "—"}
+            hint={overview ? `${overview.subjectsCount} séquences planifiées` : "Données indisponibles"}
           />
           <KpiCard
             label="Invités actifs"
-            value={loading ? "…" : overview?.activeGuestCount ?? 0}
-            hint={`${overview?.guestCount ?? 0} invités prévus`}
+            value={loading ? "…" : overview?.activeGuestCount ?? "—"}
+            hint={overview ? `${overview.guestCount} invités prévus` : "Données indisponibles"}
             tone="live"
           />
           <div className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
@@ -301,7 +306,7 @@ export function ProductionOverview() {
               Progression production
             </div>
             <div className="mt-2 text-3xl font-black text-navy">
-              {loading ? "…" : `${overview?.progress ?? 0}%`}
+              {loading ? "…" : overview ? `${overview.progress}%` : "—"}
             </div>
             <div
               role="progressbar"
@@ -318,13 +323,19 @@ export function ProductionOverview() {
           </div>
           <KpiCard
             label="Alertes en attente"
-            value={loading ? "…" : overview?.alertCount ?? 0}
+            value={loading ? "…" : overview?.alertCount ?? "—"}
             hint="Invitations à confirmer ou invités en chemin"
             tone={overview?.alertCount ? "alerte" : "live"}
           />
         </section>
 
         <CentralIndicators />
+        <section aria-label="Accès aux opérations" className="flex flex-wrap gap-3">
+          {canAccessProductionModule(appRole, roles, "writing") && <Link href="/production/conducteurs" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Gérer les émissions et sujets →</Link>}
+          {canAccessProductionModule(appRole, roles, "cms") && <Link href="/cms" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Créer et gérer les articles →</Link>}
+          {canAccessProductionModule(appRole, roles, "tasks") && <Link href="/redaction" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Conférences et affectations →</Link>}
+        </section>
+        {overview && !loading && <ActivityChart title="Avancement des sujets du jour" description={`Répartition des ${overview.subjectsCount} sujets du ${date}, selon leur dernière étape enregistrée.`} values={SUBJECT_WORKFLOW.map((stage) => ({ label: stage.label, value: overview.schedule.filter((entry) => entry.workflow_state === stage.value).length, color: stage.value === "diffuse" ? "bg-emerald-600" : "bg-blue-600" }))} />}
 
         <div className="grid gap-6 xl:grid-cols-[1.35fr_0.9fr]">
           <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">

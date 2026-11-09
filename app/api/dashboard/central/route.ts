@@ -14,7 +14,7 @@ export async function GET(request: Request) {
 
   const canSeeOrganization = auth.appRole === "admin" ||
     auth.roleMetiers.some((role) => [
-      "directeur_information", "redacteur_en_chef", "chef_edition",
+      "directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition",
     ].includes(role));
 
   const sources = [
@@ -35,6 +35,8 @@ export async function GET(request: Request) {
       if (table === "editorial_missions" || table === "editorial_tasks" ||
           table === "editorial_watch_items") query = query.eq("assigned_to", auth.userId);
       else if (table === "production_subjects") query = query.eq("jri_id", auth.userId);
+      else if (table === "cms_contents") query = query.eq("author_id", auth.userId);
+      else if (table === "editorial_publications") query = query.eq("created_by", auth.userId);
       else return [key, null, null] as const;
     }
     const { count, error } = await query;
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
   }));
 
   const errors = results.filter(([, , error]) => error).map(([module, , error]) => ({ module, error }));
-  if (errors.length) {
+  if (errors.length && !results.some(([, count, error]) => count !== null && !error)) {
     return NextResponse.json({ error: "Certains indicateurs sont indisponibles.", details: errors }, { status: 503 });
   }
 
@@ -50,5 +52,6 @@ export async function GET(request: Request) {
     generatedAt: new Date().toISOString(),
     scope: canSeeOrganization ? "organisation" : "personnel",
     indicators: Object.fromEntries(results.map(([key, count]) => [key, count])),
+    warnings: errors.map(({ module }) => module),
   }, { headers: { "Cache-Control": "private, no-store" } });
 }
