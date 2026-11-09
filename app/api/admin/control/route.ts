@@ -58,7 +58,7 @@ export async function GET(request: Request) {
     { key: "retard_missions", label: "Missions hors délai", filter: "retards", table: "editorial_missions", title: "title", status: "status", date: "due_at", href: "/redaction?tab=missions", archived: true },
     { key: "retard_taches", label: "Tâches éditoriales hors délai", filter: "retards", table: "editorial_tasks", title: "title", status: "status", date: "due_at", href: "/redaction?tab=missions", archived: true },
     { key: "retard_metiers", label: "Tâches métier hors délai", filter: "retards", table: "workspace_items", title: "title", status: "status", date: "due_at", href: "/redaction", archived: true },
-    { key: "incidents", label: "Alertes opérationnelles actives", filter: "incidents", table: "production_alerts", title: "title", status: "severity", date: "created_at", href: "/production/edition" },
+    { key: "incidents", label: "Alertes opérationnelles actives", filter: "incidents", table: "production_alerts", title: "title", status: "severity", date: "created_at", href: "/production/supervision" },
   ];
   const searchSources: Source[] = [
     { key: "recherche_comptes", label: "Collaborateurs", filter: "collaborateurs", table: "profiles", title: "nom", status: "role", date: "created_at", href: "/admin" },

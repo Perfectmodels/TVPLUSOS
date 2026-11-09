@@ -22,6 +22,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
       { href: "/redaction/repertoire", label: "Répertoire éditorial", module: "tasks" },
     ] },
     { key: "production", label: "Production", items: [
+      { href: "/production/supervision", label: "Supervision et alertes", module: "overview" },
       { href: "/redaction?tab=missions", label: "Missions et affectations", module: "tasks" },
       { href: "/production/edition", label: "Pipeline des sujets", module: "timeline" },
     ] },

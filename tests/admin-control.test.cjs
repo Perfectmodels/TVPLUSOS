@@ -10,11 +10,11 @@ function load(file, mocks = {}, env = {}) {
   new Function("require", "module", "exports", "process", code)((name) => name in mocks ? mocks[name] : name.startsWith("@/") ? load(name.slice(2) + ".ts", mocks, env) : require(name), module, module.exports, { env });
   return module.exports;
 }
-function fixture({ refused = false, failedTable, env } = {}) {
+function fixture({ refused = false, failedTable, env, tableRows = {} } = {}) {
   const calls = [];
   const client = { from(table) {
     const query = { table, operations: [] }; calls.push(query);
-    const result = { data: [], count: failedTable === table ? null : 3, error: failedTable === table ? { message: "Test source unavailable" } : null };
+    const result = { data: tableRows[table] ?? [], count: failedTable === table ? null : 3, error: failedTable === table ? { message: "Test source unavailable" } : null };
     const builder = { then(resolve, reject) { return Promise.resolve(result).then(resolve, reject); } };
     for (const method of ["select", "is", "eq", "neq", "lt", "not", "gte", "ilike", "order", "range", "limit"]) builder[method] = (...args) => { query.operations.push([method, ...args]); return builder; };
     return builder;
@@ -80,4 +80,10 @@ test("Les compteurs incomplets et les préférences corrompues ne sont pas prés
   assert.equal(isStoredControlFilters({ filter: "all", group: "", date: "2026-11-09", q: "", sort: "date" }), true);
   assert.equal(isStoredControlFilters({ filter: "all", group: "injected-table", date: "2026-11-09", q: "", sort: "date" }), false);
   assert.equal(isStoredControlFilters(null), false);
+});
+test("Une alerte ouvre la supervision qui contient son action de traitement", async () => {
+  const { route } = fixture({ tableRows: { production_alerts: [{ id: "alert", title: "Alerte de recette", severity: "urgent", created_at: "2026-11-09T08:00:00Z" }] } });
+  const body = await (await route.GET(request("view=records&group=incidents"))).json();
+  assert.equal(body.groups[0].items[0].href, "/production/supervision");
+  assert.ok(fs.existsSync(path.join(root, "app/production/supervision/page.tsx")));
 });
