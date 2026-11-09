@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ProductionOverview } from "@/components/production-overview";
+import { AdminControlCenter } from "@/components/admin-control-center";
 import { CentralIndicators } from "@/components/central-indicators";
 import { PageHeader } from "@/components/page-header";
 import { canAccessProductionModule, type ProductionModule } from "@/lib/production";
@@ -22,6 +23,7 @@ export function DashboardHome() {
   const appRole = useTeamStore((state) => state.appRole);
   const roles = useTeamStore((state) => state.roleMetiers);
   const name = useTeamStore((state) => state.nomUtilisateur);
+  if (appRole === "admin") return <AdminControlCenter />;
   if (canAccessProductionModule(appRole, roles, "overview")) return <ProductionOverview />;
   return <>
     <PageHeader eyebrow="TV+ Afrique · Mon espace" title={`Bonjour ${name || "à l’équipe"}`} description="Vos indicateurs, vos outils et vos opérations métier." />

@@ -5,6 +5,7 @@ const path = require("node:path");
 const ts = require("typescript");
 const root = path.join(__dirname, "..");
 function load(file, overrides = {}, env = process.env) {
+  if (!fs.existsSync(path.join(root, file)) && fs.existsSync(path.join(root, file + "x"))) file += "x";
   const module = { exports: {} };
   const source = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   new Function("require", "module", "exports", "process", source)((name) => {
@@ -108,7 +109,8 @@ test("Le menu expose des pages réelles, y compris le suivi et le répertoire", 
   const html = renderToStaticMarkup(React.createElement(Sidebar));
   assert.ok(html.includes('href="/redaction/suivi"')); assert.ok(html.includes('href="/redaction/repertoire"')); assert.ok(html.includes('href="/rapports"'));
   for (const [, href] of html.matchAll(/href="([^"#]+)"/g)) {
-    const route = href.startsWith("/production/scanner/") ? "/production/scanner/[station]" : href;
+    const cleanPath = href.split("?")[0];
+    const route = cleanPath.startsWith("/production/scanner/") ? "/production/scanner/[station]" : cleanPath.startsWith("/administration/") ? "/administration/[section]" : cleanPath;
     assert.ok(fs.existsSync(path.join(root, "app", route, "page.tsx")), `Page absente : ${href}`);
   }
   assert.ok(html.indexOf('aria-controls="main-navigation"') < html.indexOf('alt="TV+ Afrique"'));

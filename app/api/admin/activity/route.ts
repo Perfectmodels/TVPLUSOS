@@ -15,11 +15,16 @@ export async function GET(request: Request) {
   const authorization = await authorizeAdmin(request);
   if ("response" in authorization) return authorization.response;
 
-  const { data, error } = await authorization.client
+  const params = new URL(request.url).searchParams;
+  const page = Number(params.get("page") ?? "1");
+  const pageSize = Number(params.get("pageSize") ?? "40");
+  if (!Number.isInteger(page) || page < 1 || page > 1000 || !Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50) return NextResponse.json({ error: "Pagination invalide." }, { status: 400 });
+
+  const { data, error, count } = await authorization.client
     .from("activity_log")
-    .select("id, actor_id, role_key, entity_id, action, summary, created_at")
+    .select("id, actor_id, role_key, entity_id, action, summary, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
-    .limit(40);
+    .range((page - 1) * pageSize, page * pageSize - 1);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   const rows = (data ?? []) as ActivityRow[];
@@ -46,5 +51,5 @@ export async function GET(request: Request) {
     ...row,
     actor_name: row.actor_id ? namesById.get(row.actor_id) ?? "Compte supprimé" : "Système",
   }));
-  return NextResponse.json({ activity });
+  return NextResponse.json({ activity, page, pageSize, total: count ?? 0, hasMore: (count ?? 0) > page * pageSize }, { headers: { "Cache-Control": "private, no-store" } });
 }
