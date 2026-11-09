@@ -24,7 +24,7 @@ const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
   editorial: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"],
   digital: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "community_manager"],
   archives: ["directeur_information", "redacteur_en_chef", "journaliste", "community_manager", "documentaliste"],
-  cms: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"],
+  cms: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"],
   reports: ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
   tasks: ROLE_KEYS,
   writing: ["directeur_information", "redacteur_en_chef", "chef_edition"],
@@ -76,9 +76,6 @@ export function canManageGuests(appRole: AppRole | null, roleMetier: RoleAssignm
 
 export function canControlLive(appRole: AppRole | null, roleMetier: RoleAssignments) {
   return appRole === "admin" ||
-    hasBusinessRole(roleMetier, "directeur_information") ||
-    hasBusinessRole(roleMetier, "redacteur_en_chef") ||
-    hasBusinessRole(roleMetier, "chef_edition") ||
     hasBusinessRole(roleMetier, "realisateur");
 }
 

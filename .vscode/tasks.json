@@ -1,0 +1,24 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Safely stash local changes",
+			"type": "shell",
+			"command": "C:\\Program Files\\Git\\cmd\\git.exe",
+			"args": [
+				"stash",
+				"push",
+				"-u",
+				"-m",
+				"Local work before pulling origin/main",
+				"--",
+				"README.md",
+				"components/role-dashboard.tsx",
+				"lib/workspace-validation.ts",
+				"lib/workspaces.ts",
+				"supabase/migrations/0006_profile_role_schema_repair.sql"
+			],
+			"isBackground": false
+		}
+	]
+}

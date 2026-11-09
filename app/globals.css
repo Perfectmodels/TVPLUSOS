@@ -151,6 +151,13 @@ main, section, article, aside, form {
   transition-duration: 90ms;
 }
 ::selection { background: #bfdbfe; color: #0a1931; }
+
+@media (min-width: 768px) {
+  .admin-sidebar[data-collapsed="true"] { width: 76px; padding-left: 12px; padding-right: 12px; }
+  .admin-sidebar[data-collapsed="true"] .sidebar-expanded-only,
+  .admin-sidebar[data-collapsed="true"] .sidebar-submenu { display: none; }
+  .admin-sidebar[data-collapsed="true"] .sidebar-section-button { justify-content: center; padding-left: 8px; padding-right: 8px; }
+}
 @media (prefers-reduced-motion: reduce) {
   .animate-pulse { animation: none !important; }
 }

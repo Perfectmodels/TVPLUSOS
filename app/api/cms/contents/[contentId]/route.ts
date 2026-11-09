@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeUser } from "@/lib/admin-api";
 import { isCmsValue, CMS_CONTENT_STATUSES } from "@/lib/cms";
+import { isDigitalContributor } from "@/lib/digital-permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -25,6 +26,7 @@ export async function GET(request: Request, { params }: { params: { contentId: s
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data || data.archived_at) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
+  if (isDigitalContributor(authorization.appRole, authorization.roleMetiers) && data.author_id !== authorization.userId) return NextResponse.json({ error: "Vous pouvez consulter uniquement vos contenus CMS." }, { status: 403 });
 
   const [versions, tags, category, media] = await Promise.all([
     authorization.client.from("cms_content_versions").select("id, version, title, status, change_note, changed_by, created_at").eq("content_id", params.contentId).order("version", { ascending: false }),
@@ -65,6 +67,11 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
   const isAuthor = current.author_id === authorization.userId;
   const isEditor = canManageCms(authorization.appRole, authorization.roleMetiers);
   if (!isAuthor && !isEditor) return NextResponse.json({ error: "Vous ne pouvez pas modifier ce contenu." }, { status: 403 });
+  if (isDigitalContributor(authorization.appRole, authorization.roleMetiers)) {
+    if (!isAuthor || !["brouillon", "en_redaction", "refusee"].includes(current.status)) return NextResponse.json({ error: "Seuls vos brouillons peuvent être modifiés." }, { status: 403 });
+    if (body.status !== undefined && !["brouillon", "en_redaction", "a_valider"].includes(String(body.status))) return NextResponse.json({ error: "La validation et la publication nécessitent un responsable éditorial." }, { status: 403 });
+    if (body.isFeatured === true) return NextResponse.json({ error: "La mise en avant nécessite un responsable éditorial." }, { status: 403 });
+  }
 
   const changes: Record<string, unknown> = { editor_id: authorization.userId };
   if (body.title !== undefined) {
@@ -163,6 +170,7 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
 export async function DELETE(request: Request, { params }: { params: { contentId: string } }) {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization.response;
+  if (isDigitalContributor(authorization.appRole, authorization.roleMetiers)) return NextResponse.json({ error: "L’archivage CMS est réservé aux responsables éditoriaux." }, { status: 403 });
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
   if (!UUID.test(params.contentId)) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
 

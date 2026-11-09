@@ -37,6 +37,19 @@ Accès aux données réalisé côté serveur avec les variables d'environnement 
 
 `npm run build` : compilation de production réussie. Avertissements existants sur les images natives et la configuration `metadataBase`.
 
-## Recette complémentaire
+## Recette en production
 
-Vérifier après publication : menu mobile à 390 px, ouverture de chaque espace, rechargement d'une page, formulaire CRUD et persistance d'une donnée de recette, archivage de cette donnée, graphiques et messages réseau. Les essais fonctionnels réalisés devront être consignés séparément ; les tests unitaires ne valent pas recette complète du conducteur, du direct ou de toutes les intégrations.
+Correctif `ade7b23e6b9ec3f46a60225553ad88d65fdbbefa`, déploiement Vercel `dpl_99Nm8K8pPukt4dHBdYXfJyspS52M`, état READY, alias `https://tvplusos.vercel.app`.
+
+- À 390 × 844 : contenu dans la largeur disponible, bouton à gauche, ouverture du volet gauche et fermeture après sélection vérifiés.
+- Ouverture depuis le menu : suivi rédaction/digital, répertoire, CMS, conférences, suivi de production, conducteurs, présentation, invités, publications numériques, archives, rapports, équipes et administration.
+- Veille, rapports et suivi rédactionnel contrôlés après chargement, sans message d'erreur métier.
+- Accès direct à `/roles/journaliste` avec un compte administrateur : les données et le formulaire sont accessibles, sans refus API.
+- Tâche de recette `[RECETTE] Navigation et CRUD — 9 novembre 2026` créée, puis retrouvée après rechargement.
+- Titre modifié et statut passé à « En cours », puis retrouvés après un second rechargement.
+- Tâche de recette archivée ; liste active revenue à zéro après rechargement. L'enregistrement de recette reste dans l'historique archivé.
+- Graphiques globaux et compteurs réels observés ; 138 éléments de veille, 135 contenus CMS et zéro sujet/conducteur au moment de la recette.
+- Aucun message console de niveau erreur ou avertissement capturé dans la dernière lecture du navigateur pendant ces contrôles.
+- Viewport de test réinitialisé après le contrôle mobile. La saisie utilisateur dans l'autre onglet a été préservée.
+
+Cette recette vérifie la navigation et un cycle CRUD représentatif. Elle ne vaut pas recette complète des neuf scénarios du conducteur, de la collaboration entre deux comptes, du direct, du mode hors connexion ou des intégrations externes. Les autres profils restent couverts par les tests de permissions ; leur parcours visuel n'a pas été réalisé avec un deuxième compte.

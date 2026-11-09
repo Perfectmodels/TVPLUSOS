@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeUser } from "@/lib/admin-api";
 import { isCmsValue, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES } from "@/lib/cms";
+import { isDigitalContributor } from "@/lib/digital-permissions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -9,7 +10,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function canManageCms(role: string | null, roleMetiers: string[]) {
-  return role === "admin" || roleMetiers.some((r) => ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"].includes(r));
+  return role === "admin" || roleMetiers.some((r) => ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"].includes(r));
 }
 
 export async function GET(request: Request) {
@@ -34,6 +35,7 @@ export async function GET(request: Request) {
     .order("updated_at", { ascending: false })
     .range((page - 1) * pageSize, page * pageSize - 1);
 
+  if (isDigitalContributor(authorization.appRole, authorization.roleMetiers)) query = query.eq("author_id", authorization.userId);
   if (status && isCmsValue(CMS_CONTENT_STATUSES, status)) query = query.eq("status", status);
   if (type && isCmsValue(CMS_CONTENT_TYPES, type)) query = query.eq("content_type", type);
   if (search) {
@@ -72,6 +74,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
   }
   if (!isRecord(body)) return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
+  if (isDigitalContributor(authorization.appRole, authorization.roleMetiers) && body.isFeatured === true) return NextResponse.json({ error: "La mise en avant nécessite un responsable éditorial." }, { status: 403 });
 
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const contentType = typeof body.contentType === "string" ? body.contentType : "";

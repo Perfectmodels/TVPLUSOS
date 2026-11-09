@@ -72,13 +72,14 @@ const label = (options: readonly { value: string; label: string }[], value: stri
 const fieldClass = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-normal text-slate-800";
 const labelClass = "space-y-1.5 text-sm font-semibold text-slate-700";
 
-export function EditorialGovernance() {
+export function EditorialGovernance({ initialTab = "conferences" }: { initialTab?: "conferences" | "decisions" | "missions" }) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const currentUserId = useTeamStore((state) => state.userId);
   const canManage = canManageEditorial(appRole, roleMetiers);
   const [data, setData] = useState<GovernanceData>({ conferences: [], decisions: [], missions: [], tasks: [], events: [], watchItems: [], users: [] });
-  const [tab, setTab] = useState<"conferences" | "decisions" | "missions">("conferences");
+  const [tab, setTab] = useState<"conferences" | "decisions" | "missions">(initialTab);
+  useEffect(() => { setTab(initialTab); }, [initialTab]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);

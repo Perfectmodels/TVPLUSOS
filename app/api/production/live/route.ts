@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   const authorization = await authorizeProduction(request, "timeline");
   if ("response" in authorization) return authorization.response;
   if (!canControlLive(authorization.appRole, authorization.roleMetiers)) {
-    return NextResponse.json({ error: "Le contrôle du direct est réservé à la direction éditoriale et à la réalisation." }, { status: 403 });
+    return NextResponse.json({ error: "Le contrôle du direct est réservé aux comptes habilités à la réalisation." }, { status: 403 });
   }
 
   let body: unknown;

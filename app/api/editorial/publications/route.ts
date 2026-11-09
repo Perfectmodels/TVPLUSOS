@@ -4,6 +4,7 @@ import { canManageEditorial } from "@/lib/editorial";
 import { DIGITAL_PLATFORMS, isDigitalValue, PUBLICATION_STATUSES } from "@/lib/digital";
 import { hasBusinessRole } from "@/lib/types";
 import { notifyUsers } from "@/lib/notifications";
+import { DIGITAL_CHECKS, DIGITAL_TRANSITIONS } from "@/lib/digital-workflow";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CAN_DRAFT = ["brouillon", "en_preparation", "a_valider"] as const;
@@ -30,16 +31,16 @@ export async function GET(request: Request) {
 
   let query = authorization.client
     .from("editorial_publications")
-    .select("id, event_id, subject_id, platform, title, body, status, scheduled_at, validated_by, validated_at, published_at, published_url, review_note, created_by, created_at, updated_at")
+    .select("id, event_id, subject_id, platform, title, body, status, scheduled_at, validated_by, validated_at, published_at, published_url, review_note, created_by, created_at, updated_at", { count: "exact" })
     .is("archived_at", null)
     .order("scheduled_at", { ascending: true, nullsFirst: false })
     .limit(200);
   if (!canManageEditorial(authorization.appRole, authorization.roleMetiers) && hasBusinessRole(authorization.roleMetiers, "community_manager")) {
     query = query.eq("created_by", authorization.userId);
   }
-  const { data, error } = await query;
+  const { data, error, count } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ publications: data ?? [] });
+  return NextResponse.json({ publications: data ?? [], total: count ?? 0 }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(request: Request) {
@@ -70,12 +71,13 @@ export async function POST(request: Request) {
   if (typeof body.subjectId === "string") {
     const { data: subject, error } = await authorization.client
       .from("production_subjects")
-      .select("id, editorial_event_id")
+      .select("id, editorial_event_id, workflow_state")
       .eq("id", body.subjectId)
       .is("archived_at", null)
       .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!subject) return NextResponse.json({ error: "Le sujet associé est introuvable." }, { status: 404 });
+    if (!["livre", "diffuse"].includes(subject.workflow_state)) return NextResponse.json({ error: "Seuls les sujets livrés ou diffusés peuvent être adaptés au digital." }, { status: 409 });
     if (eventId && subject.editorial_event_id && eventId !== subject.editorial_event_id) {
       return NextResponse.json({ error: "La publication et le sujet doivent concerner le même événement." }, { status: 400 });
     }
@@ -84,12 +86,13 @@ export async function POST(request: Request) {
   if (eventId) {
     const { data: editorialEvent, error } = await authorization.client
       .from("editorial_events")
-      .select("id")
+      .select("id, status")
       .eq("id", eventId)
       .is("archived_at", null)
       .maybeSingle();
     if (error) return NextResponse.json({ error: error.message }, { status: 500 });
     if (!editorialEvent) return NextResponse.json({ error: "L’événement associé est introuvable." }, { status: 404 });
+    if (!["valide", "actif", "en_suivi"].includes(editorialEvent.status)) return NextResponse.json({ error: "La source éditoriale doit être validée avant son adaptation." }, { status: 409 });
   }
 
   const { data, error } = await authorization.client
@@ -117,7 +120,7 @@ export async function PATCH(request: Request) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
   }
-  if (!isRecord(body) || Object.keys(body).some((key) => !["publicationId", "title", "body", "scheduledAt", "status", "publishedUrl", "reviewNote"].includes(key)) || typeof body.publicationId !== "string" || !UUID.test(body.publicationId)) {
+  if (!isRecord(body) || Object.keys(body).some((key) => !["publicationId", "title", "body", "scheduledAt", "status", "publishedUrl", "reviewNote", "manualConfirmation", "validationChecks"].includes(key)) || typeof body.publicationId !== "string" || !UUID.test(body.publicationId)) {
     return NextResponse.json({ error: "Les modifications de la publication sont invalides." }, { status: 400 });
   }
 
@@ -125,7 +128,7 @@ export async function PATCH(request: Request) {
   const ownedPublisher = hasBusinessRole(authorization.roleMetiers, "community_manager");
   if (!manager && !ownedPublisher) return NextResponse.json({ error: "Vous ne pouvez pas modifier cette publication." }, { status: 403 });
   const allowed = manager
-    ? new Set(["title", "body", "scheduledAt", "status", "publishedUrl", "reviewNote"])
+    ? new Set(["title", "body", "scheduledAt", "status", "publishedUrl", "reviewNote", "manualConfirmation", "validationChecks"])
     : new Set(["title", "body", "scheduledAt", "status"]);
   if (Object.keys(body).some((key) => key !== "publicationId" && !allowed.has(key))) {
     return NextResponse.json({ error: "Vous ne pouvez pas modifier ces champs." }, { status: 403 });
@@ -133,7 +136,7 @@ export async function PATCH(request: Request) {
 
   const { data: current, error: currentError } = await authorization.client
     .from("editorial_publications")
-    .select("id, title, status, created_by, scheduled_at")
+    .select("id, title, body, status, created_by, scheduled_at, published_url, updated_at")
     .eq("id", body.publicationId)
     .is("archived_at", null)
     .maybeSingle();
@@ -142,6 +145,10 @@ export async function PATCH(request: Request) {
   if (!manager && current.created_by !== authorization.userId) {
     return NextResponse.json({ error: "Vous ne pouvez modifier que vos propres brouillons." }, { status: 403 });
   }
+  const editsContent = (typeof body.title === "string" && body.title.trim() !== current.title) || (typeof body.body === "string" && body.body.trim() !== current.body);
+  if (editsContent && body.status !== undefined) return NextResponse.json({ error: "Enregistrez le texte séparément avant de changer son statut." }, { status: 409 });
+  if (editsContent && ["publiee", "archivee"].includes(current.status)) return NextResponse.json({ error: "Un contenu publié ne peut plus être modifié dans ce suivi." }, { status: 409 });
+  if (!manager && !["brouillon", "en_preparation", "refusee"].includes(current.status)) return NextResponse.json({ error: "Seuls vos brouillons et contenus à reprendre peuvent être modifiés." }, { status: 403 });
 
   const changes: Record<string, unknown> = { updated_by: authorization.userId };
   if (body.title !== undefined) {
@@ -163,32 +170,28 @@ export async function PATCH(request: Request) {
     if (!manager && !CAN_DRAFT.includes(body.status as typeof CAN_DRAFT[number])) {
       return NextResponse.json({ error: "La validation et la publication sont réservées à un responsable éditorial." }, { status: 403 });
     }
-    const transitions: Record<string, readonly string[]> = {
-      brouillon: ["en_preparation", "a_valider"],
-      en_preparation: ["brouillon", "a_valider"],
-      a_valider: ["validee", "refusee", "brouillon"],
-      validee: ["programmee", "publiee", "archivee"],
-      programmee: ["publiee", "a_valider", "archivee"],
-      publiee: ["archivee"],
-      refusee: ["brouillon"],
-      archivee: [],
-    };
-    if (!transitions[current.status]?.includes(body.status)) {
+    if (!DIGITAL_TRANSITIONS[current.status]?.includes(body.status)) {
       return NextResponse.json({ error: "Cette transition de publication n’est pas autorisée." }, { status: 409 });
     }
-    if (body.status === "programmee" && !(typeof body.scheduledAt === "string" || current.scheduled_at)) {
+    if (body.status === "programmee" && !(body.scheduledAt === undefined ? current.scheduled_at : body.scheduledAt)) {
       return NextResponse.json({ error: "Une date de programmation est nécessaire avant de programmer." }, { status: 400 });
     }
     changes.status = body.status;
     if (body.status === "validee") {
+      if (!Array.isArray(body.validationChecks) || body.validationChecks.length !== DIGITAL_CHECKS.length || !DIGITAL_CHECKS.every((check) => (body.validationChecks as unknown[]).includes(check.key))) return NextResponse.json({ error: "Les sept contrôles doivent être attestés avant validation." }, { status: 400 });
       changes.validated_by = authorization.userId;
       changes.validated_at = new Date().toISOString();
-      changes.review_note = "";
+      changes.review_note = `Contrôles attestés : ${DIGITAL_CHECKS.map((check) => check.label).join(" ; ")}`;
     }
     if (body.status === "refusee") {
       changes.review_note = typeof body.reviewNote === "string" ? body.reviewNote.trim().slice(0, 2000) : "";
     }
-    if (body.status === "publiee") changes.published_at = new Date().toISOString();
+    if (body.status === "publiee") {
+      const publicUrl = typeof body.publishedUrl === "string" ? body.publishedUrl.trim() : current.published_url;
+      if (body.manualConfirmation !== true || !publicUrl || !validHttpUrl(publicUrl)) return NextResponse.json({ error: "Un lien public valide et une confirmation manuelle de publication sont obligatoires." }, { status: 400 });
+      if (editsContent) return NextResponse.json({ error: "Validez le texte modifié avant de confirmer sa publication." }, { status: 409 });
+      changes.published_at = new Date().toISOString();
+    }
     if (body.status === "archivee") changes.archived_at = new Date().toISOString();
   }
   if (body.publishedUrl !== undefined) {
@@ -197,21 +200,28 @@ export async function PATCH(request: Request) {
     }
     changes.published_url = body.publishedUrl.trim();
   }
-  if (body.reviewNote !== undefined) {
+  if (body.reviewNote !== undefined && body.status !== "validee") {
     if (typeof body.reviewNote !== "string" || body.reviewNote.length > 2000) return NextResponse.json({ error: "La note de validation est trop longue." }, { status: 400 });
     changes.review_note = body.reviewNote.trim();
   }
   if (Object.keys(changes).length === 1) return NextResponse.json({ error: "Aucune modification à enregistrer." }, { status: 400 });
+  if (editsContent && ["validee", "programmee", "a_valider"].includes(current.status)) {
+    changes.status = "a_valider";
+    changes.validated_by = null;
+    changes.validated_at = null;
+  }
+  if (body.scheduledAt === null && current.status === "programmee" && !changes.status) return NextResponse.json({ error: "Une publication programmée doit conserver sa date." }, { status: 400 });
 
   const { data, error } = await authorization.client
     .from("editorial_publications")
     .update(changes)
     .eq("id", body.publicationId)
+    .eq("updated_at", current.updated_at)
     .is("archived_at", null)
     .select("id, event_id, subject_id, platform, title, body, status, scheduled_at, validated_by, validated_at, published_at, published_url, review_note, created_by, created_at, updated_at")
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data) return NextResponse.json({ error: "Cette publication est introuvable." }, { status: 404 });
+  if (!data) return NextResponse.json({ error: "La publication a été modifiée par un autre utilisateur. Actualisez puis réessayez." }, { status: 409 });
   if (body.status === "a_valider") {
     const { data: editors, error: editorsError } = await authorization.client
       .from("profiles")

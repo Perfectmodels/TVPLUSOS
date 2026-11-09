@@ -53,18 +53,12 @@ export const ROLES: RoleConfig[] = [
     label: "Président-Directeur Général",
     description: "Supervision stratégique du groupe, consultation des indicateurs et décisions de direction.",
     missions: ["Consulter les rapports de direction", "Arbitrer les priorités stratégiques", "Suivre les risques majeurs"],
-    indicateurs: [{ label: "Alertes critiques", value: "À suivre" }, { label: "Éditions du jour", value: "À jour" }],
+    indicateurs: [],
     dashboard: {
       agendaTitle: "Agenda de direction",
       focusTitle: "Synthèse exécutive",
-      agenda: [
-        { time: "09:00", title: "Point de situation", detail: "Consulter les événements et sujets prioritaires de la journée.", state: "en_cours" },
-        { time: "17:00", title: "Revue des éditions", detail: "Faire le point avec les responsables éditoriaux.", state: "a_venir" },
-      ],
-      focus: [
-        { label: "Décisions en attente", value: "À suivre", detail: "Validation par les responsables autorisés" },
-        { label: "Prochaine revue", value: "17:00", detail: "Point de direction" },
-      ],
+      agenda: [],
+      focus: [],
     },
   },
   {

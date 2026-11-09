@@ -94,7 +94,7 @@ const timeLabel = (value: string | null) =>
       )
     : "À planifier";
 
-export function ProductionOverview() {
+export function ProductionOverview({ title = "Tableau de bord" }: { title?: string }) {
   const userName = useTeamStore((state) => state.nomUtilisateur);
   const appRole = useTeamStore((state) => state.appRole);
   const roles = useTeamStore((state) => state.roleMetiers);
@@ -210,7 +210,7 @@ export function ProductionOverview() {
     <div className="min-h-screen bg-slate-100/80">
       <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 shadow-sm backdrop-blur md:px-8">
         <div className="min-w-52 flex-1">
-          <h1 className="text-xl font-black text-navy sm:text-2xl">Tableau de bord</h1>
+          <h1 className="text-xl font-black text-navy sm:text-2xl">{title}</h1>
           <p className="text-xs text-slate-500 sm:text-sm">
             Supervision de la production et de la diffusion
           </p>
