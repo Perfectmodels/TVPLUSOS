@@ -44,16 +44,20 @@ export function Sidebar() {
   };
 
   const linkClass = (active: boolean) => cn(
-    "motion-nav-link block min-h-11 rounded-lg px-3 py-3 text-sm",
-    active ? "bg-navy-3 font-semibold text-white" : "text-slate-300 hover:bg-navy-2 hover:text-white",
+    "motion-nav-link flex min-h-11 items-center rounded-xl px-3 py-2.5 text-[13px] font-medium transition-colors",
+    active ? "bg-blue-600/90 font-semibold text-white shadow-sm shadow-blue-950/20" : "text-slate-300 hover:bg-white/10 hover:text-white",
   );
+  const navIcon = (key: string) => {
+    const symbols: Record<string, string> = { editorial: "◈", tasks: "▦", cms: "▤", timeline: "◉", writing: "≡", presenter: "◉", guests: "♙", digital: "▥", archives: "▣" };
+    return <span aria-hidden="true" className="mr-3 inline-flex w-5 shrink-0 justify-center text-base text-blue-200">{symbols[key] ?? "◈"}</span>;
+  };
 
   const navigation = (
     <>
-      <div className="mb-4 rounded-xl bg-white/5 p-2"><AnimatedTvEye compact /></div>
+      <div className="mb-5 rounded-xl border border-white/10 bg-white/5 p-2"><AnimatedTvEye compact /></div>
       <NotificationCenter />
       {canAccessProductionModule(appRole, roleMetiers, "overview") && (
-        <nav><Link href="/dashboard" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/dashboard")}>Tableau de bord</Link></nav>
+        <nav><Link href="/dashboard" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/dashboard")}><span aria-hidden="true" className="mr-3 text-base text-blue-200">▦</span>Tableau de bord</Link></nav>
       )}
       {sections.map((section) => {
         const available = section.items.filter(item => canAccessProductionModule(appRole, roleMetiers, item.key));
@@ -64,11 +68,11 @@ export function Sidebar() {
           <div key={section.key} className="mt-2">
             <button type="button" aria-expanded={open} onClick={() => setExpanded(open ? "" : section.key)}
               className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-left text-sm font-semibold text-white hover:bg-navy-2">
-              {section.label}<span aria-hidden="true" className="text-slate-400">{open ? "−" : "+"}</span>
+              {section.label}<span aria-hidden="true" className={cn("text-slate-400 transition-transform", open && "rotate-180")}>⌄</span>
             </button>
             {open && <nav aria-label={section.label} className="ml-2 space-y-0.5 border-l border-white/15 pl-2">
               {available.map(item => <Link key={item.key} href={item.href} onClick={() => setMobileOpen(false)}
-                className={linkClass(pathname === item.href || pathname.startsWith(item.href + "/"))}>{item.label}</Link>)}
+                className={linkClass(pathname === item.href || pathname.startsWith(item.href + "/"))}>{navIcon(item.key)}{item.label}</Link>)}
             </nav>}
           </div>
         );
@@ -77,8 +81,8 @@ export function Sidebar() {
       {(canUseTeamTools || roleMetiers.length > 0) && <>
         <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Équipes</div>
         <nav className="space-y-1">
-          <Link href="/equipes" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/equipes")}>Toutes les équipes</Link>
-          <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}>Système de pointage</Link>
+          <Link href="/equipes" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/equipes")}><span aria-hidden="true" className="mr-3">♙</span>Toutes les équipes</Link>
+          <Link href="/pointage" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/pointage")}><span aria-hidden="true" className="mr-3">▦</span>Système de pointage</Link>
           {roleMetiers.length > 0 && <div className="mt-2 border-t border-white/10 pt-2">
             <button type="button" aria-expanded={expanded === "metiers"} onClick={() => setExpanded(expanded === "metiers" ? "" : "metiers")}
               className="w-full rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-navy-2">Espaces métier {expanded === "metiers" ? "−" : "+"}</button>
@@ -117,7 +121,7 @@ export function Sidebar() {
       {appRole === "admin" && <>
         <div className="mb-2 mt-8 text-[11px] font-semibold uppercase tracking-widest text-slate-400">Administration</div>
         <nav className="space-y-1">
-          <Link href="/admin" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/admin")}>Gestion des accès</Link>
+          <Link href="/admin" onClick={() => setMobileOpen(false)} className={linkClass(pathname === "/admin")}><span aria-hidden="true" className="mr-3">⚙</span>Gestion des accès</Link>
         </nav>
       </>}
 
@@ -143,10 +147,10 @@ export function Sidebar() {
         className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" />}
 
       <aside className={cn(
-        "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(86vw,300px)] shrink-0 flex-col overflow-y-auto overscroll-contain bg-navy p-5 text-white shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:w-[280px] md:translate-x-0 md:shadow-none",
+        "fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(86vw,300px)] shrink-0 flex-col overflow-y-auto overscroll-contain bg-[#0d1730] p-4 text-white shadow-2xl transition-transform duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:w-[260px] md:translate-x-0 md:shadow-none",
         mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
       )}>
-        <div className="mb-8 flex items-center justify-between">
+        <div className="mb-7 flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.04] p-2">
           <div className="flex min-w-0 items-center gap-3">
             <Image src="/logo-tvplus.png" alt="TV+ Afrique" width={52} height={54} priority className="h-12 w-12 object-contain" />
             <div className="min-w-0">
