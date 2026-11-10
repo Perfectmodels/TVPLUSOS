@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { authenticatedRequest } from "@/lib/api-client";
 import { useTeamStore } from "@/lib/store";
 import { canManageEditorial } from "@/lib/editorial";
 import { slugify } from "@/lib/cms";
+import { CmsRichTextEditor } from "@/components/cms-rich-text-editor";
 import { articleBody, articleWordCount, cmsArticleToHtml, previewDocument, safeArticleUrl, type ArticleBlock } from "@/lib/cms-article-html";
 
 type Category = { id: string; label: string };
@@ -32,7 +33,6 @@ export function CmsArticleEditor({ articleId }: { articleId?: string }) {
   const role=useTeamStore(s=>s.appRole);
   const roleMetiers=useTeamStore(s=>s.roleMetiers);
   const isApprover=canManageEditorial(role,roleMetiers);
-  const contentRef=useRef<HTMLTextAreaElement>(null);
   const [ready,setReady]=useState(false);
   const [busy,setBusy]=useState(false);
   const [uploading,setUploading]=useState(false);
@@ -99,12 +99,6 @@ export function CmsArticleEditor({ articleId }: { articleId?: string }) {
 
   const mark=()=>{setDirty(true);setNotice("");};
   const onTitle=(next:string)=>{setTitle(next);if(!slugEdited)setSlug(slugify(next));mark();};
-  const insert=(before:string,after="")=>{
-    const el=contentRef.current;if(!el)return;
-    const first=el.selectionStart,last=el.selectionEnd,selection=html.slice(first,last);
-    setHtml(html.slice(0,first)+before+selection+after+html.slice(last));mark();
-    requestAnimationFrame(()=>{el.focus();el.setSelectionRange(first+before.length,first+before.length+selection.length);});
-  };
   const uploadCover=async(event:ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];if(!file)return;
     if(!["image/jpeg","image/png","image/webp"].includes(file.type)||file.size>8*1024*1024){
@@ -200,22 +194,20 @@ export function CmsArticleEditor({ articleId }: { articleId?: string }) {
           </section>
 
           <section className={boxClass} aria-label="Corps de l’article">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-              <div><h2 className="font-bold text-navy">Contenu</h2>
-                <p className="text-xs text-slate-500">{words} mots · environ {reading} min de lecture</p></div>
-              <div className="flex flex-wrap gap-1" role="toolbar" aria-label="Mise en forme HTML">
-                {([
-                  ["H2","<h2>","</h2>"],["H3","<h3>","</h3>"],["Paragraphe","<p>","</p>"],
-                  ["Citation","<blockquote>","</blockquote>"],["Gras","<strong>","</strong>"],
-                  ["Lien",'<a href="https://" target="_blank" rel="noopener noreferrer">',"</a>"],
-                ] as const).map(([name,before,after])=><button key={name} type="button" onClick={()=>insert(before,after)} className="min-h-9 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100">{name}</button>)}
-              </div>
+            <div className="mb-4">
+              <h2 className="font-bold text-navy">Contenu</h2>
+              <p className="mt-1 text-xs text-slate-500">{words} mots · environ {reading} min de lecture</p>
             </div>
-            <textarea ref={contentRef} value={html} onChange={e=>{setHtml(e.target.value);mark();}} rows={20} className={inputClass+" min-h-[360px] font-mono text-[13px] leading-7"} placeholder="Rédigez le corps de l’article. Le HTML simple est accepté." />
-            <p className="mt-2 text-xs text-slate-500">Mise en forme identique à l’éditeur TV+ Afrique. Les balises sont conservées dans le document headless.</p>
+            <CmsRichTextEditor
+              initialHtml={html}
+              onChange={(nextHtml) => { setHtml(nextHtml); mark(); }}
+              disabled={busy || uploading}
+            />
             <div className="mt-4 border-t border-slate-100 pt-4">
-              <button type="button" onClick={()=>setShowPreview(v=>!v)} className={buttonClass} aria-expanded={showPreview}>{showPreview?"Masquer l’aperçu":"Afficher l’aperçu"}</button>
-              {showPreview&&<iframe title="Aperçu isolé du corps de l’article" sandbox="" srcDoc={previewDocument(html)} className="mt-3 h-[320px] w-full rounded-lg border border-slate-200 bg-white" />}
+              <button type="button" onClick={() => setShowPreview(v => !v)} className={buttonClass} aria-expanded={showPreview}>
+                {showPreview ? "Masquer l’aperçu" : "Afficher l’aperçu"}
+              </button>
+              {showPreview && <iframe title="Aperçu isolé du corps de l’article" sandbox="" srcDoc={previewDocument(html)} className="mt-3 h-[320px] w-full rounded-lg border border-slate-200 bg-white" />}
             </div>
           </section>
 
