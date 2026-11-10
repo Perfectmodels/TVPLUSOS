@@ -51,7 +51,7 @@ export function OpusClipStudio(){
     try{
       const result=await authenticatedRequest("/api/digital/opusclip?resource=overview");
       if (!isObject(result)) throw new Error("Réponse inattendue du serveur.");
-      const state=result as Overview;
+      const state=result as unknown as Overview;
       setOverview(state);
       if (state.configured && state.storageReady!==false){
         const results=await Promise.allSettled([
@@ -80,7 +80,7 @@ export function OpusClipStudio(){
   },[]);
 
   const clip=useMemo(()=>clips.find(item=>item.clipId===selectedClip),[clips,selectedClip]);
-  const account=useMemo(()=>accounts.find(item=>item.postAccountId===selectedAccount),[accounts,selectedAccount]);
+  const account=useMemo(()=>accounts.find(item=>JSON.stringify([item.postAccountId,item.subAccountId])===selectedAccount),[accounts,selectedAccount]);
   const postsByProject=useMemo(()=>overview?.posts.filter(p=>p.project_id===selectedProject)??[],[overview,selectedProject]);
 
   const createProject=async(e:FormEvent)=>{
@@ -106,7 +106,7 @@ export function OpusClipStudio(){
     try{
       const result=await authenticatedRequest("/api/digital/opusclip",{
         method:"POST",body:JSON.stringify({action:mode,confirm:confirmPublish,requestKey:crypto.randomUUID(),
-          projectId:selectedProject,clipId:clip.clipId,postAccountId:account.postAccountId,
+          projectId:selectedProject,clipId:clip.clipId,postAccountId:account.postAccountId,subAccountId:account.subAccountId,
           title:postTitle,description,...(mode==="schedule"?{publishAt:new Date(publishAt).toISOString()}:{})}),
       });
       if(!isObject(result))throw new Error("Réponse de publication invalide.");
@@ -214,7 +214,7 @@ export function OpusClipStudio(){
           <label className="space-y-1 text-sm font-medium text-navy md:col-span-2">Compte social OpusClip
             <select value={selectedAccount} onChange={e=>setSelectedAccount(e.target.value)} disabled={!canUse||!overview?.canPublish} className={input}>
               <option value="">Sélectionner un compte connecté</option>
-              {accounts.map(a=><option key={a.postAccountId+(a.subAccountId??"")} value={a.postAccountId}>{a.platform} · {a.name}</option>)}
+              {accounts.map(a=><option key={a.postAccountId+(a.subAccountId??"")} value={JSON.stringify([a.postAccountId,a.subAccountId])}>{a.platform} · {a.name}</option>)}
             </select>
           </label>
           <label className="space-y-1 text-sm font-medium text-navy md:col-span-2">Titre
