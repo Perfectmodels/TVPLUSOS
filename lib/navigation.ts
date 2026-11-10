@@ -35,6 +35,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     { key: "digital", label: "Digital", items: [
       { href: "/cms", label: "CMS éditorial", module: "cms" },
       { href: "/numerique", label: "Publications et calendrier", module: "digital" },
+      { href: "/numerique/opusclip", label: "OpusClip Studio", module: "digital" },
     ] },
     { key: "mediatheque", label: "Médiathèque", items: [{ href: "/archives", label: "Archives et droits", module: "archives" }] },
     { key: "collaborateurs", label: "Collaborateurs", items: [
