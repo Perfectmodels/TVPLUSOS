@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeUser } from "@/lib/admin-api";
 import { isCmsValue, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES } from "@/lib/cms";
+import { safeArticleUrl } from "@/lib/cms-article-html";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -29,7 +30,7 @@ export async function GET(request: Request) {
 
   let query = authorization.client
     .from("cms_contents")
-    .select("id, content_type, title, slug, excerpt, status, author_id, category_id, featured_media_id, seo_title, seo_description, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at", { count: "exact" })
+    .select("id, content_type, title, slug, excerpt, body, status, author_id, editor_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at", { count: "exact" })
     .is("archived_at", null)
     .order("updated_at", { ascending: false })
     .range((page - 1) * pageSize, page * pageSize - 1);
@@ -80,6 +81,16 @@ export async function POST(request: Request) {
 
   const slug = typeof body.slug === "string" && body.slug.trim() ? body.slug.trim().slice(0, 200) : title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 200);
 
+  if (body.byline !== undefined && (typeof body.byline !== "string" || body.byline.length > 200)) return NextResponse.json({ error: "La signature de l'article est trop longue." }, { status: 400 });
+  let sourceUrl = "";
+  let coverImageUrl = "";
+  try {
+    sourceUrl = safeArticleUrl(body.sourceUrl);
+    coverImageUrl = safeArticleUrl(body.coverImageUrl);
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "URL invalide." }, { status: 400 });
+  }
+
   const { data, error } = await authorization.client
     .from("cms_contents")
     .insert({
@@ -96,6 +107,10 @@ export async function POST(request: Request) {
       seo_description: typeof body.seoDescription === "string" ? body.seoDescription.trim().slice(0, 300) : "",
       seo_keywords: Array.isArray(body.seoKeywords) ? body.seoKeywords.filter((k: unknown) => typeof k === "string").slice(0, 20) : [],
       is_featured: body.isFeatured === true,
+      byline: typeof body.byline === "string" ? body.byline.trim() || "Rédaction TV+ Afrique" : "Rédaction TV+ Afrique",
+      source_url: sourceUrl,
+      cover_image_url: coverImageUrl,
+      featured_media_id: typeof body.featuredMediaId === "string" && UUID.test(body.featuredMediaId) ? body.featuredMediaId : null,
     })
     .select("id, content_type, title, slug, excerpt, status, author_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at")
     .single();
