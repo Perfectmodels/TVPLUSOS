@@ -30,7 +30,7 @@ export async function GET(request: Request) {
 
   let query = authorization.client
     .from("cms_contents")
-    .select("id, content_type, title, slug, excerpt, status, author_id, category_id, featured_media_id, seo_title, seo_description, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at", { count: "exact" })
+    .select("id, content_type, title, slug, excerpt, body, status, author_id, editor_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at", { count: "exact" })
     .is("archived_at", null)
     .order("updated_at", { ascending: false })
     .range((page - 1) * pageSize, page * pageSize - 1);
