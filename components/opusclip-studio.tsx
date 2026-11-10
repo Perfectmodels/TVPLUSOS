@@ -143,7 +143,7 @@ export function OpusClipStudio(){
           </div>
           <button type="button" onClick={()=>void loadOverview()} disabled={loading||working} className={button}>Actualiser</button>
         </div>
-        <p className="mt-2 text-xs text-slate-500">Connectez d'abord vos comptes sociaux dans OpusClip. Les identifiants privés ne sont jamais exposés au navigateur.</p>
+        <p className="mt-2 text-xs text-slate-500">Connectez d&apos;abord vos comptes sociaux dans OpusClip. Les identifiants privés ne sont jamais exposés au navigateur.</p>
         <a href="https://clip.opus.pro/" target="_blank" rel="noreferrer" className="mt-2 inline-block text-sm font-semibold text-blue-700 underline">Ouvrir OpusClip</a>
       </section>
 
@@ -229,7 +229,7 @@ export function OpusClipStudio(){
         </div>
         <label className="mt-4 flex items-start gap-2 text-sm text-slate-700">
           <input type="checkbox" checked={confirmPublish} onChange={e=>setConfirmPublish(e.target.checked)} disabled={!canUse||!overview?.canPublish} className="mt-1"/>
-          <span>J'ai vérifié l'extrait, les droits, la rédaction et la destination, et j'approuve cette diffusion publique.</span>
+          <span>J&apos;ai vérifié l&apos;extrait, les droits, la rédaction et la destination, et j&apos;approuve cette diffusion publique.</span>
         </label>
         <div className="mt-4 flex flex-wrap gap-2">
           <button type="button" disabled={!canUse||!overview?.canPublish||!selectedProject||!clip||!account||!postTitle.trim()||!confirmPublish||working}
@@ -242,7 +242,7 @@ export function OpusClipStudio(){
 
       <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="font-bold text-navy">Historique de transmission</h2>
-        <p className="mt-1 text-xs text-slate-500">« Envoyée à OpusClip » ne signifie pas nécessairement publiée sur le réseau. Consultez OpusClip pour l'état final.</p>
+        <p className="mt-1 text-xs text-slate-500">« Envoyée à OpusClip » ne signifie pas nécessairement publiée sur le réseau. Consultez OpusClip pour l&apos;état final.</p>
         {postsByProject.length===0?<p className="mt-4 text-sm text-slate-500">Sélectionnez un projet pour consulter ses publications.</p>:
           <div className="mt-3 divide-y divide-slate-100">
             {postsByProject.map(post=><div key={post.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
