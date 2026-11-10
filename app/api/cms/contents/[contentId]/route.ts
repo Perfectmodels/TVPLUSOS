@@ -65,9 +65,15 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
   if (currentError) return NextResponse.json({ error: currentError.message }, { status: 500 });
   if (!current) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
 
+  if (body.expectedVersion !== undefined && (!Number.isSafeInteger(body.expectedVersion) || body.expectedVersion !== current.version)) {
+    return NextResponse.json({ error: "Une nouvelle version de l'article existe. Rechargez avant d'enregistrer." }, { status: 409 });
+  }
   const isAuthor = current.author_id === authorization.userId;
   const isEditor = canManageCms(authorization.appRole, authorization.roleMetiers);
   if (!isAuthor && !isEditor) return NextResponse.json({ error: "Vous ne pouvez pas modifier ce contenu." }, { status: 403 });
+  if (["validee", "programmee", "publiee"].includes(current.status) && !canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
+    return NextResponse.json({ error: "La modification d'un contenu validé est réservée à la direction éditoriale." }, { status: 403 });
+  }
 
   const changes: Record<string, unknown> = { editor_id: authorization.userId };
   if (body.title !== undefined) {
@@ -159,7 +165,7 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Le contenu a été modifié par un autre utilisateur. Rechargez la fiche avant de réenregistrer." }, { status: 409 });
 
-  if (body.body !== undefined || body.title !== undefined || body.excerpt !== undefined || body.status !== undefined) {
+  if (Object.keys(changes).length > 1) {
     await authorization.client.from("cms_content_versions").insert({
       content_id: data.id,
       version: data.version,
