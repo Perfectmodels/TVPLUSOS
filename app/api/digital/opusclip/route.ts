@@ -168,12 +168,12 @@ export async function POST(request: Request) {
       opusRequest("/social-accounts?q=mine"),
       opusRequest("/exportable-clips?q=findByProjectId&projectId="+encodeURIComponent(project.external_project_id)),
     ]);
-    const account = parseSocialAccounts(accountPayload).find(item=>item.postAccountId===body.postAccountId);
+    const account = parseSocialAccounts(accountPayload).find(item=>item.postAccountId===body.postAccountId && item.subAccountId===(typeof body.subAccountId==="string"?body.subAccountId:null));
     const clip = parseClips(clipPayload).find(item=>item.clipId===body.clipId);
     if (!account || !clip) return NextResponse.json({error:"Extrait ou compte social non disponible dans OpusClip."},{status:409});
     const {data:post,error:insertError}=await auth.client.from("opusclip_posts").insert({
       request_key:body.requestKey,project_id:project.id,clip_id:clip.clipId,
-      post_account_id:account.postAccountId, platform:account.platform,
+      post_account_id:account.postAccountId, sub_account_id:account.subAccountId, platform:account.platform,
       title:(body.title as string).trim(),description:typeof body.description==="string"?body.description:"",
       mode:action,publish_at:action==="schedule"?scheduleTime?.toISOString():null,
       created_by:auth.userId,status:"dispatching",
