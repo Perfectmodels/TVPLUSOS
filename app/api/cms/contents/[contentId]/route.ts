@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { authorizeUser } from "@/lib/admin-api";
 import { isCmsValue, CMS_CONTENT_STATUSES } from "@/lib/cms";
+import { safeArticleUrl } from "@/lib/cms-article-html";
+import { canManageEditorial } from "@/lib/editorial";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -16,11 +18,12 @@ export async function GET(request: Request, { params }: { params: { contentId: s
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
+  if (!canManageCms(authorization.appRole, authorization.roleMetiers)) return NextResponse.json({ error: "Accès CMS non autorisé." }, { status: 403 });
   if (!UUID.test(params.contentId)) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
 
   const { data, error } = await authorization.client
     .from("cms_contents")
-    .select("id, content_type, title, slug, excerpt, body, status, author_id, editor_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at, archived_at")
+    .select("id, content_type, title, slug, excerpt, body, status, author_id, editor_id, category_id, featured_media_id, byline, source_url, cover_image_url, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at, archived_at")
     .eq("id", params.contentId)
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -55,7 +58,7 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
 
   const { data: current, error: currentError } = await authorization.client
     .from("cms_contents")
-    .select("id, content_type, title, slug, excerpt, body, status, version, author_id, editor_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, is_featured")
+    .select("id, content_type, title, slug, excerpt, body, status, version, author_id, editor_id, category_id, featured_media_id, byline, source_url, cover_image_url, seo_title, seo_description, seo_keywords, scheduled_at, published_at, is_featured")
     .eq("id", params.contentId)
     .is("archived_at", null)
     .maybeSingle();
@@ -105,6 +108,16 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
     if (body.scheduledAt !== null && (typeof body.scheduledAt !== "string" || !/^\d{4}-\d{2}-\d{2}T/.test(body.scheduledAt))) return NextResponse.json({ error: "La date de programmation est invalide." }, { status: 400 });
     changes.scheduled_at = body.scheduledAt;
   }
+  if (body.byline !== undefined) {
+    if (typeof body.byline !== "string" || body.byline.length > 200) return NextResponse.json({error: "La signature de l'article est invalide."},{status:400});
+    changes.byline = body.byline.trim() || "Rédaction TV+ Afrique";
+  }
+  if (body.sourceUrl !== undefined || body.coverImageUrl !== undefined) {
+    try {
+      if (body.sourceUrl !== undefined) changes.source_url = safeArticleUrl(body.sourceUrl);
+      if (body.coverImageUrl !== undefined) changes.cover_image_url = safeArticleUrl(body.coverImageUrl);
+    } catch (error) { return NextResponse.json({error: error instanceof Error ? error.message : "URL invalide."},{status:400}); }
+  }
   if (body.isFeatured !== undefined) {
     if (typeof body.isFeatured !== "boolean") return NextResponse.json({ error: "Le statut mis en avant est invalide." }, { status: 400 });
     changes.is_featured = body.isFeatured;
@@ -122,12 +135,16 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
       archivee: [],
     };
     if (!transitions[current.status]?.includes(body.status)) return NextResponse.json({ error: "Cette transition de statut n’est pas autorisée." }, { status: 409 });
+    if (["validee", "programmee", "publiee"].includes(body.status) && !canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
+      return NextResponse.json({error:"Cette validation est réservée à la direction éditoriale."},{status:403});
+    }
     if (body.status === "programmee" && !(body.scheduledAt || current.scheduled_at)) return NextResponse.json({ error: "Une date de programmation est requise." }, { status: 400 });
     if (body.status === "publiee") changes.published_at = new Date().toISOString();
     if (body.status === "archivee") changes.archived_at = new Date().toISOString();
     changes.status = body.status;
-    changes.version = current.version + 1;
   }
+
+  if (Object.keys(changes).length > 1) changes.version = current.version + 1;
 
   if (Object.keys(changes).length === 1) return NextResponse.json({ error: "Aucune modification à enregistrer." }, { status: 400 });
 
@@ -135,11 +152,12 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
     .from("cms_contents")
     .update(changes)
     .eq("id", params.contentId)
+    .eq("version", current.version)
     .is("archived_at", null)
-    .select("id, content_type, title, slug, excerpt, status, author_id, editor_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at")
+    .select("id, content_type, title, slug, excerpt, status, author_id, editor_id, category_id, featured_media_id, byline, source_url, cover_image_url, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at")
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  if (!data) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
+  if (!data) return NextResponse.json({ error: "Le contenu a été modifié par un autre utilisateur. Rechargez la fiche avant de réenregistrer." }, { status: 409 });
 
   if (body.body !== undefined || body.title !== undefined || body.excerpt !== undefined || body.status !== undefined) {
     await authorization.client.from("cms_content_versions").insert({
