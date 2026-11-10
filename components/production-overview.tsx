@@ -257,6 +257,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
       </header>
 
       <main className="space-y-7 p-5 md:p-8">
+        <h1 className="sr-only md:hidden">{title}</h1>
         <div className="flex flex-wrap items-center gap-2 md:hidden" role="group" aria-label="Filtres et alertes du tableau de bord">
           <label className="min-w-0 flex-[1_1_100%]">
             <span className="sr-only">Rechercher émissions, sujets, journalistes ou invités</span>
