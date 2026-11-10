@@ -44,9 +44,19 @@ export function AdminControlCenter() {
   const warnings = groups.filter((group) => group.error);
   const priorities = groups.filter((group) => ["validations", "collaborateurs", "retards", "incidents"].includes(group.filter) && (group.total ?? 0) > 0);
   return <>
-    <PageHeader eyebrow="TV+A OS / Administration générale" title="Vue générale" description="Le centre de contrôle opérationnel de TV+ Afrique."
+    <PageHeader mobileHidden eyebrow="TV+A OS / Administration générale" title="Vue générale" description="Le centre de contrôle opérationnel de TV+ Afrique."
       actions={<><label className="sr-only" htmlFor="control-date">Journée de supervision</label><input id="control-date" type="date" value={date} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} className={`${field} max-w-44`} /><button className={button} disabled={loading} onClick={() => void load()}>{loading ? "Actualisation…" : "Actualiser"}</button></>} />
     <div className="space-y-6 p-5 lg:p-8">
+      <h1 className="sr-only md:hidden">Vue générale</h1>
+      <div className="flex items-center justify-between gap-2 md:hidden" role="group" aria-label="Supervision du jour">
+        <label htmlFor="control-date-mobile" className="min-w-0 text-xs font-medium text-slate-600">
+          <span className="sr-only">Journée de supervision</span>
+          <input id="control-date-mobile" type="date" value={date} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} className="min-h-11 max-w-[180px] rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy" />
+        </label>
+        <button type="button" onClick={() => void load()} disabled={loading} aria-label={loading ? "Actualisation en cours" : "Actualiser le tableau de bord"} title="Actualiser" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-xl text-navy disabled:opacity-50">
+          <span aria-hidden="true">↻</span>
+        </button>
+      </div>
       <div className="flex flex-col justify-between gap-4 rounded-2xl bg-navy p-6 text-white lg:flex-row lg:items-center">
         <div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">Votre média, en un regard</p><h2 className="mt-2 text-xl font-bold">Que faut-il traiter aujourd’hui ?</h2><p className="mt-2 text-sm text-slate-300">Suivez la production et les demandes qui nécessitent une intervention.</p></div>
         <form className="flex w-full gap-2 lg:max-w-md" onSubmit={(event: FormEvent) => { event.preventDefault(); if (search.trim()) router.push(`/administration/recherche?q=${encodeURIComponent(search.trim())}`); }}><label className="sr-only" htmlFor="control-search">Recherche globale</label><input id="control-search" value={search} onChange={(event) => setSearch(event.target.value)} className={field} placeholder="Collaborateur, sujet, émission, article…" maxLength={100} /><button className="rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Chercher</button></form>
