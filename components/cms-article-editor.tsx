@@ -12,7 +12,7 @@ import { articleBody, articleWordCount, cmsArticleToHtml, previewDocument, safeA
 type Category = { id: string; label: string };
 type Version = { id: string; version: number; status: string; created_at: string; change_note: string };
 type CmsArticle = {
-  id: string; title: string; slug: string; excerpt: string;
+  id: string; content_type: string; title: string; slug: string; excerpt: string;
   body: ArticleBlock[]; category_id: string | null; status: string; is_featured: boolean;
   byline?: string; source_url?: string; cover_image_url?: string;
   featured_media_id: string | null; featured_media?: { url: string } | null;
