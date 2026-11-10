@@ -208,7 +208,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
 
   return (
     <div className="min-h-screen bg-slate-100/80">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 shadow-sm backdrop-blur md:px-8">
+      <header className="hidden md:sticky md:top-0 md:z-10 md:flex md:flex-wrap md:items-center md:gap-3 md:border-b md:border-slate-200 md:bg-white/95 md:px-8 md:py-4 md:shadow-sm md:backdrop-blur">
         <div className="min-w-52 flex-1">
           <h1 className="text-xl font-black text-navy sm:text-2xl">{title}</h1>
           <p className="text-xs text-slate-500 sm:text-sm">
@@ -257,6 +257,17 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
       </header>
 
       <main className="space-y-7 p-5 md:p-8">
+        <div className="flex flex-wrap items-center gap-2 md:hidden" role="group" aria-label="Filtres et alertes du tableau de bord">
+          <label className="min-w-0 flex-[1_1_100%]">
+            <span className="sr-only">Rechercher émissions, sujets, journalistes ou invités</span>
+            <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Rechercher dans la production…" className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy" />
+          </label>
+          <label className="min-w-0 flex-1">
+            <span className="sr-only">Date du tableau de bord</span>
+            <input type="date" value={date} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-navy" />
+          </label>
+          <button type="button" onClick={() => document.getElementById("production-alerts")?.scrollIntoView({ behavior: "smooth" })} className="min-h-11 shrink-0 rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-navy">Alertes ({overview?.alertCount ?? 0})</button>
+        </div>
         <section className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="break-anywhere text-2xl font-black tracking-tight text-navy sm:text-3xl">
