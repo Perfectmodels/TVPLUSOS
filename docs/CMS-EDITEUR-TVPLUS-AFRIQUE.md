@@ -9,6 +9,13 @@ L’éditeur de référence propose :
 - colonne latérale : **Publication** (statut, rubrique, auteur, mise en avant), **Couverture** URL/aperçu 16:9 et **Source / lien d’origine** ;
 - carte de prévisualisation, comptage des mots et estimation du temps de lecture.
 
+## Éditeur de texte visuel (mise à jour)
+- Zone de rédaction unique utilisant **Tiptap** : paragraphes, titres H2/H3, listes et citations gérés directement dans le document, sans champs ni blocs séparés.
+- Mise en forme sur sélection : gras, italique, souligné, famille et taille de police, couleur du texte, liens, alignement, annuler et rétablir.
+- L’enregistrement continue de conserver un bloc HTML headless JSON. Les autres champs de l’article et le workflow restent inchangés.
+- Les documents antérieurs au format blocs sont ouverts dans l’éditeur visuel, puis convertis seulement à la sauvegarde explicite.
+- Les dépendances Tiptap sont épinglées, sans chargement CDN. La prévisualisation d’article demeure isolée dans une iframe sandboxée.
+
 ## Intégration TV+A OS
 - Routes : \`/cms/articles/nouveau\` et \`/cms/articles/[articleId]\`.
 - L’éditeur conserve le modèle de données **headless** et le workflow existants de TV+A OS plutôt que de copier la base du site public.
