@@ -36,10 +36,10 @@ export async function GET(request: Request) {
       auth.client.from("opusclip_posts").select("id,project_id,clip_id,post_account_id,platform,title,mode,publish_at,status,external_schedule_id,created_at").order("created_at", {ascending:false}).limit(50),
     ]);
     if (projects.error || posts.error) {
-      return NextResponse.json({error:"Le stockage OpusClip n'est pas prêt. Appliquer la migration 0026_opusclip.sql."}, {status:503});
+      return NextResponse.json({configured:opusConfigured(),storageReady:false,canCreate:false,canPublish:false,projects:[],posts:[]});
     }
     return NextResponse.json({
-      configured: opusConfigured(),
+      configured: opusConfigured(), storageReady:true,
       canCreate: manager(auth) || hasBusinessRole(auth.roleMetiers,"community_manager"),
       canPublish: manager(auth),
       projects: projects.data ?? [], posts: posts.data ?? [],
