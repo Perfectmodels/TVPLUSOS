@@ -7,6 +7,7 @@ import { authenticatedRequest } from "@/lib/api-client";
 import { canManageEditorial } from "@/lib/editorial";
 import { CMS_BLOCK_TYPES, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES, CMS_TYPE_FIELDS, hasField, slugify, type CmsContentType } from "@/lib/cms";
 import { useTeamStore } from "@/lib/store";
+import { hasBusinessRole } from "@/lib/types";
 
 
 type CmsBlock = { type: string; content: string; level?: number; items?: string[]; url?: string; alt?: string; caption?: string };
@@ -82,6 +83,7 @@ export function CmsWorkspace() {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const canManage = canManageEditorial(appRole, roleMetiers);
+  const canWrite = canManage || hasBusinessRole(roleMetiers, "journaliste") || hasBusinessRole(roleMetiers, "correspondant");
 
   const [contents, setContents] = useState<CmsContent[]>([]);
   const [categories, setCategories] = useState<CmsCategory[]>([]);
@@ -99,7 +101,7 @@ export function CmsWorkspace() {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [excerpt, setExcerpt] = useState("");
-  const [contentType, setContentType] = useState("article");
+  const [contentType, setContentType] = useState("brief");
   const [interviewee, setInterviewee] = useState("");
   const [location, setLocation] = useState("");
   const [tags, setTags] = useState("");
@@ -120,7 +122,7 @@ export function CmsWorkspace() {
     try {
       const [contentsPayload, categoriesPayload] = await Promise.all([
         authenticatedRequest(`/api/cms/contents?status=${statusFilter === "all" ? "" : statusFilter}&type=${typeFilter === "all" ? "" : typeFilter}&q=${encodeURIComponent(search)}`),
-        fetch("/api/cms/categories").then((r) => r.json()),
+        authenticatedRequest("/api/cms/categories"),
       ]);
       if (!isRecord(contentsPayload) || !Array.isArray(contentsPayload.contents) || !contentsPayload.contents.every(isContent)) throw new Error("Les contenus reçus sont invalides.");
       if (!isRecord(categoriesPayload) || !Array.isArray(categoriesPayload.categories)) throw new Error("Les catégories sont indisponibles.");
@@ -147,7 +149,7 @@ export function CmsWorkspace() {
     setTitle("");
     setSlug("");
     setExcerpt("");
-    setContentType("article");
+    setContentType("brief");
     setCategoryId("");
     setBlocks([{ type: "paragraph", content: "" }]);
     setSeoTitle("");
@@ -275,8 +277,6 @@ export function CmsWorkspace() {
 
   const filtered = useMemo(() => contents, [contents]);
 
-  const _readingTime = blocks.reduce((count, b) => count + (b.content ? b.content.split(/\s+/).length : 0), 0);
-
   return (
     <>
       <PageHeader
@@ -322,10 +322,10 @@ export function CmsWorkspace() {
                     </div>
                     <h3 className="mt-2 text-base font-bold text-navy">{content.title}</h3>
                     {content.excerpt && <p className="mt-1 text-sm text-slate-600">{content.excerpt}</p>}
-                    <p className="mt-1 text-xs text-slate-400">/{content.slug} · v{content.version} · {_readingTime} mots · {content.author_name ?? "Auteur inconnu"}</p>
+                    <p className="mt-1 text-xs text-slate-400">/{content.slug} · v{content.version} · {content.reading_time_minutes ? `${content.reading_time_minutes} min de lecture` : "Durée non calculée"} · {content.author_name ?? "Auteur inconnu"}</p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {canManage && (content.content_type === "article"
+                    {canWrite && (content.content_type === "article"
                       ? <Link href={`/cms/articles/${content.id}`} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</Link>
                       : <button type="button" onClick={() => void openEditor(content)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</button>)}
                     {canManage && content.status !== "archivee" && <button type="button" disabled={saving} onClick={() => void archiveContent(content)} className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Archiver</button>}
@@ -376,7 +376,7 @@ export function CmsWorkspace() {
                   <div className="grid gap-4 md:grid-cols-2">
                     {!editingId && <label className={labelClass}>Type de contenu
                       <select value={contentType} onChange={(e) => setContentType(e.target.value)} className={fieldClass}>
-                        {CMS_CONTENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        {CMS_CONTENT_TYPES.filter(t => t.value !== "article").map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                       </select>
                     </label>}
                     <label className={labelClass}>Titre
