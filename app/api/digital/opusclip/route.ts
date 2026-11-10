@@ -199,7 +199,7 @@ export async function POST(request: Request) {
       }).eq("id",post.id);
       if (saveError) return NextResponse.json({postId:post.id,status:"uncertain",warning:"OpusClip a répondu, mais l'enregistrement local doit être vérifié."},{status:202});
       return NextResponse.json({postId:post.id,status,scheduleId},{status:action==="schedule"?201:202});
-    }catch(error){
+    }catch{
       await auth.client.from("opusclip_posts").update({status:"uncertain",updated_at:new Date().toISOString()}).eq("id",post.id);
       return NextResponse.json({error:"Opération potentiellement transmise : vérifier dans OpusClip avant de réessayer.",postId:post.id},{status:502});
     }
