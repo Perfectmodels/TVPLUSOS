@@ -105,10 +105,11 @@ main, section, article, aside, form {
   .mobile-page-gutter { padding-left: 1rem !important; padding-right: 1rem !important; }
   .mobile-stack { flex-direction: column !important; align-items: stretch !important; }
   .mobile-full { width: 100% !important; }
+  /* The app already has a fixed mobile navigation header. Content headings must scroll normally. */
   .mobile-page-header {
-    gap: .75rem;
+    gap: .5rem;
     align-items: flex-start;
-    padding: .875rem 1rem;
+    padding: .75rem 1rem;
   }
   .mobile-page-header h1 {
     font-size: 1.35rem;
@@ -120,8 +121,10 @@ main, section, article, aside, form {
     flex-wrap: wrap;
   }
   .mobile-page-header__actions > * {
-    width: 100%;
+    width: auto;
+    max-width: 100%;
     min-height: 2.75rem;
+    flex: 0 1 auto;
   }
   .mobile-content { padding: 1rem !important; }
   .overflow-x-auto { margin-right: -1rem; padding-right: 1rem; }
