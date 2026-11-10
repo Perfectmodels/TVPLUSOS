@@ -3,7 +3,6 @@
  * never import it from client components or expose the API key in responses.
  * API reference: https://help.opus.pro/api-reference/quickstart
  */
-import "server-only";
 
 const BASE = "https://api.opus.pro/api";
 const DEFAULT_TIMEOUT_MS = 15000;
@@ -138,6 +137,7 @@ export async function opusRequest(path: string, init: RequestInit = {}): Promise
         : "OpusClip a refusé la demande (HTTP " + response.status + ").";
       throw new OpusClipError(message, response.status === 429 ? 429 : 502);
     }
+    if (response.status === 204) return { ok: true };
     return await response.json();
   } catch (error) {
     if (error instanceof OpusClipError) throw error;
