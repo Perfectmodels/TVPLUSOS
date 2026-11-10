@@ -1,19 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageEditorial } from "@/lib/editorial";
 import { CMS_BLOCK_TYPES, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES, CMS_TYPE_FIELDS, hasField, slugify, type CmsContentType } from "@/lib/cms";
 import { useTeamStore } from "@/lib/store";
+import { hasBusinessRole } from "@/lib/types";
 
 
 type CmsBlock = { type: string; content: string; level?: number; items?: string[]; url?: string; alt?: string; caption?: string };
 
 type CmsContent = {
-  id: string; content_type: string; title: string; slug: string; excerpt: string; body: CmsBlock[];
+  id: string; content_type: string; title: string; slug: string; excerpt: string; body?: CmsBlock[];
   status: string; author_id: string | null; editor_id: string | null; category_id: string | null;
-  featured_media_id: string | null; seo_title: string; seo_description: string; seo_keywords: string[];
+  featured_media_id: string | null; seo_title: string; seo_description: string; seo_keywords?: string[];
   scheduled_at: string | null; published_at: string | null; version: number; is_featured: boolean;
   reading_time_minutes: number | null; created_at: string; updated_at: string; author_name?: string | null;
 };
@@ -32,13 +34,13 @@ function isBlock(value: unknown): value is CmsBlock {
 function isContent(value: unknown): value is CmsContent {
   return isRecord(value) && typeof value.id === "string" && typeof value.content_type === "string" &&
     typeof value.title === "string" && typeof value.slug === "string" && typeof value.excerpt === "string" &&
-    Array.isArray(value.body) && value.body.every(isBlock) && typeof value.status === "string" &&
+    (value.body === undefined || (Array.isArray(value.body) && value.body.every(isBlock))) && typeof value.status === "string" &&
     (typeof value.author_id === "string" || value.author_id === null) &&
-    (typeof value.editor_id === "string" || value.editor_id === null) &&
+    (value.editor_id === undefined || typeof value.editor_id === "string" || value.editor_id === null) &&
     (typeof value.category_id === "string" || value.category_id === null) &&
     (typeof value.featured_media_id === "string" || value.featured_media_id === null) &&
     typeof value.seo_title === "string" && typeof value.seo_description === "string" &&
-    Array.isArray(value.seo_keywords) && value.seo_keywords.every((k: unknown) => typeof k === "string") &&
+    (value.seo_keywords === undefined || (Array.isArray(value.seo_keywords) && value.seo_keywords.every((k: unknown) => typeof k === "string"))) &&
     (typeof value.scheduled_at === "string" || value.scheduled_at === null) &&
     (typeof value.published_at === "string" || value.published_at === null) &&
     typeof value.version === "number" && typeof value.is_featured === "boolean" &&
@@ -81,6 +83,7 @@ export function CmsWorkspace() {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const canManage = canManageEditorial(appRole, roleMetiers);
+  const canWrite = canManage || hasBusinessRole(roleMetiers, "journaliste") || hasBusinessRole(roleMetiers, "correspondant");
 
   const [contents, setContents] = useState<CmsContent[]>([]);
   const [categories, setCategories] = useState<CmsCategory[]>([]);
@@ -98,7 +101,7 @@ export function CmsWorkspace() {
   const [title, setTitle] = useState("");
   const [slug, setSlug] = useState("");
   const [excerpt, setExcerpt] = useState("");
-  const [contentType, setContentType] = useState("article");
+  const [contentType, setContentType] = useState("brief");
   const [interviewee, setInterviewee] = useState("");
   const [location, setLocation] = useState("");
   const [tags, setTags] = useState("");
@@ -146,7 +149,7 @@ export function CmsWorkspace() {
     setTitle("");
     setSlug("");
     setExcerpt("");
-    setContentType("article");
+    setContentType("brief");
     setCategoryId("");
     setBlocks([{ type: "paragraph", content: "" }]);
     setSeoTitle("");
@@ -165,28 +168,29 @@ export function CmsWorkspace() {
     setNotice(null);
   };
 
-  const openEditor = async (content: CmsContent) => {
-    setEditingId(content.id);
-    setTitle(content.title);
-    setSlug(content.slug);
-    setExcerpt(content.excerpt);
-    setContentType(content.content_type);
-    setCategoryId(content.category_id ?? "");
-    setBlocks(content.body.length ? content.body : [{ type: "paragraph", content: "" }]);
-    setSeoTitle(content.seo_title);
-    setSeoDescription(content.seo_description);
-    setSeoKeywords(content.seo_keywords.join(", "));
-    setIsFeatured(content.is_featured);
-    setScheduledAt(content.scheduled_at ? content.scheduled_at.slice(0, 16) : "");
-    setChangeNote("");
-    setInterviewee("");
-    setLocation("");
-    setTags("");
-    setPreviewMode(false);
-    setEditorOpen(true);
-    setError(null);
-    setNotice(null);
-    await loadVersions(content.id);
+  const openEditor = async (item: CmsContent) => {
+    setError(null);setNotice(null);
+    try {
+      const response = await authenticatedRequest(`/api/cms/contents/${item.id}`);
+      if (!isRecord(response) || !isContent(response.content)) throw new Error("Impossible de récupérer le contenu complet.");
+      const content = response.content as CmsContent;
+      setEditingId(content.id);
+      setTitle(content.title);
+      setSlug(content.slug);
+      setExcerpt(content.excerpt);
+      setContentType(content.content_type);
+      setCategoryId(content.category_id ?? "");
+      setBlocks(content.body?.length ? content.body : [{ type: "paragraph", content: "" }]);
+      setSeoTitle(content.seo_title);
+      setSeoDescription(content.seo_description);
+      setSeoKeywords((content.seo_keywords ?? []).join(", "));
+      setIsFeatured(content.is_featured);
+      setScheduledAt(content.scheduled_at ? content.scheduled_at.slice(0, 16) : "");
+      setChangeNote("");
+      setInterviewee("");setLocation("");setTags("");
+      setPreviewMode(false);setEditorOpen(true);
+      if (Array.isArray(response.versions)) setVersions(response.versions.filter(isVersion));
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Impossible d'ouvrir le document."); }
   };
 
   const saveContent = async (newStatus?: string) => {
@@ -282,7 +286,10 @@ export function CmsWorkspace() {
         eyebrow="TV+A CMS · Contenu structuré et API"
         title="Gestionnaire de contenu"
         description="Modèles de contenu, blocs structurés, workflow de publication, versions et métadonnées SEO. API headless pour diffusion multi-canal."
-        actions={<button type="button" onClick={openNewEditor} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3">+ Nouveau contenu</button>}
+        actions={<div className="flex flex-wrap items-center gap-2">
+          <Link href="/cms/articles/nouveau" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3">+ Nouvel article</Link>
+          <button type="button" onClick={openNewEditor} className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy">Autre contenu</button>
+        </div>}
       />
       <div className="space-y-6 p-5 sm:p-8">
         {(error || notice) && <div role={error ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{error || notice}</div>}
@@ -323,7 +330,9 @@ export function CmsWorkspace() {
                     <p className="mt-1 text-xs text-slate-400">/{content.slug} · v{content.version} · {_readingTime} mots · {content.author_name ?? "Auteur inconnu"}</p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {canManage && <button type="button" onClick={() => void openEditor(content)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</button>}
+                    {canWrite && (content.content_type === "article"
+                      ? <Link href={`/cms/articles/${content.id}`} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</Link>
+                      : <button type="button" onClick={() => void openEditor(content)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</button>)}
                     {canManage && content.status !== "archivee" && <button type="button" disabled={saving} onClick={() => void archiveContent(content)} className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Archiver</button>}
                     {canManage && content.status === "brouillon" && <button type="button" disabled={saving} onClick={() => void changeStatus(content, "a_valider")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Soumettre</button>}
                     {canManage && content.status === "a_valider" && <button type="button" disabled={saving} onClick={() => void changeStatus(content, "validee")} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Valider</button>}
@@ -372,9 +381,9 @@ export function CmsWorkspace() {
                   <div className="grid gap-4 md:grid-cols-2">
                     {!editingId && <label className={labelClass}>Type de contenu
                       <select value={contentType} onChange={(e) => setContentType(e.target.value)} className={fieldClass}>
-                        {CMS_CONTENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                        {CMS_CONTENT_TYPES.filter(t => t.value !== "article").map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                       </select>
-                    </label>}
+                    </label>
                     <label className={labelClass}>Titre
                       <input required maxLength={300} value={title} onChange={(e) => { setTitle(e.target.value); if (!editingId) setSlug(slugify(e.target.value)); }} className={fieldClass} placeholder="Titre du contenu" />
                     </label>
