@@ -5,24 +5,27 @@ export function PageHeader({
   title,
   description,
   actions,
+  mobileHidden = false,
 }: {
   eyebrow?: string;
   title: string;
   description?: string;
   actions?: ReactNode;
+  /** Hide the secondary page banner on mobile (dashboard already has a main navigation header). */
+  mobileHidden?: boolean;
 }) {
   return (
-    <header className="mobile-page-header motion-fade-in sticky top-16 z-20 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-8 py-5 shadow-sm shadow-slate-200/30 backdrop-blur-xl md:top-0 md:z-10">
+    <header className={`${mobileHidden ? "hidden md:flex" : "flex"} mobile-page-header motion-fade-in relative z-10 flex-wrap items-center justify-between gap-3 px-4 py-3 md:sticky md:top-0 md:gap-4 md:border-b md:border-slate-200/80 md:bg-white/95 md:px-8 md:py-5 md:shadow-sm md:shadow-slate-200/30 md:backdrop-blur-xl`}>
       <div className="min-w-0">
         {eyebrow && (
-          <div className="text-[11px] font-semibold uppercase tracking-widest text-slate-500">
+          <div className="hidden text-[11px] font-semibold uppercase tracking-widest text-slate-500 md:block">
             {eyebrow}
           </div>
         )}
-        <h1 className="text-3xl font-black tracking-tight text-navy">{title}</h1>
-        {description && <p className="mt-1 max-w-3xl text-sm text-slate-500">{description}</p>}
+        <h1 className="text-xl font-black tracking-tight text-navy md:text-3xl">{title}</h1>
+        {description && <p className="mt-1 hidden max-w-3xl text-sm text-slate-500 md:block">{description}</p>}
       </div>
-      {actions && <div className="mobile-page-header__actions flex min-w-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="mobile-page-header__actions flex min-w-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }
