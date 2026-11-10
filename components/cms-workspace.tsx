@@ -286,14 +286,12 @@ export function CmsWorkspace() {
         eyebrow="TV+A CMS · Contenu structuré et API"
         title="Gestionnaire de contenu"
         description="Modèles de contenu, blocs structurés, workflow de publication, versions et métadonnées SEO. API headless pour diffusion multi-canal."
-        actions={<div className="flex flex-wrap items-center gap-2">
-          <Link href="/cms/articles/nouveau" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3">+ Nouvel article</Link>
-          <button type="button" onClick={openNewEditor} className="min-h-11 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-navy">Autre contenu</button>
-        </div>}
+        actions={<Link href="/cms/articles/nouveau" className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3">+ Nouvel article</Link>}
       />
       <div className="space-y-6 p-5 sm:p-8">
         {(error || notice) && <div role={error ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{error || notice}</div>}
 
+        <div><button type="button" onClick={openNewEditor} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy">+ Autre type de contenu</button></div>
         <section className="flex flex-wrap items-end gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm">
           <label className="min-w-0 flex-1 space-y-1 text-xs font-semibold text-slate-600">Recherche
             <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") void load(); }} placeholder="Titre, chapô, slug…" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal text-navy" />
