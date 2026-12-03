@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { EDITORIAL_SHOWS } from "@/lib/editorial-directory";
+import { CONDUCTOR_TEMPLATES, DURATION_PRESETS, buildConductorTemplate } from "@/lib/conductor-templates";
 import {
   isSubjectType,
   isSubjectWorkflow,
@@ -24,6 +25,8 @@ type Conductor = {
   air_date: string;
   created_at: string;
   updated_at: string;
+  target_duration_seconds?: number | null;
+  template_key?: string | null;
 };
 
 type Journalist = { id: string; nom: string };
@@ -226,6 +229,10 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [notice, setNotice] = useState<string | null>(null);
   const [conductorName, setConductorName] = useState("");
   const [sourceConductorId, setSourceConductorId] = useState("");
+  const [templateKey, setTemplateKey] = useState("");
+  const [targetMinutes, setTargetMinutes] = useState("180");
+  const [copyContent, setCopyContent] = useState(true);
+  const templatePreview = useMemo(() => templateKey && Number.isInteger(Number(targetMinutes)) && Number(targetMinutes) >= 10 && Number(targetMinutes) <= 720 ? buildConductorTemplate(templateKey, Number(targetMinutes)) : [], [templateKey, targetMinutes]);
   const [conductorDate, setConductorDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -333,7 +340,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     try {
       const payload = await authenticatedRequest("/api/production/conductors", {
         method: "POST",
-        body: JSON.stringify({ name: conductorName, airDate: conductorDate, ...(sourceConductorId ? { sourceConductorId } : {}) }),
+        body: JSON.stringify({ name: conductorName, airDate: conductorDate, ...(sourceConductorId ? { sourceConductorId, copyContent } : {}), ...(templateKey ? { templateKey } : {}), ...(targetMinutes ? { targetMinutes: Number(targetMinutes) } : {}) }),
       });
       if (!isRecord(payload) || !isConductor(payload.conductor)) {
         throw new Error("Le serveur n’a pas confirmé le conducteur.");
@@ -346,7 +353,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       setEditingId(null);
       setSelectedId((payload.conductor as Conductor).id);
       setConductorName("");
-      setNotice(sourceConductorId ? "La nouvelle édition a été créée depuis le modèle." : "Le conducteur a été créé.");
+      setNotice(sourceConductorId ? "Le conducteur a été dupliqué. Modifiez les sujets de cette nouvelle édition." : templateKey ? "Le modèle a été chargé : toutes les séquences sont modifiables." : "Le conducteur a été créé.");
+      setTemplateKey("");
       setSourceConductorId("");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de créer le conducteur.");
@@ -605,6 +613,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               <div className="text-sm text-slate-600">
                 <span className="font-semibold text-navy">{subjects.length}</span> sujets ·{" "}
                 <span className="font-semibold text-navy">{formatTime(totalDuration)}</span> durée cumulée
+                {selectedConductor.target_duration_seconds != null && <div className="mt-1">Cible : {formatTime(selectedConductor.target_duration_seconds)} · <span className={totalDuration > selectedConductor.target_duration_seconds ? "font-semibold text-red-700" : "text-slate-600"}>{totalDuration > selectedConductor.target_duration_seconds ? "Dépassement" : "Temps restant"} : {formatTime(Math.abs(selectedConductor.target_duration_seconds - totalDuration))}</span></div>}
+                {mode === "writing" && canEdit && <button type="button" disabled={saving || loading} onClick={() => { setTemplateKey(""); setSourceConductorId(selectedConductor.id); setConductorName(selectedConductor.name); setTargetMinutes(selectedConductor.target_duration_seconds ? String(selectedConductor.target_duration_seconds / 60) : ""); setCopyContent(true); }} className="mt-2 block rounded-lg border border-navy px-3 py-2 font-semibold text-navy">Dupliquer cette édition</button>}
               </div>
             )}
           </div>
@@ -615,24 +625,41 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               className="grid gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto_auto]"
             >
               <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
-                Créer depuis un conducteur existant (facultatif)
+                Modèle d’émission
+                <select disabled={saving} value={templateKey} onChange={(event) => { const key = event.target.value; const item = CONDUCTOR_TEMPLATES.find((t) => t.id === key); setTemplateKey(key); setSourceConductorId(""); setConductorName(item?.name ?? ""); if (item) setTargetMinutes(String(item.minutes)); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+                  <option value="">Sans modèle prédéfini</option>
+                  {CONDUCTOR_TEMPLATES.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.minutes} min (modifiable)</option>)}
+                </select>
+              </label>
+              <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
+                Ou dupliquer un conducteur existant
                 <select value={sourceConductorId} onChange={(event) => {
                   const id = event.target.value;
+                  const source = conductors.find((item) => item.id === id);
                   setSourceConductorId(id);
-                  setConductorName(conductors.find((item) => item.id === id)?.name ?? "");
+                  setTemplateKey("");
+                  setConductorName(source?.name ?? "");
+                  setTargetMinutes(source?.target_duration_seconds ? String(source.target_duration_seconds / 60) : "");
                 }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
                   <option value="">Nouvelle édition vierge</option>
                   {conductors.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.air_date}</option>)}
                 </select>
-                {sourceConductorId && <span className="block text-xs font-normal text-slate-500">Seuls les titres, types, durées et ordre sont repris. Invités, affectations, scripts et état antenne sont réinitialisés.</span>}
+                {sourceConductorId && <span className="block text-xs font-normal text-slate-500">Titres, types, durées et ordre conservés. Invités, affectations et états antenne réinitialisés.</span>}
               </label>
+              {sourceConductorId && <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-3"><input type="checkbox" checked={copyContent} onChange={(e) => setCopyContent(e.target.checked)} /> Conserver aussi les scripts, angles et notes de régie à relire</label>}
+              <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
+                Durée cible (minutes)
+                <input type="number" min={10} max={720} step={1} required={Boolean(templateKey)} value={targetMinutes} onChange={(e) => setTargetMinutes(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"/>
+                <span className="flex flex-wrap gap-2">{DURATION_PRESETS.map((m) => <button key={m} type="button" onClick={() => setTargetMinutes(String(m))} className={`rounded-lg border px-2 py-1 text-xs ${Number(targetMinutes) === m ? "border-navy bg-navy text-white" : "border-slate-300"}`}>{m >= 60 ? `${Math.floor(m/60)} h${m%60 ? ` ${m%60}` : ""}` : `${m} min`}</button>)}</span>
+              </label>
+              {templatePreview.length > 0 && <details className="rounded-lg bg-slate-50 p-3 text-sm sm:col-span-3"><summary className="cursor-pointer font-semibold text-navy">{templatePreview.length} séquences · {formatTime(templatePreview.reduce((n, item) => n+item.duration_seconds, 0))}</summary><ol className="mt-2 max-h-56 space-y-1 overflow-y-auto">{templatePreview.map((item,i) => <li key={i} className="flex justify-between gap-2"><span>{item.title}</span><span className="shrink-0 tabular-nums">{formatTime(item.duration_seconds)}</span></li>)}</ol></details>}
               <label className="space-y-1.5 text-sm font-semibold text-slate-700">
                 Nom du conducteur
                 <input
                   required
                   maxLength={120}
                   value={conductorName}
-                  readOnly={Boolean(sourceConductorId)}
+                  readOnly={Boolean(sourceConductorId || templateKey)}
                   onChange={(event) => setConductorName(event.target.value)}
                   placeholder="Journal de 19 h 30"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
@@ -653,7 +680,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 disabled={saving}
                 className="self-end rounded-lg border border-navy px-4 py-2.5 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50"
               >
-                {saving ? "Création…" : sourceConductorId ? "Utiliser comme modèle" : "Créer"}
+                {saving ? "Création…" : sourceConductorId ? "Dupliquer" : templateKey ? "Créer depuis le modèle" : "Créer"}
               </button>
             </form>
           )}
