@@ -224,6 +224,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [conductorName, setConductorName] = useState("");
+  const [sourceConductorId, setSourceConductorId] = useState("");
   const [conductorDate, setConductorDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -323,7 +324,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     try {
       const payload = await authenticatedRequest("/api/production/conductors", {
         method: "POST",
-        body: JSON.stringify({ name: conductorName, airDate: conductorDate }),
+        body: JSON.stringify({ name: conductorName, airDate: conductorDate, ...(sourceConductorId ? { sourceConductorId } : {}) }),
       });
       if (!isRecord(payload) || !isConductor(payload.conductor)) {
         throw new Error("Le serveur n’a pas confirmé le conducteur.");
@@ -331,7 +332,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       setConductors((current) => [payload.conductor as Conductor, ...current]);
       setSelectedId((payload.conductor as Conductor).id);
       setConductorName("");
-      setNotice("Le conducteur a été créé.");
+      setNotice(sourceConductorId ? "La nouvelle édition a été créée depuis le modèle." : "Le conducteur a été créé.");
+      setSourceConductorId("");
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de créer le conducteur.");
     } finally {
@@ -575,12 +577,25 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               onSubmit={createConductor}
               className="grid gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto_auto]"
             >
+              <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
+                Créer depuis un conducteur existant (facultatif)
+                <select value={sourceConductorId} onChange={(event) => {
+                  const id = event.target.value;
+                  setSourceConductorId(id);
+                  setConductorName(conductors.find((item) => item.id === id)?.name ?? "");
+                }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+                  <option value="">Nouvelle édition vierge</option>
+                  {conductors.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.air_date}</option>)}
+                </select>
+                {sourceConductorId && <span className="block text-xs font-normal text-slate-500">Seuls les titres, types, durées et ordre sont repris. Invités, affectations, scripts et état antenne sont réinitialisés.</span>}
+              </label>
               <label className="space-y-1.5 text-sm font-semibold text-slate-700">
                 Nom du conducteur
                 <input
                   required
                   maxLength={120}
                   value={conductorName}
+                  readOnly={Boolean(sourceConductorId)}
                   onChange={(event) => setConductorName(event.target.value)}
                   placeholder="Journal de 19 h 30"
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
@@ -601,7 +616,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 disabled={saving}
                 className="self-end rounded-lg border border-navy px-4 py-2.5 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50"
               >
-                {saving ? "Création…" : "Créer"}
+                {saving ? "Création…" : sourceConductorId ? "Utiliser comme modèle" : "Créer"}
               </button>
             </form>
           )}
