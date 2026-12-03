@@ -39,7 +39,8 @@ begin
     (row_number() over(order by s.position,s.created_at,s.id)-1)::integer,
     p_actor,p_actor
   from public.production_subjects s
-  where s.conductor_id=source_row.id and s.archived_at is null;
+  where s.conductor_id=source_row.id and s.archived_at is null
+  order by s.position,s.created_at,s.id;
   return to_jsonb(new_row);
 end;
 $$;
