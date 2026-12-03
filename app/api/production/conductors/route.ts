@@ -62,16 +62,35 @@ export async function POST(request: Request) {
   }
   if (
     !isRecord(body) ||
-    Object.keys(body).some((key) => key !== "name" && key !== "airDate") ||
+    Object.keys(body).some((key) => key !== "name" && key !== "airDate" && key !== "sourceConductorId") ||
     typeof body.name !== "string" ||
     !body.name.trim() ||
     body.name.trim().length > 120 ||
-    !isIsoDate(body.airDate)
+    !isIsoDate(body.airDate) ||
+    (body.sourceConductorId !== undefined && (typeof body.sourceConductorId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(body.sourceConductorId)))
   ) {
     return NextResponse.json(
       { error: "Un nom de conducteur et une date de diffusion valides sont obligatoires." },
       { status: 400 },
     );
+  }
+
+  if (typeof body.sourceConductorId === "string") {
+    const canDuplicate = authorization.appRole === "admin" ||
+      hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
+      hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
+      hasBusinessRole(authorization.roleMetiers, "chef_edition");
+    if (!canDuplicate) return NextResponse.json({ error: "Action réservée aux responsables d’édition." }, { status: 403 });
+    const { data, error } = await authorization.client.rpc("duplicate_production_conductor", {
+      p_source_id: body.sourceConductorId,
+      p_air_date: body.airDate,
+      p_actor: authorization.userId,
+    });
+    if (error) {
+      const status = error.code === "23505" ? 409 : error.code === "P0002" ? 404 : error.code === "PGRST202" || error.code === "42883" ? 503 : 500;
+      return NextResponse.json({ error: status === 409 ? "Cette édition existe déjà." : status === 404 ? "Conducteur source introuvable." : status === 503 ? "Le module de duplication nécessite la migration de base 0016." : "La duplication a échoué." }, { status });
+    }
+    return NextResponse.json({ conductor: data }, { status: 201 });
   }
 
   const { data, error } = await authorization.client
