@@ -49,7 +49,8 @@ export async function GET(
     .eq("conductor_id", params.conductorId)
     .is("archived_at", null)
     .order("position")
-    .order("created_at");
+    .order("created_at")
+    .order("id");
   if (subjectsError) {
     return NextResponse.json({ error: subjectsError.message }, { status: 500 });
   }
