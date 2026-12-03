@@ -72,6 +72,7 @@ export async function PATCH(
           "guestNames",
           "script",
           "studioNotes",
+          "cameraSource",
           "presenterReady",
     ].forEach((key) => allowedKeys.add(key));
   }
