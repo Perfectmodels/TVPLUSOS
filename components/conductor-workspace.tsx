@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -218,6 +218,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [editorialEvents, setEditorialEvents] = useState<EditorialEventOption[]>([]);
   const [selectedId, setSelectedId] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const detailRequest = useRef(0);
   const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -276,9 +277,11 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   }, [mode]);
 
   const loadDetail = useCallback(async (id: string) => {
+    const requestId = ++detailRequest.current;
     if (!id) {
       setSubjects([]);
       setLiveEvents([]);
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -297,12 +300,17 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       ) {
         throw new Error("Le conducteur reçu est invalide.");
       }
+      if (requestId !== detailRequest.current) return;
       setSubjects(payload.subjects as Subject[]);
       setLiveEvents(payload.liveEvents as LiveEvent[]);
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Impossible de charger ce conducteur.");
+      if (requestId === detailRequest.current) {
+        setSubjects([]);
+        setLiveEvents([]);
+        setError(loadError instanceof Error ? loadError.message : "Impossible de charger ce conducteur.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === detailRequest.current) setLoading(false);
     }
   }, []);
 
@@ -314,6 +322,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
   useEffect(() => {
     void loadDetail(selectedId);
+    return () => { detailRequest.current += 1; };
   }, [loadDetail, selectedId]);
 
   const createConductor = async (event: FormEvent<HTMLFormElement>) => {
@@ -330,6 +339,11 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
         throw new Error("Le serveur n’a pas confirmé le conducteur.");
       }
       setConductors((current) => [payload.conductor as Conductor, ...current]);
+      detailRequest.current += 1;
+      setSubjects([]);
+      setLiveEvents([]);
+      setFormOpen(false);
+      setEditingId(null);
       setSelectedId((payload.conductor as Conductor).id);
       setConductorName("");
       setNotice(sourceConductorId ? "La nouvelle édition a été créée depuis le modèle." : "Le conducteur a été créé.");
@@ -454,15 +468,30 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   };
 
   const moveSubject = async (subject: Subject, direction: -1 | 1) => {
-    const ordered = [...subjects].sort((a, b) => a.position - b.position);
+    if (!selectedId || saving || loading) return;
+    const ordered = [...subjects].sort((a, b) => a.position - b.position || Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
     const index = ordered.findIndex((entry) => entry.id === subject.id);
     const target = ordered[index + direction];
     if (!target) return;
     setSaving(true);
-    const first = await patchSubject(subject.id, { position: target.position });
-    const second = first && (await patchSubject(target.id, { position: subject.position }));
-    if (first && second) setNotice("L’ordre du conducteur a été mis à jour.");
-    setSaving(false);
+    setError(null);
+    setNotice(null);
+    const expected = ordered.map((entry) => entry.id);
+    const order = [...expected];
+    [order[index], order[index + direction]] = [order[index + direction], order[index]];
+    try {
+      await authenticatedRequest(`/api/production/conductors/${encodeURIComponent(selectedId)}/reorder`, {
+        method: "POST",
+        body: JSON.stringify({ expected, order }),
+      });
+      await loadDetail(selectedId);
+      setNotice("L’ordre du conducteur a été mis à jour.");
+    } catch (cause) {
+      await loadDetail(selectedId);
+      setError(cause instanceof Error ? cause.message : "Impossible de réorganiser le conducteur.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const openNewSubject = () => {
@@ -550,7 +579,15 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               Conducteur · Nom + date
               <select
                 value={selectedId}
-                onChange={(event) => setSelectedId(event.target.value)}
+                disabled={saving || loading}
+                onChange={(event) => {
+                  detailRequest.current += 1;
+                  setSubjects([]);
+                  setLiveEvents([]);
+                  setFormOpen(false);
+                  setEditingId(null);
+                  setSelectedId(event.target.value);
+                }}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
               >
                 {conductors.length === 0 && <option value="">Aucun conducteur</option>}
