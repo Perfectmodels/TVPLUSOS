@@ -72,8 +72,8 @@ export async function PATCH(
           "guestNames",
           "script",
           "studioNotes",
+          "cameraSource",
           "presenterReady",
-          "position",
     ].forEach((key) => allowedKeys.add(key));
   }
   if (isPresenter) {
@@ -94,7 +94,7 @@ export async function PATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id, workflow_state")
+    .select("id, jri_id, workflow_state, updated_at")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
@@ -220,18 +220,13 @@ export async function PATCH(
     }
     changes.presenter_ready = body.presenterReady;
   }
-  if (body.position !== undefined) {
-    if (!Number.isInteger(body.position) || (body.position as number) < 0) {
-      return NextResponse.json({ error: "La position dans le conducteur est invalide." }, { status: 400 });
-    }
-    changes.position = body.position;
-  }
 
   const { data, error } = await authorization.client
     .from("production_subjects")
     .update(changes)
     .eq("id", params.subjectId)
     .eq("workflow_state", current.workflow_state)
+    .eq("updated_at", current.updated_at)
     .is("archived_at", null)
     .select(
       "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",

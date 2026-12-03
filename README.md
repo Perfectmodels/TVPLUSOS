@@ -50,6 +50,21 @@ Le mobile est une expérience métier à part entière : tâches terrain, consul
 
 Le module `/redaction/suivi` ajoute les propositions et affectations, le parcours horodaté terrain → montage → habillage → publication, les objectifs JRI et présentateur, ainsi que le bilan digital par format. Son activation nécessite le script additif `supabase/newsroom.sql`. Voir `docs/SUIVI-REDACTION.md` pour les accès, règles de comptage et limites d'intégration avec le CMS et les conducteurs.
 
+## Refonte V2 — conducteurs
+
+Sur une base de test uniquement, après les migrations historiques jusqu'à 0020, vérifier et appliquer les migrations V2 manquantes : `0016_conductor_reuse.sql`, puis `0021_conductor_atomic_reorder.sql` (respecter l'ordre des dépendances et vérifier les numéros déjà utilisés). Ne pas les appliquer sur la production sans validation.
+
+- La duplication conserve les titres, types, durées et ordre, mais réinitialise scripts, invités, affectations et état antenne.
+- L'ajout d'une séquence est sérialisé par conducteur ; la réorganisation utilise une transaction RPC réservée au serveur et refuse les ordres obsolètes ou les modifications pendant une séquence à l'antenne.
+- Le nouvel endpoint de réorganisation remplace les écritures individuelles de position. La migration 0021 est indispensable avant de tester ce parcours.
+- Exécuter `supabase/tests/0016_conductor_reuse.sql` et `supabase/tests/0021_conductor_atomic_reorder.sql` sur une base jetable migrée avec un utilisateur auth de test ; les fixtures sont annulées par ROLLBACK. Les tests SQL ne remplacent pas une vérification de concurrence sur deux connexions ni les tests navigateur.
+
+### Modèles d’émissions et duplication (V2)
+
+Appliquer ensuite `0022_conductor_program_templates.sql` sur la base de test. Cette migration est nécessaire pour la création et la lecture des éditions depuis l’interface V2. Les dix modèles dans `lib/conductor-templates.ts` incluent les huit émissions du seeder Laravel et Parlons-en / Le 12’45 ; les durées non confirmées sont des propositions modifiables. Une nouvelle édition peut partir d’un modèle, d’une copie ou d’un conducteur vierge. Une copie conserve les titres, types, durées et ordre ; les scripts, angles et notes de régie sont conservés sur option. Les invités et affectations sont à confirmer de nouveau ; les états de diffusion sont réinitialisés. La durée cible modifiée lors d’une duplication ne redimensionne pas automatiquement les séquences copiées.
+
+Validation : `node --test tests/conductor-templates.test.cjs` après installation des dépendances, puis `supabase/tests/0022_conductor_program_templates.sql` sur base jetable. Tester aussi création, duplication, édition et conflit de date depuis le navigateur. Aucun test de production.
+
 ## Développement
 
 Les exigences et priorités fonctionnelles sont regroupées dans `docs/CAHIER-DES-CHARGES-2.0.md`. L'audit de navigation et ses vérifications sont consignés dans `docs/AUDIT-NAVIGATION-2026-11-09.md`.
