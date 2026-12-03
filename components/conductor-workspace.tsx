@@ -469,7 +469,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
   const moveSubject = async (subject: Subject, direction: -1 | 1) => {
     if (!selectedId || saving || loading) return;
-    const ordered = [...subjects].sort((a, b) => a.position - b.position || Date.parse(a.created_at) - Date.parse(b.created_at) || a.id.localeCompare(b.id));
+    const ordered = [...subjects].sort((a, b) => a.position - b.position || a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
     const index = ordered.findIndex((entry) => entry.id === subject.id);
     const target = ordered[index + direction];
     if (!target) return;
