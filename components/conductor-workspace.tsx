@@ -332,8 +332,27 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     return () => { detailRequest.current += 1; };
   }, [loadDetail, selectedId]);
 
+  const duplicateSource = conductors.find((item) => item.id === sourceConductorId);
+  const duplicateDateConflict = Boolean(duplicateSource && conductors.some(
+    (item) => item.name === duplicateSource.name && item.air_date === conductorDate,
+  ));
+
+  const selectDuplicateSource = (source?: Conductor) => {
+    setSourceConductorId(source?.id ?? "");
+    setTemplateKey("");
+    setConductorName(source?.name ?? "");
+    setTargetMinutes(source?.target_duration_seconds ? String(source.target_duration_seconds / 60) : "");
+    setCopyContent(true);
+    setError(null);
+    setNotice(null);
+  };
+
   const createConductor = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (duplicateDateConflict) {
+      setError("Il existe déjà une édition de cette émission à cette date. Choisissez une autre date.");
+      return;
+    }
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -356,6 +375,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       setNotice(sourceConductorId ? "Le conducteur a été dupliqué. Modifiez les sujets de cette nouvelle édition." : templateKey ? "Le modèle a été chargé : toutes les séquences sont modifiables." : "Le conducteur a été créé.");
       setTemplateKey("");
       setSourceConductorId("");
+      setTargetMinutes("");
+      setCopyContent(true);
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de créer le conducteur.");
     } finally {
@@ -614,7 +635,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 <span className="font-semibold text-navy">{subjects.length}</span> sujets ·{" "}
                 <span className="font-semibold text-navy">{formatTime(totalDuration)}</span> durée cumulée
                 {selectedConductor.target_duration_seconds != null && <div className="mt-1">Cible : {formatTime(selectedConductor.target_duration_seconds)} · <span className={totalDuration > selectedConductor.target_duration_seconds ? "font-semibold text-red-700" : "text-slate-600"}>{totalDuration > selectedConductor.target_duration_seconds ? "Dépassement" : "Temps restant"} : {formatTime(Math.abs(selectedConductor.target_duration_seconds - totalDuration))}</span></div>}
-                {mode === "writing" && canEdit && <button type="button" disabled={saving || loading} onClick={() => { setTemplateKey(""); setSourceConductorId(selectedConductor.id); setConductorName(selectedConductor.name); setTargetMinutes(selectedConductor.target_duration_seconds ? String(selectedConductor.target_duration_seconds / 60) : ""); setCopyContent(true); }} className="mt-2 block rounded-lg border border-navy px-3 py-2 font-semibold text-navy">Dupliquer cette édition</button>}
+                {mode === "writing" && canEdit && <button type="button" disabled={saving || loading} onClick={() => selectDuplicateSource(selectedConductor)} className="mt-2 block rounded-lg border border-navy px-3 py-2 font-semibold text-navy">Dupliquer cette édition</button>}
               </div>
             )}
           </div>
@@ -626,25 +647,20 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             >
               <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
                 Modèle d’émission
-                <select disabled={saving} value={templateKey} onChange={(event) => { const key = event.target.value; const item = CONDUCTOR_TEMPLATES.find((t) => t.id === key); setTemplateKey(key); setSourceConductorId(""); setConductorName(item?.name ?? ""); if (item) setTargetMinutes(String(item.minutes)); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+                <select disabled={saving} value={templateKey} onChange={(event) => { const key = event.target.value; const item = CONDUCTOR_TEMPLATES.find((t) => t.id === key); setTemplateKey(key); setSourceConductorId(""); setConductorName(item?.name ?? ""); setTargetMinutes(item ? String(item.minutes) : ""); }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
                   <option value="">Sans modèle prédéfini</option>
                   {CONDUCTOR_TEMPLATES.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.minutes} min (modifiable)</option>)}
                 </select>
               </label>
               <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
                 Ou dupliquer un conducteur existant
-                <select value={sourceConductorId} onChange={(event) => {
-                  const id = event.target.value;
-                  const source = conductors.find((item) => item.id === id);
-                  setSourceConductorId(id);
-                  setTemplateKey("");
-                  setConductorName(source?.name ?? "");
-                  setTargetMinutes(source?.target_duration_seconds ? String(source.target_duration_seconds / 60) : "");
-                }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
+                <select disabled={saving} value={sourceConductorId} onChange={(event) =>
+                  selectDuplicateSource(conductors.find((item) => item.id === event.target.value))
+                } className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
                   <option value="">Nouvelle édition vierge</option>
                   {conductors.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.air_date}</option>)}
                 </select>
-                {sourceConductorId && <span className="block text-xs font-normal text-slate-500">Titres, types, durées et ordre conservés. Invités, affectations et états antenne réinitialisés.</span>}
+                {sourceConductorId && <span className="block text-xs font-normal text-slate-500">Titres, types, durées et ordre conservés. Invités, affectations et états antenne réinitialisés. La durée cible ne modifie pas les durées des séquences copiées.</span>}
               </label>
               {sourceConductorId && <label className="flex items-center gap-2 text-sm text-slate-700 sm:col-span-3"><input type="checkbox" checked={copyContent} onChange={(e) => setCopyContent(e.target.checked)} /> Conserver aussi les scripts, angles et notes de régie à relire</label>}
               <label className="space-y-1.5 text-sm font-semibold text-slate-700 sm:col-span-3">
@@ -671,13 +687,20 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                   required
                   type="date"
                   value={conductorDate}
-                  onChange={(event) => setConductorDate(event.target.value)}
+                  aria-invalid={duplicateDateConflict || undefined}
+                  aria-describedby={duplicateDateConflict ? "duplicate-date-conflict" : undefined}
+                  onChange={(event) => { setConductorDate(event.target.value); setError(null); }}
                   className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
                 />
+                {duplicateDateConflict && (
+                  <span id="duplicate-date-conflict" className="block max-w-56 text-xs font-normal text-red-700">
+                    Une édition existe déjà à cette date. Choisissez une autre date.
+                  </span>
+                )}
               </label>
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || duplicateDateConflict}
                 className="self-end rounded-lg border border-navy px-4 py-2.5 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50"
               >
                 {saving ? "Création…" : sourceConductorId ? "Dupliquer" : templateKey ? "Créer depuis le modèle" : "Créer"}
