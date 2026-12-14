@@ -1,5 +1,6 @@
 "use client";
 
+import { BroadcastBoard } from "./broadcast-board";
 import { OpticalIris } from "./optical-iris";
 import { AnimatedCount } from "./animated-count";
 import Link from "next/link";
@@ -55,6 +56,7 @@ export function AdminControlCenter() {
       </div>
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error} <button onClick={() => void load()} className="ml-2 font-bold underline">Réessayer</button></div>}
       {!!warnings.length && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Sources indisponibles : {warnings.map((group) => group.label).join(", ")}. Les autres informations restent consultables.</p>}
+      <BroadcastBoard />
       <section aria-label="Indicateurs opérationnels" className="grid grid-cols-2 gap-3 xl:grid-cols-6">{metrics.map((metric) => <Link key={metric.filter} href={metric.href} className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"><div className="flex justify-between gap-2"><h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">{metric.label}</h2><span aria-hidden="true" className="text-slate-400 group-hover:text-blue-600">↗</span></div><p className="mt-3 text-3xl font-black tabular-nums text-navy">{loading ? "…" : metric.value === null ? "—" : <AnimatedCount value={metric.value} />}</p><p className="mt-2 text-xs leading-5 text-slate-500">{metric.hint}</p></Link>)}</section>
       <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
         {!data || data.pipeline.every((entry) => entry.value === null) ? <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold text-navy">Pipeline des sujets</h2><p className="mt-4 text-sm text-slate-500">{loading ? "Chargement du pipeline…" : "Le pipeline est temporairement indisponible."}</p></section> : <ActivityChart title="Pipeline des sujets" description="Répartition réelle des sujets non archivés dans les conducteurs. Le suivi rédactionnel conserve son propre registre." values={(data?.pipeline ?? []).filter((stage): stage is { label: string; value: number } => stage.value !== null)} />}

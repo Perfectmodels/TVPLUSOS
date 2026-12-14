@@ -1,5 +1,6 @@
 "use client";
 
+import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
@@ -330,6 +331,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
           />
         </section>
 
+        <BroadcastBoard />
         <CentralIndicators />
         <section aria-label="Accès aux opérations" className="flex flex-wrap gap-3">
           {canAccessProductionModule(appRole, roles, "writing") && <Link href="/production/conducteurs" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Gérer les émissions et sujets →</Link>}

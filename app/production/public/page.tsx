@@ -16,7 +16,11 @@ const clock=new Intl.DateTimeFormat("fr-FR",{timeZone:"Africa/Libreville",hour:"
 
 export default function AudiencePage(){
   const [feed,setFeed]=useState<Feed|null>(null);
-  const [edition,choose]=useState("");
+  const [edition,choose]=useState(()=>{
+    if(typeof window==="undefined") return "";
+    const id=new URLSearchParams(window.location.search).get("edition")||"";
+    return /^\d+$/.test(id)?id:"";
+  });
   const [search,filter]=useState("");
   const [saved,save]=useState<number[]>([]);
   const [onlySaved,limit]=useState(false);
@@ -26,9 +30,10 @@ export default function AudiencePage(){
   useEffect(()=>{
     let alive=true;
     let timer:number;
-    const controller=new AbortController();
+    let controller=new AbortController();
     async function read(){
       if(!document.hidden){
+        controller=new AbortController();
         const timeout=window.setTimeout(()=>controller.abort(),12000);
         try {
           const res=await fetch(source+"/antenne/flux-v2"+(edition?"?edition="+encodeURIComponent(edition):""),{
@@ -39,7 +44,7 @@ export default function AudiencePage(){
           if(!Array.isArray(next.messages)||!Array.isArray(next.alerts)||!Array.isArray(next.editions)) throw Error();
           if(alive){
             setFeed(next);
-            if(!edition&&next.selected) choose(String(next.selected));
+            if(next.selected&&edition!==String(next.selected)) choose(String(next.selected));
             fail(false);
             mark(clock.format(new Date()));
           }
@@ -47,7 +52,7 @@ export default function AudiencePage(){
           if(alive){setFeed(null);fail(true);}
         } finally {window.clearTimeout(timeout);}
       }
-      if(alive&&!controller.signal.aborted) timer=window.setTimeout(read,15000);
+      if(alive) timer=window.setTimeout(read,15000);
     }
     void read();
     return ()=>{alive=false;controller.abort();window.clearTimeout(timer);};

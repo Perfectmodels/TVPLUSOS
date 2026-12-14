@@ -1,5 +1,6 @@
 "use client";
 
+import { BroadcastBoard } from "./broadcast-board";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -570,6 +571,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             )}
           </div>
 
+          <BroadcastBoard />
           {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} />}
           {mode === "writing" && canEdit && (
             <form

@@ -602,3 +602,7 @@ main, section, article, aside, form {
 .aos :is(.bg-blue-600,.bg-blue-700,.bg-emerald-600,.bg-red-600).text-white{color:white}
 @media(prefers-reduced-motion:reduce){.aos::before,.aos *{animation:none!important;transition:none!important}}
 @media(max-width:600px){.aos .aos-hero{padding:16px}.aos .aos-hero form{flex-wrap:wrap}.aos .aos-hero form button{min-height:40px}.aos-bar{font-size:13px;padding-inline:2px}}
+
+.aos .aos-hero{justify-content:flex-start}
+.aos .aos-hero form{margin-left:auto}
+.aos .aos-track{min-width:0;max-width:100%;overflow-wrap:anywhere}
