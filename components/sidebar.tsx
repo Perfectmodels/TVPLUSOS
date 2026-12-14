@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { AnimatedTvEye } from "@/components/animated-tv-eye";
 import { NotificationCenter } from "@/components/notification-center";
 import { NavigationIcon } from "@/components/navigation-icon";
 import { getNavigationSections, isNavigationItemActive } from "@/lib/navigation";
@@ -63,6 +64,7 @@ export function Sidebar() {
     <aside id="main-navigation" ref={drawer} aria-label="Navigation principale" data-collapsed={collapsed} className={cn("admin-sidebar fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(86vw,300px)] shrink-0 flex-col overflow-y-auto overscroll-contain bg-navy p-4 text-white transition-[width,transform] duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:w-[250px] md:translate-x-0", mobileOpen ? "visible translate-x-0" : "invisible -translate-x-full md:visible md:translate-x-0")}>
       <div className="flex items-center justify-between gap-2 px-1 pb-4 pt-1"><Link href="/dashboard" onClick={() => selectLink("/dashboard")} className="flex min-w-0 items-center gap-2"><Image src="/logo-tvplus.png" alt="TV+ Afrique" width={40} height={42} priority className="h-10 w-10 shrink-0 object-contain" /><span className="sidebar-expanded-only"><span className="block text-lg font-black tracking-tight">TV+A OS</span><span className="block text-[9px] uppercase tracking-[0.14em] text-slate-400">TV+ Afrique</span></span></Link><button type="button" aria-label="Fermer le menu" onClick={() => setMobileOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xl text-slate-300 md:hidden">×</button></div>
       <button type="button" aria-label={collapsed ? "Déployer le menu latéral" : "Réduire le menu latéral"} aria-expanded={!collapsed} onClick={toggleCollapsed} className="mb-4 hidden min-h-9 items-center justify-center gap-2 rounded-lg border border-white/10 text-xs font-semibold text-slate-300 hover:bg-white/10 md:flex"><span aria-hidden="true">{collapsed ? "»" : "«"}</span><span className="sidebar-expanded-only">Réduire le menu</span></button>
+      <div className="sidebar-regard mx-auto mb-4 w-full shrink-0" aria-hidden="true"><AnimatedTvEye compact /></div>
       <div className="sidebar-expanded-only"><p className="mb-3 px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">{appRole === "admin" ? "Administration générale" : "Mon espace de travail"}</p>{appRole !== "admin" && <NotificationCenter />}</div>
       <nav aria-label="Espaces de travail" className="space-y-1">{sections.map((section) => {
         const active = section.items.some((item) => isNavigationItemActive(item.href, pathname, queryTab));

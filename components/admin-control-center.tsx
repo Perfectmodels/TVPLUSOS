@@ -65,7 +65,7 @@ export function AdminControlCenter() {
     </header>
     <div className="desk-top">
       <section className="desk-hero">
-        <div className="desk-camera" aria-hidden="true"><div><OpticalIris/></div></div>
+        <div className="desk-camera" aria-hidden="true"><div><OpticalIris compact/></div></div>
         <small>TV+ Afrique · Régie éditoriale</small>
         <h2>Vue générale</h2>
         <div className="desk-stats">{metrics.slice(0,2).map(m=><Link href={m.href} key={m.filter} title={m.hint}>{m.label}<strong>{loading?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}</div>

@@ -7,8 +7,10 @@ export function OpticalIris({ speaking = false, compact = false }: { speaking?: 
   const eye = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const node = root.current, iris = eye.current, surface = canvas.current;
-    if (!node || !iris || !surface) return;
+    if (!root.current || !eye.current || !canvas.current) return;
+    const node: HTMLDivElement = root.current;
+    const iris: HTMLDivElement = eye.current;
+    const surface: HTMLCanvasElement = canvas.current;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     let ctx: CanvasRenderingContext2D | null = null;
     try { ctx = surface.getContext("2d"); } catch { /* CSS remains available. */ }
@@ -19,7 +21,7 @@ export function OpticalIris({ speaking = false, compact = false }: { speaking?: 
       speed:(Math.random()*.0035+.0008)*(Math.random()<.5?-1:1),
       size:Math.random()*1.6+.4, phase:Math.random()*Math.PI*2,
     }));
-    const active = () => visible && !document.hidden && !motion.matches && surface.width > 0;
+    const active = () => visible && !document.hidden && !motion.matches && surface.width > 0 && getComputedStyle(node).visibility !== "hidden";
     const look = (x:number,y:number) => {
       iris.style.setProperty("--ix",x.toFixed(3)); iris.style.setProperty("--iy",y.toFixed(3));
     };

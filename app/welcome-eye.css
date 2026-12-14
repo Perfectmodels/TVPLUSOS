@@ -15,7 +15,7 @@
 .tvos-regard-canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
 .tvos-regard.is-speaking .tvos-regard-glow { animation:tvos-regard-voice 1.2s ease-in-out infinite; }
 .tvos-regard[data-regard-paused] * { animation-play-state:paused!important; }
-.tvos-regard.tvos-regard--compact { width:130px; height:130px; flex:none; }
+.tvos-regard.tvos-regard--compact { width:min(100%,130px); height:auto; flex:none; }
 html.ui-compact .tvos-regard.ui-sidebar-oeil { width:96px; height:96px; max-height:96px; }
 @keyframes tvos-regard-spin { to { transform:rotate(360deg); } }
 @keyframes tvos-regard-dilate { 0%,100% { transform:scale(1); } 45%,60% { transform:scale(1.14); } }
@@ -24,3 +24,8 @@ html.ui-compact .tvos-regard.ui-sidebar-oeil { width:96px; height:96px; max-heig
 @keyframes tvos-regard-scan { 0% { background-position:0 -20%; opacity:0; } 15%,85% { opacity:1; } 100% { background-position:0 120%; opacity:0; } }
 @keyframes tvos-regard-voice { 0%,100% { opacity:.5; transform:scale(.98); } 40% { opacity:1; transform:scale(1.06); } 70% { opacity:.7; transform:scale(1.02); } }
 @media(prefers-reduced-motion:reduce) { .tvos-regard *, .tvos-regard.is-speaking * { animation:none!important; transition:none!important; } }
+
+/* The shared eye follows the width of the navigation in both modes. */
+.sidebar-regard { max-width:130px; }
+.admin-sidebar[data-collapsed="true"] .sidebar-regard { max-width:48px; }
+@media(max-width:767px) { .admin-sidebar[data-collapsed="true"] .sidebar-regard { max-width:130px; } }
