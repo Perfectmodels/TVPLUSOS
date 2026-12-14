@@ -27,6 +27,7 @@ export type NewsroomItem = {
   work_date: string; stage: NewsroomStage; proposed_by: string; proposed_at: string;
   assigned_to: string | null; conference_id: string | null; conductor_id: string | null;
   published_url: string; published_at: string | null; version: number;
+  decision_status?: "a_arbitrer"|"validee"|"idee"; decision_at?:string|null; proposal_angle?:string; proposal_examples?:string;
 };
 export type NewsroomEvent = { id: string; item_id: string; stage: NewsroomStage; actor_id: string; occurred_at: string };
 export type NewsroomProfile = { id: string; nom: string; role_metier: string | null; role_metiers: string[] };

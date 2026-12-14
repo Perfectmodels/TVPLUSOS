@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { ConferenceProposals } from "@/components/conference-proposals";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageEditorial } from "@/lib/editorial";
@@ -19,7 +20,7 @@ import { useTeamStore } from "@/lib/store";
 type UserOption = { id: string; nom: string; roleMetier: string | null; roleMetiers: string[]; role: string };
 type EventOption = { id: string; title: string; country: string; priority: string; status: string };
 type WatchOption = { id: string; title: string; country: string; status: string; urgency: string };
-type Participant = { id: string; nom: string; attendance: string };
+type Participant = { id: string; nom: string; attendance: string; present_at?: string|null };
 type Conference = {
   id: string; title: string; conference_type: string; starts_at: string; description: string;
   status: string; moderator_id: string | null; moderator_name: string | null;
@@ -318,8 +319,9 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
               </div>
               <div className="mt-4 grid gap-4 lg:grid-cols-2">
                 <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Ordre du jour</h4>{conference.events.length ? <ul className="mt-2 space-y-1">{conference.events.map((event) => <li key={event.id} className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-navy">{event.title}</li>)}</ul> : <p className="mt-2 text-sm text-slate-400">Aucun événement rattaché.</p>}</div>
-                <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Participants ({conference.participants.length})</h4>{conference.participants.length ? <ul className="mt-2 flex flex-wrap gap-2">{conference.participants.map((participant) => <li key={participant.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="font-semibold text-navy">{participant.nom}</span>{canManage ? <select aria-label={`Présence de ${participant.nom}`} value={participant.attendance} disabled={saving} onChange={(e) => void updateAttendance(conference, participant, e.target.value)} className="rounded border border-slate-200 bg-white px-1.5 py-1"><option value="invite">Invité</option><option value="confirme">Confirmé</option><option value="present">Présent</option><option value="absent">Absent</option></select> : <span className="text-slate-500">{participant.attendance}</span>}</li>)}</ul> : <p className="mt-2 text-sm text-slate-400">Aucun participant inscrit.</p>}</div>
+                <div><h4 className="text-xs font-bold uppercase tracking-wide text-slate-500">Participants ({conference.participants.length})</h4>{conference.participants.length ? <ul className="mt-2 flex flex-wrap gap-2">{conference.participants.map((participant) => <li key={participant.id} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="font-semibold text-navy">{participant.nom}</span>{participant.attendance==="present"&&<span className="text-slate-500">{participant.present_at?new Intl.DateTimeFormat("fr-FR",{timeZone:"Africa/Libreville",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(new Date(participant.present_at)):"Heure non enregistrée"}</span>}{canManage ? <select aria-label={`Présence de ${participant.nom}`} value={participant.attendance} disabled={saving} onChange={(e) => void updateAttendance(conference, participant, e.target.value)} className="rounded border border-slate-200 bg-white px-1.5 py-1"><option value="invite">Invité</option><option value="confirme">Confirmé</option><option value="present">Présent</option><option value="absent">Absent</option></select> : <span className="text-slate-500">{participant.attendance}</span>}</li>)}</ul> : <p className="mt-2 text-sm text-slate-400">Aucun participant inscrit.</p>}</div>
               </div>
+              <ConferenceProposals id={conference.id} status={conference.status} participants={conference.participants} manager={canManage} userId={currentUserId??null}/>
             </li>)}</ul>}
           </section>
         )}

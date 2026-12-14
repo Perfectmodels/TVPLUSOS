@@ -66,7 +66,7 @@ export async function GET(request: Request) {
     conferenceIds.length
       ? authorization.client
           .from("editorial_conference_participants")
-          .select("conference_id, profile_id, attendance")
+          .select("*")
           .in("conference_id", conferenceIds)
       : Promise.resolve({ data: [], error: null }),
     conferenceIds.length
@@ -92,12 +92,12 @@ export async function GET(request: Request) {
       .map((profile) => [profile.id, profile]),
   );
   const eventMap = new Map((eventsResult.data ?? []).map((event) => [event.id, event]));
-  const participantMap = new Map<string, { id: string; nom: string; attendance: string }[]>();
+  const participantMap = new Map<string, { id: string; nom: string; attendance: string; present_at: string|null }[]>();
   for (const participant of participantsResult.data ?? []) {
     const profile = profileMap.get(participant.profile_id);
     if (!profile) continue;
     const rows = participantMap.get(participant.conference_id) ?? [];
-    rows.push({ id: profile.id, nom: profile.nom, attendance: participant.attendance });
+    rows.push({ id: profile.id, nom: profile.nom, attendance: participant.attendance, present_at: participant.present_at??null });
     participantMap.set(participant.conference_id, rows);
   }
   const eventMapByConference = new Map<string, { id: string; title: string; agenda_note: string; position: number }[]>();
