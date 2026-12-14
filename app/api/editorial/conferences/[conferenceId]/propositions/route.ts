@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizeProduction } from "@/lib/admin-api";
+import { authorizeProduction, type AdminContext } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
 import { normalizeRoleMetiers } from "@/lib/types";
 import { workDay } from "@/lib/newsroom";
@@ -9,7 +9,8 @@ const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const fields="id,title,proposal_angle,proposal_examples,proposed_by,proposed_at,decision_status,decision_at,stage,version";
 type Context={params:{conferenceId:string}};
-async function context(request:Request,id:string){
+type ConferenceContext = {response:NextResponse}|{auth:AdminContext;conference:{id:string;starts_at:string;status:string};manager:boolean};
+async function context(request:Request,id:string):Promise<ConferenceContext>{
   const auth=await authorizeProduction(request,"editorial");
   if("response" in auth)return auth;
   if(!uuid.test(id))return {response:fail("Conférence introuvable.",404)};

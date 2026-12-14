@@ -21,7 +21,8 @@ export async function GET(request:Request){
       const {data,error}=await query.order(field).order("id").range(start,start+499);
       if(error||!data) return null;
       for(const row of data){
-        const value=(row as unknown as Record<string,string>)[field];
+        const value=(row as unknown as Record<string,unknown>)[field];
+        if(typeof value!=="string"||!Number.isFinite(Date.parse(value))) continue;
         const key=calendar?value.slice(0,10):new Date(Date.parse(value)+3600000).toISOString().slice(0,10);
         if(key in buckets) buckets[key]++;
       }

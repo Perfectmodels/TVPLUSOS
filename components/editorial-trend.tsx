@@ -23,7 +23,7 @@ export function EditorialTrend({date,onDate,version}:{date:string;onDate:(date:s
   const series=[{name:"Sujets créés",color:"#007dd6",values:data.subjects?.slice(-range)},
     {name:"Veille",color:"#168975",values:data.watch?.slice(-range)}];
   const max=Math.max(1,...series.flatMap(s=>s.values||[]));
-  const focus=point??range-1;
+  const focus=Math.max(0,Math.min(days.length-1,point??range-1));
   const shows=data.shows?.slice(-7);
   const peak=Math.max(1,...(shows||[]));
   return <>
