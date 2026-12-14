@@ -225,47 +225,48 @@ const REGARD_BOOT_JS = `
   })();
 `;
 
-const VOICE_TEXT = "Bienvenue dans TV+ A OS. Système opérationnel éditorial de TV+ Afrique. Connexion requise pour accéder à votre espace de travail.";
-
 export default function HomePage() {
   const [seconds, setSeconds] = useState(5);
   const [voiceReady, setVoiceReady] = useState(false);
   const redirectedRef = useRef(false);
-  const synthRef = useRef<SpeechSynthesis | null>(null);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
-    const synth = window.speechSynthesis;
-    synthRef.current = synth;
+    const audio = new Audio("/media/audio-oeil.mp3");
+    audioRef.current = audio;
 
-    const speak = () => {
-      synth.cancel();
-      const u = new SpeechSynthesisUtterance(VOICE_TEXT);
-      u.lang = "fr-FR";
-      u.rate = 0.95;
-      u.pitch = 1.1;
-      u.volume = 1;
-      utteranceRef.current = u;
-
-      u.onstart = () => setVoiceReady(true);
-      u.onend = () => {
-        setVoiceReady(false);
+    const playVoice = () => {
+      audio.play().catch(() => {
+        // Autoplay bloqué par le navigateur : on passe directement à la redirection
         if (!redirectedRef.current) {
           redirectedRef.current = true;
           window.location.href = "/login";
         }
-      };
-      u.onerror = () => {
-        setVoiceReady(false);
-        if (!redirectedRef.current) {
-          redirectedRef.current = true;
-          window.location.href = "/login";
-        }
-      };
-      synth.speak(u);
+      });
     };
 
-    speak();
+    audio.onloadedmetadata = () => {
+      setVoiceReady(true);
+      playVoice();
+    };
+
+    audio.onended = () => {
+      setVoiceReady(false);
+      if (!redirectedRef.current) {
+        redirectedRef.current = true;
+        window.location.href = "/login";
+      }
+    };
+
+    audio.onerror = () => {
+      setVoiceReady(false);
+      if (!redirectedRef.current) {
+        redirectedRef.current = true;
+        window.location.href = "/login";
+      }
+    };
+
+    playVoice();
 
     const timer = setInterval(() => {
       setSeconds((s) => {
@@ -279,14 +280,15 @@ export default function HomePage() {
 
     return () => {
       clearInterval(timer);
-      if (synth) synth.cancel();
+      audio.pause();
+      audio.src = "";
     };
   }, []);
 
   const goLogin = () => {
     if (redirectedRef.current) return;
     redirectedRef.current = true;
-    if (synthRef.current) synthRef.current.cancel();
+    if (audioRef.current) audioRef.current.pause();
     window.location.href = "/login";
   };
 
