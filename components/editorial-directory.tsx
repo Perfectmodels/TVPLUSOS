@@ -14,7 +14,7 @@ export function EditorialDirectory() {
   const query = normalize(search.trim());
   const groups: { key: string; title: string; description: string; entries: readonly Entry[] }[] = [
     { key: "categories", title: "Catégories d’actualité", description: "Les 11 rubriques du recensement fourni. Le site comporte aussi des espaces vidéos, podcasts, articles populaires et Ligne rouge.", entries: EDITORIAL_CATEGORIES },
-    { key: "shows", title: "Émissions du catalogue", description: "Les huit programmes de la liste fournie. Les genres ci-dessous sont indicatifs. Les éditions datées sont organisées dans les conducteurs.", entries: EDITORIAL_SHOWS },
+    { key: "shows", title: "Émissions du catalogue", description: "Grille indicative et archives TV+ Afrique. Sélectionnez votre émission dans la création du conducteur.", entries: EDITORIAL_SHOWS },
     { key: "formats", title: "Formats éditoriaux et audiovisuels", description: "Formats de production et de travail éditorial. Ils ne correspondent pas tous à des émissions autonomes.", entries: EDITORIAL_FORMATS },
     { key: "people", title: "Journalistes, présentateurs et signatures", description: "Recensement public partiel, à valider en interne. Les périodes indiquent les mentions du document fourni et ne garantissent pas l’appartenance à l’effectif actuel. Les postes de direction, journalistes sportifs, correspondants provinciaux et autres chroniqueurs restent à documenter.", entries: EDITORIAL_PEOPLE },
     { key: "other", title: "Autres programmes repérés", description: "Intitulés conservés séparément du catalogue principal, avec leur statut à confirmer.", entries: EDITORIAL_OTHER_PROGRAMS },

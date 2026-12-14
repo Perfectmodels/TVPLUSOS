@@ -6,7 +6,9 @@ import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
-import { EDITORIAL_SHOWS } from "@/lib/editorial-directory";
+import { findShow, plannedSeconds } from "@/lib/show-catalog";
+import { ShowPicker } from "./show-picker";
+import { ConductorCreator, type EditionDraft } from "./conductor-creator";
 import {
   isSubjectType,
   isSubjectWorkflow,
@@ -224,8 +226,6 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [conductorName, setConductorName] = useState("");
-  const [conductorDate, setConductorDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -316,25 +316,27 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     void loadDetail(selectedId);
   }, [loadDetail, selectedId]);
 
-  const createConductor = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
+  const createConductor = async (draft: EditionDraft) => {
     setSaving(true);
     setError(null);
     setNotice(null);
     try {
       const payload = await authenticatedRequest("/api/production/conductors", {
         method: "POST",
-        body: JSON.stringify({ name: conductorName, airDate: conductorDate }),
+        body: JSON.stringify(draft),
       });
       if (!isRecord(payload) || !isConductor(payload.conductor)) {
         throw new Error("Le serveur n’a pas confirmé le conducteur.");
       }
       setConductors((current) => [payload.conductor as Conductor, ...current]);
       setSelectedId((payload.conductor as Conductor).id);
-      setConductorName("");
-      setNotice("Le conducteur a été créé.");
+      setFormOpen(false);
+      setSubjects([]);
+      setNotice("Conducteur créé · "+draft.name);
+      return true;
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de créer le conducteur.");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -466,7 +468,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
   const openNewSubject = () => {
     setEditingId(null);
-    setForm(emptySubject());
+    const title=selectedConductor?.name??"";
+    setForm({...emptySubject(),showName:findShow(title)?.name??(plannedSeconds(title)?title.split(" · ")[0]:"")});
     setFormOpen(true);
     setError(null);
     setNotice(null);
@@ -543,9 +546,9 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
           </div>
         )}
 
-        <section className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
           <div className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end">
-            <label className="flex-1 space-y-1.5 text-sm font-semibold text-slate-700">
+            <label className="min-w-0 flex-1 space-y-1.5 text-sm font-semibold text-slate-700">
               Conducteur · Nom + date
               <select
                 value={selectedId}
@@ -571,43 +574,11 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             )}
           </div>
 
+          {mode==="writing" && canEdit && <ConductorCreator saving={saving} conductors={conductors} create={createConductor}
+            open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/>}
+          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} target={plannedSeconds(selectedConductor.name)} />}
           <BroadcastBoard />
-          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} />}
-          {mode === "writing" && canEdit && (
-            <form
-              onSubmit={createConductor}
-              className="grid gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:grid-cols-[1fr_auto_auto]"
-            >
-              <label className="space-y-1.5 text-sm font-semibold text-slate-700">
-                Nom du conducteur
-                <input
-                  required
-                  maxLength={120}
-                  value={conductorName}
-                  onChange={(event) => setConductorName(event.target.value)}
-                  placeholder="Journal de 19 h 30"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-semibold text-slate-700">
-                Date
-                <input
-                  required
-                  type="date"
-                  value={conductorDate}
-                  onChange={(event) => setConductorDate(event.target.value)}
-                  className="rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                />
-              </label>
-              <button
-                type="submit"
-                disabled={saving}
-                className="self-end rounded-lg border border-navy px-4 py-2.5 text-sm font-semibold text-navy hover:bg-slate-50 disabled:opacity-50"
-              >
-                {saving ? "Création…" : "Créer"}
-              </button>
-            </form>
-          )}
+
         </section>
 
         {formOpen && (mode === "writing" || mode === "timeline") && canEdit && (
@@ -653,15 +624,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Émission
-                <input
-                  maxLength={120}
-                  value={form.showName}
-                  list="editorial-show-options"
-                  onChange={(event) => setForm((current) => ({ ...current, showName: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Choisir une émission ou saisir un nom"
-                />
-                <datalist id="editorial-show-options">{EDITORIAL_SHOWS.map((show) => <option key={show.name} value={show.name} />)}</datalist>
+                <ShowPicker compact value={form.showName} onChange={showName=>setForm(current=>({...current,showName}))}/>
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Type de sujet
@@ -1350,7 +1313,7 @@ function PresenterBoard({
   );
 }
 
-function SequenceTrack({subjects}:{subjects:Subject[]}) {
+function SequenceTrack({subjects,target}:{subjects:Subject[];target:number|null}) {
   const [choice,select]=useState("");
   const ordered=[...subjects].sort((a,b)=>a.position-b.position);
   const live=ordered.find(s=>s.live_state==="antenne");
@@ -1365,6 +1328,11 @@ function SequenceTrack({subjects}:{subjects:Subject[]}) {
       <h2 className="font-bold">Déroulé de l’émission</h2>
       <span>{formatTime(completed)} / {formatTime(total)} · durée prévue des séquences terminées</span>
     </div>
+    {target!==null&&<div className="mt-4">
+      <div className="flex justify-between gap-2 text-sm"><span>Durée cible · {formatTime(target)}</span>
+        <b className={total>target?"text-red-400":"text-cyan-300"}>{total>target?"Dépassement":"Temps disponible"} · {formatTime(Math.abs(target-total))}</b></div>
+      <progress aria-label="Temps programmé" className="w-full accent-cyan-400" max={target} value={Math.min(total,target)}/>
+    </div>}
     <div className="my-4 flex gap-1 overflow-x-auto pb-2">
       {ordered.map((s,i)=><button key={s.id} type="button" style={{flex:Math.max(1,s.duration_seconds)+" 0 0px"}}
         data-state={s.live_state} aria-pressed={s===active} title={s.title+" · "+formatTime(s.duration_seconds)}

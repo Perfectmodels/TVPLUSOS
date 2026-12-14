@@ -1,3 +1,4 @@
+import { SHOWS, editionName } from "@/lib/show-catalog";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { hasBusinessRole } from "@/lib/types";
@@ -54,15 +55,10 @@ export async function POST(request: Request) {
   const authorization = await authorizeProduction(request, "writing");
   if ("response" in authorization) return authorization.response;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
-  }
+  const body: unknown = await request.json().catch(()=>null);
   if (
     !isRecord(body) ||
-    Object.keys(body).some((key) => key !== "name" && key !== "airDate") ||
+    Object.keys(body).some(key=>!["name","airDate","showId","start","minutes","subtitle"].includes(key)) ||
     typeof body.name !== "string" ||
     !body.name.trim() ||
     body.name.trim().length > 120 ||
@@ -74,6 +70,15 @@ export async function POST(request: Request) {
     );
   }
 
+  // Older clients can still submit a plain name and air date.
+  if(["showId","start","minutes","subtitle"].some(key=>key in body)){
+    const show=SHOWS.find(s=>s.id===body.showId);
+    const name=body.showId==="custom"?body.name.split(" · ")[0].trim():show?.name;
+    if(!name||typeof body.start!=="string"||typeof body.minutes!=="number"||typeof body.subtitle!=="string"||
+      body.subtitle.length>80||editionName(name,body.start,body.minutes,body.subtitle)!==body.name){
+      return NextResponse.json({error:"Vérifiez l’émission, le créneau et le thème."},{status:400});
+    }
+  }
   const { data, error } = await authorization.client
     .from("production_conductors")
     .insert({

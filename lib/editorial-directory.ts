@@ -1,3 +1,4 @@
+import { SHOWS, period } from "./show-catalog";
 // Répertoire fourni par la rédaction, recensement du 9 novembre 2026.
 // Ces références ne constituent pas des comptes ni des affectations métier.
 export const EDITORIAL_CATEGORIES = [
@@ -14,16 +15,7 @@ export const EDITORIAL_CATEGORIES = [
   { name: "Faits divers", description: "Accidents, incendies, criminalité, incidents" },
 ] as const;
 
-export const EDITORIAL_SHOWS = [
-  { name: "Info du Week", description: "Information" },
-  { name: "Mid'Info de la semaine", description: "Information" },
-  { name: "Le Direct de l'Infos", description: "Actualité en direct" },
-  { name: "Cent Vingt Minutes d'Infos", description: "Magazine d'information" },
-  { name: "Restez avec l'Actu du Soir", description: "Actualité" },
-  { name: "On vient chez vous", description: "Proximité et terrain" },
-  { name: "À Cœur Ouvert du Samedi", description: "Entretien" },
-  { name: "Le Débat d'Afrique", description: "Débat" },
-] as const;
+export const EDITORIAL_SHOWS = SHOWS.map(show=>({...show,period:period(show)}));
 
 export const EDITORIAL_PEOPLE = [
   { name: "Youssouf Mboumba", description: "Chroniqueur et présentateur de Mid'Info", period: "2024–2026" },
@@ -54,6 +46,5 @@ export const EDITORIAL_FORMATS = [
 ] as const;
 
 export const EDITORIAL_OTHER_PROGRAMS = [
-  { name: "Le Débat du Soir", description: "Émission mentionnée dans un article de décembre 2024. Présence dans la grille actuelle à confirmer." },
   { name: "Les Audacieux", description: "Programme mentionné sur l’accueil dans un espace associé à CK2. Rattachement à la grille TV+ Afrique à vérifier." },
 ] as const;

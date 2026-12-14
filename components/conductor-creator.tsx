@@ -1,0 +1,62 @@
+"use client";
+
+import {useState} from "react";
+import {workDay} from "@/lib/newsroom";
+import {editionName,findShow,timeSlot} from "@/lib/show-catalog";
+import {ShowPicker} from "./show-picker";
+import styles from "./show-picker.module.css";
+
+export type EditionDraft={name:string;airDate:string;showId:string;start:string;minutes:number;subtitle:string};
+type Existing={id:string;name:string;air_date:string};
+export function ConductorCreator({saving,conductors,create,open}:{
+  saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
+}){
+  const [name,setName]=useState("");
+  const [special,setSpecial]=useState(false);
+  const [date,setDate]=useState(()=>workDay());
+  const [start,setStart]=useState("");
+  const [duration,setDuration]=useState("");
+  const [subtitle,setSubtitle]=useState("");
+  const show=special?undefined:findShow(name);
+  const minutes=Number(duration);
+  const slot=timeSlot(start,minutes);
+  const title=editionName(name.replaceAll(" · "," — "),start,minutes,subtitle);
+  const existing=conductors.find(c=>c.air_date===date&&c.name.toLowerCase()===title.toLowerCase());
+  const sunday=new Date(date+"T12:00:00Z").getUTCDay()===0;
+  const offGrid=Boolean(date&&show?.schedule&&sunday!==(show.schedule==="sunday"));
+  function select(value:string){
+    const next=findShow(value);
+    setName(value);setSpecial(!value);setStart(next?.start??"");setDuration(next?.minutes?.toString()??"");
+  }
+  return <form className={styles.creator} onSubmit={async event=>{
+    event.preventDefault();
+    if(saving||!slot||!name.trim()||title.length>120||!date)return;
+    if(existing){open(existing.id);return;}
+    const ok=await create({name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
+    if(ok)setSubtitle("");
+  }}>
+    <fieldset disabled={saving}>
+      <div className={styles.intro}>
+        <div><small>TV+ Afrique · Antenne</small><h2>Nouveau conducteur</h2></div>
+        <button type="button" aria-pressed={special} onClick={()=>{select("");setSpecial(!special)}}>{special?"Retour à la grille":"+ Édition spéciale"}</button>
+      </div>
+      {special?<label>Nom de l’émission<input required maxLength={70} value={name} placeholder="Nom du programme" onChange={e=>setName(e.target.value)}/></label>:
+        <ShowPicker value={name} onChange={select}/>}
+      <div className={styles.fields}>
+        <label>Date de diffusion<input type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label>
+        <label>Heure de Libreville<input type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label>
+        <label>Durée en minutes<input type="number" required min={1} max={1440} value={duration} placeholder="Durée" onChange={e=>setDuration(e.target.value)}/></label>
+        <label>Thème ou édition · facultatif<input maxLength={80} value={subtitle} onChange={e=>setSubtitle(e.target.value)} placeholder="Ex. Spéciale inondations"/></label>
+      </div>
+      {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
+      {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
+      <div className={styles.preview}>
+        <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>
+          <strong>{name.trim()?(title||name):"Sélectionnez une émission"}</strong>
+          {existing&&<p>Ce conducteur existe déjà pour cette date.</p>}
+        </div>
+        <button type="submit" disabled={!date||!name.trim()||!slot||title.length>120||saving}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer le conducteur →"}</button>
+      </div>
+    </fieldset>
+  </form>
+}
