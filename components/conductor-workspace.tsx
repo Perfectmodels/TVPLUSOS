@@ -241,7 +241,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       }
       const list = payload.conductors as Conductor[];
       setConductors(list);
-      setSelectedId((current) => current || list[0]?.id || "");
+      setSelectedId((current) => { const requested = new URLSearchParams(window.location.search).get("edition"); return current && list.some(c=>c.id===current) ? current : list.find(c=>c.id===requested)?.id || list[0]?.id || ""; });
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Impossible de charger les conducteurs.");
     } finally {

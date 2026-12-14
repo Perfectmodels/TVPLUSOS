@@ -1,19 +1,3 @@
 import { NextResponse } from "next/server";
-import { fetchAllFeeds, remixArticle, suggestEditorialAngles } from "@/lib/rss";
-
-export async function GET() {
-  try {
-    const articles = await fetchAllFeeds();
-    const remixed = articles.map((article) => ({
-      ...article,
-      remixed: remixArticle(article),
-      angles: suggestEditorialAngles(article),
-    }));
-    return NextResponse.json({ articles: remixed, count: remixed.length, refreshedAt: new Date().toISOString() });
-  } catch (error) {
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : "Impossible de récupérer les flux RSS.", articles: [] },
-      { status: 500 },
-    );
-  }
-}
+export async function GET(){return NextResponse.json({error:"Consultez les flux directement dans l’espace Veille."},{status:410});}
+export async function POST(){return NextResponse.json({error:"Import automatique désactivé."},{status:410});}

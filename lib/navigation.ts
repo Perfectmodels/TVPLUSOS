@@ -27,7 +27,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
       { href: "/production/edition", label: "Pipeline des sujets", module: "timeline" },
     ] },
     { key: "antenne", label: "Antenne", items: [
-      { href: "/production/public", label: "Messages du public et alertes info" },
+      { href: "/production/public", label: "Messages du public et alertes info", module: "presenter" },
       { href: "/production/emissions", label: "Répertoire des émissions", module: "reports" },
       { href: "/production/conducteurs", label: "Conducteurs antenne", module: "writing" },
       { href: "/production/presentateur", label: "Présentation et chronométrage", module: "presenter" },

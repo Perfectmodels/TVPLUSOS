@@ -2,15 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { authenticatedRequest } from "@/lib/api-client";
+import { plannedSeconds } from "@/lib/show-catalog";
 import { AnimatedCount } from "./animated-count";
 
 type Schedule = {
-  editions: { id:number; label:string }[];
-  selected:number|null;
-  count:number;
+  editions: { id:string; label:string }[];
+  selected:string|null;
+  count:number|null;
   target:number;
-  sequences:{ id:number; title:string; seconds:number; live:boolean }[];
-  alerts:{id:number; title:string; level:string}[];
+  sequences:{ id:string; title:string; seconds:number; live:boolean }[];
+  alerts:{id:string; title:string; level:string}[];
 };
 
 function duration(seconds:number) {
@@ -20,7 +22,7 @@ function duration(seconds:number) {
 export function BroadcastBoard(){
   const [data,setData]=useState<Schedule|null>(null);
   const [edition,choose]=useState("");
-  const [focus,pick]=useState<number|null>(null);
+  const [focus,pick]=useState<string|null>(null);
   const [failed,fail]=useState(false);
   const [version,retry]=useState(0);
   const [stamp,setStamp]=useState("");
@@ -33,11 +35,10 @@ export function BroadcastBoard(){
         request=new AbortController();
         const timeout=window.setTimeout(()=>request?.abort(),12000);
         try{
-          const response=await fetch("https://tvplusaos.com/antenne/flux-v2?summary=1"+(edition?"&edition="+encodeURIComponent(edition):""),{
-            signal:request.signal, credentials:"include", cache:"no-store", headers:{Accept:"application/json"}
-          });
-          if(!response.ok) throw Error();
-          const result:Schedule=await response.json();
+          const list=await authenticatedRequest("/api/production/conductors",{signal:request.signal}) as {conductors:{id:string;name:string;air_date:string}[]};
+          const selected=list.conductors.find(c=>c.id===edition)??list.conductors[0];
+          const detail=selected?await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(selected.id),{signal:request.signal}) as {subjects:{id:string;title:string;duration_seconds:number;live_state:string}[]}:null;
+          const result:Schedule={editions:list.conductors.map(c=>({id:c.id,label:c.air_date+" · "+c.name})),selected:selected?.id??null,count:null,target:selected?plannedSeconds(selected.name)??0:0,sequences:detail?.subjects.map(s=>({id:s.id,title:s.title,seconds:s.duration_seconds,live:s.live_state==="en_cours"}))??[],alerts:[]};
           if(!Array.isArray(result.sequences)||!Array.isArray(result.alerts)||!Array.isArray(result.editions)) throw Error();
           if(active){
             setData(result);
@@ -55,9 +56,9 @@ export function BroadcastBoard(){
   },[edition,version]);
 
   if(!data) return <div className="rounded-xl border bg-white p-4 flex flex-wrap items-center gap-3 text-sm">
-    <strong>Émissions TV+ AOS · LWS</strong>
+    <strong>Émissions et conducteurs</strong>
     {failed ? <><span>Flux indisponible</span>
-      <a className="aos-chip" href="https://tvplusaos.com/conducteurs/emission" target="_blank" rel="noreferrer">Vérifier ma session ↗</a>
+      <Link className="aos-chip" href="/production/conducteurs">Ouvrir les conducteurs</Link>
       <button type="button" className="aos-chip" onClick={()=>{fail(false);retry(v=>v+1)}}>Réessayer</button></> : "Chargement…"}
   </div>;
 
@@ -66,9 +67,9 @@ export function BroadcastBoard(){
   const delta=data.target-total;
   return <section className="aos-track rounded-xl border bg-white p-5 space-y-4">
     <div className="flex flex-wrap justify-between gap-3 items-center">
-      <div><h2 className="font-bold text-xl">Émissions TV+ AOS · LWS</h2>
-      <small className="text-slate-500">60 dernières éditions autorisées · Actualisé à {stamp}</small></div>
-      <select aria-label="Conducteur sur LWS" value={edition} className="border rounded-lg max-w-full p-2" onChange={event=>{
+      <div><h2 className="font-bold text-xl">Émissions et conducteurs</h2>
+      <small className="text-slate-500">Éditions autorisées · Actualisé à {stamp}</small></div>
+      <select aria-label="Conducteur" value={edition} className="border rounded-lg max-w-full p-2" onChange={event=>{
         choose(event.target.value);setData(null);pick(null);
       }}>
         <option value="">Dernière édition</option>
@@ -81,7 +82,7 @@ export function BroadcastBoard(){
         <div>Séquences<b className="block text-xl text-cyan-300"><AnimatedCount value={data.sequences.length}/></b></div>
         <div>Durée prévue<b className="block text-xl tabular-nums">{duration(total)}</b></div>
         <div>{delta<0&&data.target>0?"Dépassement":"Temps disponible"}<b className={delta<0&&data.target>0?"block text-xl text-red-400":"block text-xl"}>{data.target>0?duration(Math.abs(delta)):"Cible non définie"}</b></div>
-        <Link className="aos-chip" href={"/production/public?edition="+data.selected}>Messages du public <b className="block text-xl"><AnimatedCount value={data.count}/></b></Link>
+        <Link className="aos-chip" href={"/production/public?edition="+data.selected}>Messages du public <b className="block text-xl">{data.count===null?"—":<AnimatedCount value={data.count}/>}</b></Link>
       </div>
       {current&&<>
         <div className="flex gap-1 overflow-x-auto pb-2">
@@ -91,7 +92,7 @@ export function BroadcastBoard(){
         </div>
         <p aria-live="polite">{current.live?"À l’antenne · ":""}{current.title} · {duration(current.seconds)}</p>
       </>}
-      <a className="inline-block text-cyan-300 underline" target="_blank" rel="noreferrer" href={"https://tvplusaos.com/conducteurs/emission/"+data.selected}>Ouvrir le conducteur sur LWS ↗</a>
+      <Link className="inline-block text-cyan-300 underline" href={"/production/conducteurs?edition="+encodeURIComponent(data.selected)}>Ouvrir le conducteur</Link>
     </> : <p>Aucune émission accessible pour ce compte.</p>}
     {data.alerts.map(a=><Link className="block p-3 rounded-lg" key={a.id} data-priority={a.level==="urgence"?"urgent":a.level} href="/production/public">Alerte info · {a.title}</Link>)}
   </section>;
