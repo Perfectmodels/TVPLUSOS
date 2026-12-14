@@ -210,14 +210,9 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
 
   return (
     <div className="min-h-screen bg-slate-100/80">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-3 border-b border-slate-200 bg-white/95 px-5 py-4 shadow-sm backdrop-blur md:px-8">
-        <div className="min-w-52 flex-1">
-          <h1 className="text-xl font-black text-navy sm:text-2xl">{title}</h1>
-          <p className="text-xs text-slate-500 sm:text-sm">
-            Supervision de la production et de la diffusion
-          </p>
-        </div>
-        <label className="min-w-56 flex-1 md:max-w-sm">
+      <div className="module-tools">
+        <h1 className="sr-only">{title}</h1>
+        <label className="min-w-0 flex-1 md:max-w-sm">
           <span className="sr-only">Rechercher émissions, sujets, journalistes ou invités</span>
           <input
             type="search"
@@ -256,7 +251,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
             {initials || "TV"}
           </span>
         </div>
-      </header>
+      </div>
 
       <main className="space-y-7 p-5 md:p-8">
         <section className="flex flex-wrap items-start justify-between gap-4">

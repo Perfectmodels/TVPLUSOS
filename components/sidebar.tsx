@@ -55,9 +55,9 @@ export function Sidebar() {
     setQueryTab(params.get("tab") ?? params.get("filter")); setMobileOpen(false);
   };
   return <>
-    <div className="sticky top-0 z-30 flex h-16 w-full shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:hidden">
-      <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"} aria-controls="main-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen((current) => !current)} className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 text-xl text-navy">☰</button>
-      <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2"><Image src="/logo-tvplus.png" alt="TV+ Afrique" width={34} height={36} className="h-9 w-9 object-contain" priority /><span className="text-base font-black text-navy">TV+A OS</span></Link>
+    <div className="sticky top-0 z-30 flex h-12 w-full shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4 md:hidden">
+      <button type="button" aria-label={mobileOpen ? "Fermer le menu" : "Ouvrir le menu"} aria-controls="main-navigation" aria-expanded={mobileOpen} onClick={() => setMobileOpen((current) => !current)} className="flex h-11 w-11 items-center justify-center text-xl text-navy">☰</button>
+      <Link href="/dashboard" onClick={() => setMobileOpen(false)} className="flex items-center gap-2"><Image src="/logo-tvplus.png" alt="TV+ Afrique" width={34} height={36} className="h-7 w-7 object-contain" priority /><span className="text-base font-black text-navy">TV+A OS</span></Link>
     </div>
     {mobileOpen && <button type="button" aria-label="Fermer le menu" onClick={() => setMobileOpen(false)} className="fixed inset-0 z-40 bg-slate-950/50 md:hidden" />}
     <aside id="main-navigation" ref={drawer} aria-label="Navigation principale" data-collapsed={collapsed} className={cn("admin-sidebar fixed inset-y-0 left-0 z-50 flex h-[100dvh] w-[min(86vw,300px)] shrink-0 flex-col overflow-y-auto overscroll-contain bg-navy p-4 text-white transition-[width,transform] duration-200 md:sticky md:top-0 md:z-20 md:h-screen md:w-[250px] md:translate-x-0", mobileOpen ? "visible translate-x-0" : "invisible -translate-x-full md:visible md:translate-x-0")}>

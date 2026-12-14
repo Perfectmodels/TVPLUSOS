@@ -262,10 +262,10 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
   return (
     <>
       <PageHeader
-        eyebrow="Rédaction · Gouvernance éditoriale"
         title="Conférences & missions"
-        description="Préparez les réunions, formalisez les arbitrages et suivez leur exécution jusqu’à la livraison."
-        actions={<button type="button" onClick={() => void load()} className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-navy hover:bg-slate-50">Actualiser</button>}
+        actions={<button type="button" onClick={()=>void load()} title="Actualiser" aria-label="Actualiser les conférences et missions" className="rounded-lg border px-2">
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>
+        </button>}
       />
       <div className="space-y-6 p-5 sm:p-8">
         {(error || notice) && <div role={error ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{error || notice}</div>}

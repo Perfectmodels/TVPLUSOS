@@ -702,3 +702,8 @@ main, section, article, aside, form {
 .desk-camera{top:58%;width:25%}
 .desk-stats{font-size:12px}
 }
+
+.module-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:10px clamp(14px,2vw,32px) 0}
+.module-tools>*{max-width:100%}
+.module-tools>button{width:auto;min-height:38px;min-width:38px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:767px){.module-tools>button{min-height:42px}.module-tools>input{min-width:0}}

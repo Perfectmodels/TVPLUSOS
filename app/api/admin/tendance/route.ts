@@ -6,6 +6,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request:Request){
   const auth=await authorizeAdmin(request);
   if("response" in auth) return auth.response;
+  const client=auth.client;
   const date=new URL(request.url).searchParams.get("date")||"";
   const anchor=Date.parse(date+"T00:00:00Z");
   if(!isWorkDate(date)||!Number.isFinite(anchor)) return NextResponse.json({error:"Date invalide"},{status:400});
@@ -15,7 +16,7 @@ export async function GET(request:Request){
     const buckets:Record<string,number>=Object.fromEntries(days.map(d=>[d,0]));
     const suffix=calendar?"":"T00:00:00+01:00";
     for(let start=0;start<20000;start+=500){
-      let query=auth.client.from(table).select(field).gte(field,days[0]+suffix).lt(field,end+suffix);
+      let query=client.from(table).select(field).gte(field,days[0]+suffix).lt(field,end+suffix);
       if(table!=="editorial_watch_items") query=query.is("archived_at",null);
       const {data,error}=await query.order(field).order("id").range(start,start+499);
       if(error||!data) return null;
