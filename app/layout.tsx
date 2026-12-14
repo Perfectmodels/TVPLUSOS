@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./welcome-eye.css";
+import "./welcome-intro.css";
 import { AppShell } from "@/components/app-shell";
 import { ToastViewport } from "@/components/toast-viewport";
 
