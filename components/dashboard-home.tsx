@@ -28,7 +28,7 @@ export function DashboardHome() {
   return <>
     <PageHeader eyebrow="TV+ Afrique · Mon espace" title={`Bonjour ${name || "à l’équipe"}`} description="Vos indicateurs, vos outils et vos opérations métier." />
     <div className="space-y-6 p-5 sm:p-8">
-      <CentralIndicators showChart={false} />
+      <CentralIndicators />
       <section><h2 className="mb-4 text-lg font-bold text-navy">Mes outils de travail</h2><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {shortcuts.filter((item) => canAccessProductionModule(appRole, roles, item.module)).map((item) => <Link key={item.href} href={item.href} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm hover:border-blue-300"><h3 className="font-bold text-navy">{item.title} →</h3><p className="mt-2 text-sm text-slate-600">{item.description}</p></Link>)}
         {ROLES.filter((role) => roles.includes(role.key)).map((role) => <Link key={role.key} href={`/roles/${role.key}`} className="rounded-xl border border-blue-200 bg-blue-50 p-5"><h3 className="font-bold text-navy">Espace {role.label} →</h3><p className="mt-2 text-sm text-slate-600">Créer, modifier et suivre les tâches de votre fonction.</p></Link>)}

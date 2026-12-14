@@ -1,3 +1,4 @@
+import { AnimatedCount } from "./animated-count";
 import { cn } from "@/lib/utils";
 
 export function KpiCard({
@@ -28,7 +29,7 @@ export function KpiCard({
           <span className="sr-only">Chargement de {label}</span>
         </div>
       ) : (
-        <p className={cn("mt-3 text-3xl font-black tracking-tight tabular-nums sm:text-4xl", styles.value)}>{value}</p>
+        <p className={cn("mt-3 text-3xl font-black tracking-tight tabular-nums sm:text-4xl", styles.value)}>{typeof value === "number" ? <AnimatedCount value={value}/> : value}</p>
       )}
       {hint && <p className="mt-2 text-xs leading-5 text-slate-500">{hint}</p>}
     </section>

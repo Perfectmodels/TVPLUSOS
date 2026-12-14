@@ -121,7 +121,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-screen w-full min-w-0 flex-col md:flex-row">
+    <div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
       <Sidebar />
       <main id="contenu-principal" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 overflow-x-clip md:min-h-screen">

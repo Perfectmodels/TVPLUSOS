@@ -570,6 +570,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             )}
           </div>
 
+          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} />}
           {mode === "writing" && canEdit && (
             <form
               onSubmit={createConductor}
@@ -1345,4 +1346,35 @@ function PresenterBoard({
       </section>
     </div>
   );
+}
+
+function SequenceTrack({subjects}:{subjects:Subject[]}) {
+  const [choice,select]=useState("");
+  const ordered=[...subjects].sort((a,b)=>a.position-b.position);
+  const live=ordered.find(s=>s.live_state==="antenne");
+  const active=ordered.find(s=>s.id===choice)??live??ordered[0];
+  if(!active) return null;
+  const total=ordered.reduce((n,s)=>n+s.duration_seconds,0);
+  const index=ordered.indexOf(active);
+  const start=ordered.slice(0,index).reduce((n,s)=>n+s.duration_seconds,0);
+  const completed=ordered.filter(s=>s.live_state==="termine").reduce((n,s)=>n+s.duration_seconds,0);
+  return <section className="aos-track rounded-xl border bg-white p-5">
+    <div className="flex flex-wrap justify-between gap-3">
+      <h2 className="font-bold">Déroulé de l’émission</h2>
+      <span>{formatTime(completed)} / {formatTime(total)} · durée prévue des séquences terminées</span>
+    </div>
+    <div className="my-4 flex gap-1 overflow-x-auto pb-2">
+      {ordered.map((s,i)=><button key={s.id} type="button" style={{flex:Math.max(1,s.duration_seconds)+" 0 0px"}}
+        data-state={s.live_state} aria-pressed={s===active} title={s.title+" · "+formatTime(s.duration_seconds)}
+        aria-label={(i+1)+" "+s.title+" "+formatTime(s.duration_seconds)} onClick={()=>select(s.id)}>{i+1}</button>)}
+    </div>
+    <div className="flex flex-wrap items-center gap-3">
+      <button type="button" className="aos-chip" disabled={!index} onClick={()=>select(ordered[index-1].id)} aria-label="Sujet précédent">←</button>
+      <div aria-live="polite" className="flex-1 min-w-0 break-words">
+        <b>{active.title}</b><p className="text-sm text-slate-500">Début prévu +{formatTime(start)} · Durée {formatTime(active.duration_seconds)} · {active.live_state.replaceAll("_"," ")}</p>
+      </div>
+      <button type="button" className="aos-chip" disabled={index===ordered.length-1} onClick={()=>select(ordered[index+1].id)} aria-label="Sujet suivant">→</button>
+      {live && <button type="button" className="aos-chip" aria-pressed={!choice} onClick={()=>select("")}>Suivre l’antenne</button>}
+    </div>
+  </section>;
 }

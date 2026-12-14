@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatedCount } from "./animated-count";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { authenticatedRequest } from "@/lib/api-client";
@@ -78,7 +79,7 @@ export function CentralIndicators({ showChart = true }: { showChart?: boolean })
             <div key={key} className="group min-w-0 rounded-xl border border-slate-200 bg-slate-50/70 p-4 transition-colors hover:border-blue-200 hover:bg-blue-50/50">
               <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p>
               <p className="mt-2 text-2xl font-black text-navy">
-                {loading && !snapshot ? <span role="status" aria-label="Chargement" className="block h-7 w-14 animate-pulse rounded-md bg-slate-200" /> : count == null ? "—" : count.toLocaleString("fr-FR")}
+                {loading && !snapshot ? <span role="status" aria-label="Chargement" className="block h-7 w-14 animate-pulse rounded-md bg-slate-200" /> : count == null ? "—" : <AnimatedCount value={count} />}
               </p>
               {canAccessProductionModule(appRole, roles, moduleFor[key]) && <Link href={href} className="mt-3 inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Ouvrir le module <span aria-hidden="true" className="ml-1">→</span></Link>}
             </div>

@@ -104,6 +104,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [severityFilter, setSeverityFilter] = useState("all");
   const [alertOpen, setAlertOpen] = useState(false);
   const [alertTitle, setAlertTitle] = useState("");
   const [alertDetail, setAlertDetail] = useState("");
@@ -414,7 +415,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
             )}
           </section>
 
-          <section id="production-alerts" className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+          <section id="guest-progress" className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
             <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
               <div>
                 <h2 className="font-bold uppercase tracking-wide text-navy">Suivi intervenants</h2>
@@ -455,15 +456,22 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
               <p className="mt-1 text-xs text-slate-500">Incidents et points à traiter avant diffusion</p>
             </div>
             <span className="rounded-full bg-red-50 px-3 py-1 text-xs font-bold text-red-700">
-              {overview?.alerts.length ?? 0}
+              {overview?.alerts.length ?? "—"}
             </span>
           </div>
-          {!overview?.alerts.length ? (
-            <p className="p-6 text-sm text-slate-500">Aucune alerte de production active.</p>
+          {overview && <div className="flex flex-wrap gap-2 p-4">
+            {["all","urgent","attention"].map(level=><button type="button" key={level} className="aos-chip"
+              aria-pressed={severityFilter===level} onClick={()=>setSeverityFilter(level)}>
+              {level==="all"?"Toutes":level==="urgent"?"Urgentes":"À suivre"} · {overview.alerts.filter(a=>level==="all"||a.severity===level).length}
+            </button>)}
+          </div>}
+          {!overview ? <p className="p-5">{loading?"Chargement des alertes…":"Alertes indisponibles"}</p>
+          : !overview.alerts.some(a=>severityFilter==="all"||a.severity===severityFilter) ? (
+            <p className="p-6 text-sm text-slate-500">Aucune alerte active pour ce filtre.</p>
           ) : (
             <ul className="divide-y divide-slate-100">
-              {overview.alerts.map((alert) => (
-                <li key={alert.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+              {overview.alerts.filter(a=>severityFilter==="all"||a.severity===severityFilter).sort((a,b)=>Number(b.severity==="urgent")-Number(a.severity==="urgent")||Date.parse(b.created_at)-Date.parse(a.created_at)).map((alert) => (
+                <li data-priority={alert.severity} key={alert.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2 font-semibold text-navy">
                       {alert.title}
@@ -516,6 +524,10 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
                 <option value="urgent">Urgent</option>
               </select>
             </label>
+            <aside data-priority={alertSeverity} className="p-4 rounded-xl break-words">
+              <small>Aperçu interne · {alertSeverity==="urgent"?"Urgent":"À suivre"}</small>
+              <h3 className="font-bold">{alertTitle||"Titre de l’alerte"}</h3><p>{alertDetail}</p>
+            </aside>
             <div className="flex justify-end gap-3">
               <button type="button" onClick={() => setAlertOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Annuler</button>
               <button type="submit" disabled={alertSaving} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
