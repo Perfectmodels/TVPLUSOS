@@ -3,7 +3,7 @@ import { cleanTitle, readKind } from "./rundown";
 import type { SubjectType } from "./production";
 
 export type Edition = {id:string;name:string;air_date:string};
-export type Sequence = {id:string;conductor_id:string;title:string;angle:string;subject_type:SubjectType;jri_id:string|null;workflow_state:string;broadcast_at:string|null;duration_seconds:number;actual_started_at:string|null;actual_ended_at:string|null;actual_duration_seconds:number|null;position:number};
+export type Sequence = {id:string;conductor_id:string;title:string;angle:string;subject_type:SubjectType;jri_id:string|null;workflow_state:string;broadcast_at:string|null;duration_seconds:number;actual_started_at:string|null;actual_ended_at:string|null;actual_duration_seconds:number|null;position:number;block_id?:string|null;block_title?:string};
 export type GuestVisit = {id:string;name:string;show_name:string;air_date:string;stage:string};
 export type Reporter = {id:string;nom:string;role_metier:string|null;role_metiers:string[]|null};
 export type WorkItem = {id:string;title:string;assigned_to:string|null;conductor_id:string|null;stage:string;work_date:string;published_at:string|null};

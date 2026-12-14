@@ -11,7 +11,7 @@ export const kinds = [
   ["Lancement","lancement",20],["Plateau","plateau",120]
 ] as const;
 export type Kind=typeof kinds[number][0];
-export type Line={kind:Kind;title:string;seconds:number;summary:string;guests:string;script:string;notes:string};
+export type Line={kind:Kind;title:string;seconds:number;summary:string;guests:string;script:string;notes:string;blockId?:string;blockTitle?:string};
 export const isKind=(value:unknown):value is Kind=>kinds.some(k=>k[0]===value);
 export function line(kind:Kind):Line{
   return {kind,title:"",seconds:kinds.find(k=>k[0]===kind)?.[2]??60,summary:"",guests:"",script:"",notes:""};
@@ -24,7 +24,8 @@ export function validLine(input:unknown):input is Line{
     && typeof r.summary==="string"&&r.summary.length<=1000
     && typeof r.guests==="string"&&r.guests.length<=500
     && typeof r.script==="string"&&r.script.length<=12000
-    && typeof r.notes==="string"&&r.notes.length<=4000;
+    && typeof r.notes==="string"&&r.notes.length<=4000
+    && ((r.blockId===undefined&&r.blockTitle===undefined)||(typeof r.blockId==="string"&&/^[a-z0-9-]{1,64}$/i.test(r.blockId)&&typeof r.blockTitle==="string"&&r.blockTitle.trim().length>0&&r.blockTitle.length<=120));
 }
 export function category(kind:Kind):SubjectType{return kinds.find(k=>k[0]===kind)?.[1]??"plateau"}
 export function storedTitle(kind:Kind,title:string){

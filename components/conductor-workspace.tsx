@@ -41,6 +41,8 @@ type EditorialEventOption = {
 type Subject = {
   id: string;
   conductor_id: string;
+  block_id?:string|null;
+  block_title?:string;
   title: string;
   angle: string;
   show_name: string;
@@ -68,6 +70,8 @@ type Subject = {
 };
 
 type SubjectForm = {
+  blockId?:string|null;
+  blockTitle?:string;
   title: string;
   angle: string;
   showName: string;
@@ -350,6 +354,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     setNotice(null);
     const payload = {
       title: storedTitle(form.subjectType,form.title),
+      blockId:form.blockId??null,blockTitle:form.blockTitle??"",
       angle: form.angle,
       showName: form.showName,
       subjectType: category(form.subjectType),
@@ -479,6 +484,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     setEditingId(subject.id);
     setForm({
       title: cleanTitle(subject.title,subject.subject_type),
+      blockId:subject.block_id??null,blockTitle:subject.block_title??"",
       angle: subject.angle,
       showName: subject.show_name,
       subjectType: readKind(subject.title,subject.subject_type),
@@ -576,6 +582,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
           {mode==="writing" && canEdit && <ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/>}
+          {selectedConductor && subjects.some(s=>s.block_id)&&<div className="rounded-xl border bg-white p-4"><h3 className="font-bold text-navy">Blocs de l’édition</h3><div className="mt-2 flex flex-wrap gap-2">{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><span key={id} className="rounded-lg bg-slate-100 p-2 text-sm">{title} · {subjects.filter(s=>s.block_id===id).length} séquences</span>)}</div></div>}
           {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.name.split(" · ")[1]?.slice(0,5)??""} target={plannedSeconds(selectedConductor.name)} />}
           <BroadcastBoard />
 
@@ -601,6 +608,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               </button>
             </div>
             <form onSubmit={saveSubject} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              <label className="space-y-1.5 text-sm font-medium">Bloc / thématique<select className="w-full rounded-lg border p-2" value={form.blockId??""} onChange={e=>{const s=subjects.find(x=>x.block_id===e.target.value);setForm(f=>({...f,blockId:s?.block_id??null,blockTitle:s?.block_title??""}));}}><option value="">Déroulé général</option>{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Titre de la séquence
                 <input
@@ -871,7 +879,7 @@ function WritingTable({
               {subjects.map((subject) => (
                 <tr key={subject.id} className="align-top hover:bg-slate-50/70">
                   <td className="px-3 py-3 font-semibold text-navy">
-                    {cleanTitle(subject.title,subject.subject_type)}
+                    {subject.block_title&&<small className="block text-slate-500">{subject.block_title}</small>}{cleanTitle(subject.title,subject.subject_type)}
                     {subject.editorial_event_title && <div className="mt-1 text-[10px] font-medium text-blue-700">Événement · {subject.editorial_event_title}</div>}
                   </td>
                   <td className="px-3 py-3 tabular-nums">{clock&&<div>{slots.get(subject.id)}</div>}{formatTime(subject.duration_seconds)}</td>

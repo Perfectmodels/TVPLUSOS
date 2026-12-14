@@ -85,46 +85,9 @@ export async function POST(request: Request) {
     return NextResponse.json({error:"Vérifiez les titres, durées et contenus des séquences (100 maximum)."},{status:400});
   }
   const showName=body.name.split(" · ")[0].trim();
-  const { data, error } = await authorization.client
-    .from("production_conductors")
-    .insert({
-      name: body.name.trim(),
-      air_date: body.airDate,
-      created_by: authorization.userId,
-    })
-    .select("id, name, air_date, created_at, updated_at")
-    .single();
-
-  if (error) {
-    const status = error.code === "23505" ? 409 : 500;
-    return NextResponse.json(
-      {
-        error:
-          error.code === "23505"
-            ? "Un conducteur portant ce nom existe déjà pour cette date."
-            : error.message,
-      },
-      { status },
-    );
-  }
-  if(sequences.length){
-    const rows=sequences.map((item,position)=>({
-      conductor_id:data.id,position,show_name:showName,subject_type:category(item.kind),
-      title:storedTitle(item.kind,item.title),angle:item.summary.trim(),
-      duration_seconds:item.seconds,guest_names:item.guests.split(",").map((s:string)=>s.trim()).filter(Boolean),
-      script:item.script,studio_notes:item.notes,created_by:authorization.userId,updated_by:authorization.userId
-    }));
-    const saved=await authorization.client.from("production_subjects").insert(rows);
-    if(saved.error){
-      // Only retire the new empty header. Never archive an edition with saved sequences.
-      const check=await authorization.client.from("production_subjects").select("id").eq("conductor_id",data.id).limit(1);
-      if(!check.error&&check.data?.length===0){
-        const rollback=await authorization.client.from("production_conductors").update({archived_at:new Date().toISOString()})
-          .eq("id",data.id).eq("created_by",authorization.userId).select("id").single();
-        if(!rollback.error)return NextResponse.json({error:"Séquences non enregistrées. Le brouillon est conservé, réessayez."},{status:500});
-      }
-      return NextResponse.json({error:"Édition créée, séquences non confirmées. Vérifiez le conducteur avant de réessayer."},{status:500});
-    }
-  }
-  return NextResponse.json({ conductor: data, sequenceCount:sequences.length }, { status: 201 });
+  const header={name:body.name.trim(),air_date:body.airDate,created_by:authorization.userId,show_id:typeof body.showId==="string"?body.showId:null,planned_start:typeof body.start==="string"?body.start:null,planned_duration_seconds:typeof body.minutes==="number"?body.minutes*60:null,edition_theme:typeof body.subtitle==="string"?body.subtitle.trim():""};
+  const rows=sequences.map((item,position)=>({position,show_name:showName,subject_type:category(item.kind),title:storedTitle(item.kind,item.title),angle:item.summary.trim(),duration_seconds:item.seconds,guest_names:item.guests.split(",").map(s=>s.trim()).filter(Boolean),script:item.script,studio_notes:item.notes,block_id:item.blockId??null,block_title:item.blockTitle??""}));
+  const {data,error}=await authorization.client.rpc("create_structured_conductor",{p_header:header,p_sequences:rows});
+  if(error)return NextResponse.json({error:error.code==="23505"?"Un conducteur existe déjà pour cette édition.":error.message},{status:error.code==="23505"?409:500});
+  return NextResponse.json({conductor:data,sequenceCount:rows.length},{status:201});
 }

@@ -38,7 +38,7 @@ export function BroadcastBoard(){
           const list=await authenticatedRequest("/api/production/conductors",{signal:request.signal}) as {conductors:{id:string;name:string;air_date:string}[]};
           const selected=list.conductors.find(c=>c.id===edition)??list.conductors[0];
           const detail=selected?await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(selected.id),{signal:request.signal}) as {subjects:{id:string;title:string;duration_seconds:number;live_state:string}[]}:null;
-          const result:Schedule={editions:list.conductors.map(c=>({id:c.id,label:c.air_date+" · "+c.name})),selected:selected?.id??null,count:null,target:selected?plannedSeconds(selected.name)??0:0,sequences:detail?.subjects.map(s=>({id:s.id,title:s.title,seconds:s.duration_seconds,live:s.live_state==="en_cours"}))??[],alerts:[]};
+          const result:Schedule={editions:list.conductors.map(c=>({id:c.id,label:c.air_date+" · "+c.name})),selected:selected?.id??null,count:null,target:selected?plannedSeconds(selected.name)??0:0,sequences:detail?.subjects.map(s=>({id:s.id,title:s.title,seconds:s.duration_seconds,live:s.live_state==="antenne"}))??[],alerts:[]};
           if(!Array.isArray(result.sequences)||!Array.isArray(result.alerts)||!Array.isArray(result.editions)) throw Error();
           if(active){
             setData(result);

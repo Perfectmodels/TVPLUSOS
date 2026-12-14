@@ -1,6 +1,6 @@
 "use client";
 
-import {SequenceComposer} from "./sequence-composer";
+import {BlockComposer} from "./block-composer";
 import {validLine,type Line} from "@/lib/rundown";
 import {useState} from "react";
 import {workDay} from "@/lib/newsroom";
@@ -14,6 +14,7 @@ export function ConductorCreator({saving,conductors,create,open}:{
   saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
 }){
   const [rows,update]=useState<Line[]>([]);
+  const [resetKey,setResetKey]=useState(0);
   const [name,setName]=useState("");
   const [special,setSpecial]=useState(false);
   const [date,setDate]=useState(()=>workDay());
@@ -35,9 +36,9 @@ export function ConductorCreator({saving,conductors,create,open}:{
     event.preventDefault();
     if(saving||!slot||!name.trim()||title.length>120||!date)return;
     if(existing){open(existing.id);return;}
-    if(!rows.every(validLine))return;
+    if((rows.length>100||!rows.every(validLine)))return;
     const ok=await create({sequences:rows,name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
-    if(ok){setSubtitle("");update([])}
+    if(ok){setSubtitle("");update([]);setResetKey(k=>k+1)}
   }}>
     <fieldset disabled={saving}>
       <div className={styles.intro}>
@@ -54,7 +55,7 @@ export function ConductorCreator({saving,conductors,create,open}:{
       </div>
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
-      {!existing&&<SequenceComposer rows={rows} update={update} start={start} target={minutes*60}/>}
+      {!existing&&<BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>}
       {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez le thème ou la date pour créer une autre édition.</p>}
       <div className={styles.preview}>
         <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>

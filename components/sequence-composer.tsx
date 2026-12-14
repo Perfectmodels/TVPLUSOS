@@ -4,8 +4,8 @@ import {useState} from "react";
 import {at,elapsed,isKind,kinds,line,template,type Line} from "@/lib/rundown";
 import css from "./sequence-composer.module.css";
 
-export function SequenceComposer({rows,update,start,target}:{
-  rows:Line[];update:(next:Line[])=>void;start:string;target:number
+export function SequenceComposer({rows,update,start,target,offset=0}:{
+  rows:Line[];update:(next:Line[])=>void;start:string;target:number;offset?:number
 }){
   const [expanded,expand]=useState(-1);
   const [drag,grab]=useState(-1);
@@ -44,7 +44,7 @@ export function SequenceComposer({rows,update,start,target}:{
         onDrop={e=>{if(drag>=0){e.preventDefault();move(drag,i);grab(-1)}}}>
         <div className={css.line}>
           <span draggable onDragStart={e=>{e.dataTransfer.setData("text/plain",String(i));grab(i)}} onDragEnd={()=>grab(-1)} title="Déplacer la séquence">⠿ {i+1}</span>
-          <div className={css.time}>{at(start,begin)}<small>{at(start,elapsedTime)}</small></div>
+          <div className={css.time}>{at(start,offset+begin)}<small>{at(start,offset+elapsedTime)}</small></div>
           <select aria-label={"Type de séquence "+(i+1)} value={r.kind} onChange={e=>{
             const kind=e.target.value;
             if(isKind(kind))change(i,{kind,seconds:r.seconds===line(r.kind).seconds?line(kind).seconds:r.seconds,title:r.title===r.kind?kind:r.title});
@@ -75,7 +75,7 @@ export function SequenceComposer({rows,update,start,target}:{
     })}
     <div className={css.controls}>
       <button type="button" disabled={rows.length>=100} onClick={()=>replace([...rows,line("Reportage")])}>+ Ajouter une séquence</button>
-      {rows.length>0&&<small>Fin prévue · {at(start,total)}</small>}
+      {rows.length>0&&<small>Fin prévue · {at(start,offset+total)}</small>}
     </div>
     {!rows.length&&<small>Vous pouvez aussi créer une édition vide et compléter son déroulé ensuite.</small>}
   </section>

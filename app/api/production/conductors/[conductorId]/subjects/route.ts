@@ -48,10 +48,14 @@ export async function POST(
     "studioNotes",
     "editorialEventId",
     "cameraSource",
+    "blockTitle",
+    "blockId",
   ]);
   if (
     !isRecord(body) ||
     Object.keys(body).some((key) => !allowedKeys.has(key)) ||
+    (body.blockTitle!==undefined&&(typeof body.blockTitle!=="string"||body.blockTitle.length>120)) ||
+    (body.blockId!==undefined&&body.blockId!==null&&(typeof body.blockId!=="string"||!/^[a-z0-9-]{1,64}$/i.test(body.blockId))) ||
     typeof body.title !== "string" ||
     !body.title.trim() ||
     body.title.trim().length > 180 ||
@@ -142,6 +146,8 @@ export async function POST(
     .from("production_subjects")
     .insert({
       conductor_id: params.conductorId,
+      block_title: typeof body.blockTitle==="string"?body.blockTitle.trim():"",
+      block_id: typeof body.blockId==="string"?body.blockId:null,
       title: body.title.trim(),
       angle: body.angle.trim(),
       show_name: body.showName.trim(),
@@ -158,7 +164,7 @@ export async function POST(
       updated_by: authorization.userId,
     })
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title",
     )
     .single();
 

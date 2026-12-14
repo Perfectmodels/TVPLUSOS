@@ -73,7 +73,7 @@ export async function PATCH(
           "script",
           "studioNotes",
           "presenterReady",
-          "position",
+          "position", "cameraSource", "blockTitle", "blockId",
     ].forEach((key) => allowedKeys.add(key));
   }
   if (isPresenter) {
@@ -109,6 +109,7 @@ export async function PATCH(
     updated_at: new Date().toISOString(),
   };
   const textFields: Record<string, { column: string; max: number; required?: boolean }> = {
+    blockTitle: {column:"block_title",max:120},
     title: { column: "title", max: 180, required: true },
     angle: { column: "angle", max: 1000 },
     showName: { column: "show_name", max: 120 },
@@ -220,6 +221,7 @@ export async function PATCH(
     }
     changes.presenter_ready = body.presenterReady;
   }
+  if(body.blockId!==undefined){if(body.blockId!==null&&(typeof body.blockId!=="string"||!/^[a-z0-9-]{1,64}$/i.test(body.blockId)))return NextResponse.json({error:"Bloc invalide."},{status:400});changes.block_id=body.blockId;}
   if (body.position !== undefined) {
     if (!Number.isInteger(body.position) || (body.position as number) < 0) {
       return NextResponse.json({ error: "La position dans le conducteur est invalide." }, { status: 400 });
@@ -234,7 +236,7 @@ export async function PATCH(
     .eq("workflow_state", current.workflow_state)
     .is("archived_at", null)
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title",
     )
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
