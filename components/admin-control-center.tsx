@@ -1,12 +1,12 @@
 "use client";
 
+import { EditorialTrend } from "./editorial-trend";
 import { BroadcastBoard } from "./broadcast-board";
 import { OpticalIris } from "./optical-iris";
 import { AnimatedCount } from "./animated-count";
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { PageHeader } from "@/components/page-header";
 import { ActivityChart } from "@/components/activity-chart";
 import { authenticatedRequest } from "@/lib/api-client";
 import { groupTotal, type ControlGroup, type ControlSnapshot, type ServiceCheck } from "@/lib/admin-control";
@@ -24,14 +24,16 @@ export function AdminControlCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const latest=useRef(0);
   const load = useCallback(async () => {
+    const token=++latest.current;
     setLoading(true); setError("");
     try {
       const payload = await authenticatedRequest(`/api/admin/control?date=${date}`) as ControlSnapshot;
       if (!Array.isArray(payload.groups) || !Array.isArray(payload.pipeline)) throw new Error("La vue générale reçue est invalide.");
-      setData(payload);
-    } catch (cause) { setData(null); setError(cause instanceof Error ? cause.message : "Chargement impossible."); }
-    finally { setLoading(false); }
+      if(token===latest.current) setData(payload);
+    } catch (cause) { if(token!==latest.current)return; setData(null); setError(cause instanceof Error ? cause.message : "Chargement impossible."); }
+    finally { if(token===latest.current)setLoading(false); }
   }, [date]);
   useEffect(() => { void load(); }, [load]);
   useNewsroomRealtime(load);
@@ -46,29 +48,53 @@ export function AdminControlCenter() {
   ];
   const warnings = groups.filter((group) => group.error);
   const priorities = groups.filter((group) => ["validations", "collaborateurs", "retards", "incidents"].includes(group.filter) && (group.total ?? 0) > 0);
-  return <>
-    <PageHeader eyebrow="TV+A OS / Administration générale" title="Vue générale" description="Le centre de contrôle opérationnel de TV+ Afrique."
-      actions={<><label className="sr-only" htmlFor="control-date">Journée de supervision</label><input id="control-date" type="date" value={date} onChange={(event) => { if (event.target.value) setDate(event.target.value); }} className={`${field} max-w-44`} /><button className={button} disabled={loading} onClick={() => void load()}>{loading ? "Actualisation…" : "Actualiser"}</button></>} />
-    <div className="space-y-6 p-5 lg:p-8">
-      <div className="aos-hero flex flex-col justify-between gap-4 rounded-2xl bg-navy p-6 text-white lg:flex-row lg:items-center">
-        <div className="w-20 shrink-0"><OpticalIris /></div><div><p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue-200">TV+ Afrique · Supervision</p><h2 className="mt-2 text-xl font-bold">Priorités de la rédaction</h2><Link href="/production/public" className="inline-block text-sm text-cyan-200 underline underline-offset-4">Messages du public et alertes info →</Link><p className="mt-2 text-sm text-slate-300">Suivez la production et les demandes qui nécessitent une intervention.</p></div>
-        <form className="flex w-full gap-2 lg:max-w-md" onSubmit={(event: FormEvent) => { event.preventDefault(); if (search.trim()) router.push(`/administration/recherche?q=${encodeURIComponent(search.trim())}`); }}><label className="sr-only" htmlFor="control-search">Recherche globale</label><input id="control-search" value={search} onChange={(event) => setSearch(event.target.value)} className={field} placeholder="Collaborateur, sujet, émission, article…" maxLength={100} /><button className="rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Chercher</button></form>
-      </div>
+  const glyphs=[
+    "M4 3h16v18H4z M8 8h8M8 12h8M8 16h4",
+    "M3 6h13v12H3z M16 10l5-3v10l-5-3",
+    "M4 4h16v16H4z M7 12l3 3 7-7",
+    "M15 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M3 21v-2a8 6 0 0 1 16 0v2 M18 4q6 4 0 8",
+    "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 6v7l4 2",
+    "M12 3L2 21h20z M12 9v5m0 3v.2"
+  ];
+  return <div className="tv-desk">
+    <header className="desk-nav">
+      <h1>Tableau de bord</h1>
+      <nav><Link href="/production/conducteurs">Conducteurs</Link><Link href="/production/public">Public</Link><Link href="/administration/notifications">Notifications</Link></nav>
+      <input type="date" aria-label="Journée de supervision" value={date} onChange={event=>{if(event.target.value)setDate(event.target.value)}}/>
+      <button type="button" aria-label="Actualiser" title="Actualiser" disabled={loading} onClick={()=>void load()}>↻</button>
+    </header>
+    <div className="desk-top">
+      <section className="desk-hero">
+        <div className="desk-camera" aria-hidden="true"><div><OpticalIris/></div></div>
+        <small>TV+ Afrique · Régie éditoriale</small>
+        <h2>Vue générale</h2>
+        <div className="desk-stats">{metrics.slice(0,2).map(m=><Link href={m.href} key={m.filter} title={m.hint}>{m.label}<strong>{loading?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}</div>
+        <Link href="/production/public">Messages du public et alertes info →</Link>
+      </section>
+      {metrics.slice(2).map((m,i)=><Link className="desk-stat" key={m.filter} href={m.href} title={m.hint}>
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={glyphs[i+2]}/></svg>
+        <span><strong>{loading?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong>{m.label}</span>
+      </Link>)}
+    </div>
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error} <button onClick={() => void load()} className="ml-2 font-bold underline">Réessayer</button></div>}
       {!!warnings.length && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Sources indisponibles : {warnings.map((group) => group.label).join(", ")}. Les autres informations restent consultables.</p>}
-      <BroadcastBoard />
-      <section aria-label="Indicateurs opérationnels" className="grid grid-cols-2 gap-3 xl:grid-cols-6">{metrics.map((metric) => <Link key={metric.filter} href={metric.href} className="group min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md"><div className="flex justify-between gap-2"><h2 className="text-xs font-bold uppercase tracking-wide text-slate-500">{metric.label}</h2><span aria-hidden="true" className="text-slate-400 group-hover:text-blue-600">↗</span></div><p className="mt-3 text-3xl font-black tabular-nums text-navy">{loading ? "…" : metric.value === null ? "—" : <AnimatedCount value={metric.value} />}</p><p className="mt-2 text-xs leading-5 text-slate-500">{metric.hint}</p></Link>)}</section>
-      <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
-        {!data || data.pipeline.every((entry) => entry.value === null) ? <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold text-navy">Pipeline des sujets</h2><p className="mt-4 text-sm text-slate-500">{loading ? "Chargement du pipeline…" : "Le pipeline est temporairement indisponible."}</p></section> : <ActivityChart title="Pipeline des sujets" description="Répartition réelle des sujets non archivés dans les conducteurs. Le suivi rédactionnel conserve son propre registre." values={(data?.pipeline ?? []).filter((stage): stage is { label: string; value: number } => stage.value !== null)} />}
-        <section className="rounded-xl border border-slate-200 bg-white p-5"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-blue-600">À traiter</p><h2 className="mt-1 text-lg font-bold text-navy">Centre d’actions</h2></div><Link href="/administration/actions" className="text-sm font-semibold text-blue-700">Tout voir →</Link></div>
+    <div className="desk-middle">
+        <section className="desk-actions"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-blue-600">À traiter</p><h2 className="mt-1 text-lg font-bold text-navy">Centre d’actions</h2></div><Link href="/administration/actions" className="text-sm font-semibold text-blue-700">Tout voir →</Link></div>
           {loading ? <p className="mt-5 text-sm text-slate-500">Chargement des priorités…</p> : !data ? <p className="mt-5 text-sm text-slate-500">Les priorités sont indisponibles.</p> : !priorities.length ? <p className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Aucune demande en attente dans les sources disponibles.</p> : <ul className="mt-4 divide-y divide-slate-100">{priorities.map((group) => <li key={group.key}><Link href={`/administration/dossiers?group=${group.key}`} className="flex items-center justify-between gap-3 py-3"><span className="text-sm font-semibold text-slate-700">{group.label}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{group.total}</span></Link></li>)}</ul>}
         </section>
-      </div>
+      <EditorialTrend date={date} onDate={setDate} version={data?.generatedAt}/>
+    </div>
+    <div className="desk-details">
+      <form className="flex w-full gap-2 lg:max-w-md" onSubmit={(event: FormEvent) => { event.preventDefault(); if (search.trim()) router.push(`/administration/recherche?q=${encodeURIComponent(search.trim())}`); }}><label className="sr-only" htmlFor="control-search">Recherche globale</label><input id="control-search" value={search} onChange={(event) => setSearch(event.target.value)} className={field} placeholder="Collaborateur, sujet, émission, article…" maxLength={100} /><button className="rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Chercher</button></form>
+      <BroadcastBoard/>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {!data || data.pipeline.every((entry) => entry.value === null) ? <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold text-navy">Pipeline des sujets</h2><p className="mt-4 text-sm text-slate-500">{loading ? "Chargement du pipeline…" : "Le pipeline est temporairement indisponible."}</p></section> : <ActivityChart title="Pipeline des sujets" description="Répartition réelle des sujets non archivés dans les conducteurs. Le suivi rédactionnel conserve son propre registre." values={(data?.pipeline ?? []).filter((stage): stage is { label: string; value: number } => stage.value !== null)} />}
       <ControlRecordGroup group={groups.find((group) => group.key === "emissions")} title={`Programmation du ${controlDate(date)}`} loading={loading} />
+      </div>
       <div className="grid gap-6 xl:grid-cols-2"><AdminServices compact /><RecentActivity compact /></div>
       <p className="text-xs text-slate-500">Journée et dates en UTC+1. Les compteurs de sujets et demandes couvrent les dossiers actifs ; les émissions sont filtrées sur la journée sélectionnée. {data && `Actualisé à ${new Date(data.generatedAt).toLocaleTimeString("fr-FR")}.`}</p>
     </div>
-  </>;
+  </div>;
 }
 
 export function ControlRecordGroup({ group, title, loading = false }: { group?: ControlGroup; title?: string; loading?: boolean }) {
