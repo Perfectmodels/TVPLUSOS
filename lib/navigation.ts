@@ -28,7 +28,8 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     ] },
     { key: "antenne", label: "Antenne", items: [
       { href: "/production/public", label: "Messages du public et alertes info" },
-      { href: "/production/conducteurs", label: "Émissions et conducteurs", module: "writing" },
+      { href: "/production/emissions", label: "Répertoire des émissions", module: "reports" },
+      { href: "/production/conducteurs", label: "Conducteurs antenne", module: "writing" },
       { href: "/production/presentateur", label: "Présentation et chronométrage", module: "presenter" },
       { href: "/production/invites", label: "Invités et intervenants", module: "guests" },
       ...(["accueil", "maquillage", "plateau"] as const).map((station) => ({ href: `/production/scanner/${station}`, label: `Scanner · ${station}`, station })),
@@ -45,7 +46,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
       { href: "/administration/permissions", label: "Fonctions et permissions", adminOnly: true },
       ...ROLES.filter((role) => roles.includes(role.key)).map((role) => ({ href: `/roles/${role.key}`, label: `Espace ${role.label}` })),
     ] },
-    { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }] },
+    { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
     { key: "systeme", label: "Administration système", items: [
       { href: "/administration/systeme", label: "Configuration et services", adminOnly: true },
       { href: "/administration/recherche", label: "Recherche globale", adminOnly: true },
