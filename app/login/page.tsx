@@ -15,85 +15,267 @@ const guides = [
   { key: "digital", title: "Digital", icon: "public", heading: "Prolonger les sujets en ligne", text: "Préparez les contenus numériques, demandez leur validation et suivez leur planification." },
 ];
 
-const LOGIN_CSS = `
-  .tv-login { --tv-navy:#e9f3ff; min-height:100vh; min-height:100svh; background:#020510; color:#e9f3ff; display:flex; flex-direction:column; font-family:Inter,sans-serif; }
-  .tv-login *, .tv-login *::before, .tv-login *::after { box-sizing:border-box; min-width:0; }
-  .tv-login [hidden] { display:none!important; }
-  .tv-login__header { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:24px clamp(20px,5vw,72px); }
-  .tv-login__brand { font-size:22px; color:#f0f6ff; }
-  .tv-login__replay { display:inline-flex; align-items:center; gap:8px; min-height:44px; font-size:13px; color:#bcd4ed; text-decoration:underline; text-underline-offset:4px; }
-  .tv-login__replay:hover { color:#fff; }
-  .tv-login__layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(320px,420px); gap:clamp(36px,7vw,100px); align-items:center; width:min(1180px,100%); padding:20px 32px 32px; margin:auto; }
-  .tv-login__signin { grid-column:2; grid-row:1; background:#0b182a; border:1px solid #263c55; border-radius:14px; padding:32px; }
-  .tv-login__signin h1 { font-size:30px; font-weight:750; letter-spacing:-.03em; line-height:1.2; margin:0 0 10px; }
-  .tv-login__lead { color:#b9cce5; font-size:14px; line-height:1.6; margin-bottom:26px; }
-  .tv-login .tv-label { display:block; font-size:13px; font-weight:600; margin-bottom:8px; color:#e9f3ff; }
-  .tv-login .tv-field { display:flex; align-items:center; width:100%; min-height:48px; border:1px solid #3b526e; border-radius:8px; background:#06101f; transition:border-color .18s ease,background-color .18s ease; }
-  .tv-login .tv-field:hover { border-color:#6d91b9; }
-  .tv-login .tv-field:focus-within { border-color:#9ddfff; outline:2px solid #9ddfff; outline-offset:2px; }
-  .tv-login .tv-field-icon { display:flex; align-items:center; flex:none; padding-left:13px; color:#a1bedf; }
-  .tv-login .tv-field input { width:100%; min-width:0; min-height:46px; padding:11px 12px; border:0; border-radius:8px; background:transparent; color:#f0f6ff; font-size:16px; outline:0; box-shadow:none; }
-  .tv-login .tv-field input::placeholder { color:#829bb9; opacity:1; }
-  .tv-login .tv-field input:focus { box-shadow:none; }
-  .tv-login .tv-field-btn { display:flex; align-items:center; justify-content:center; min-width:44px; min-height:46px; color:#b9cce5; border-radius:7px; background:transparent; border:none; cursor:pointer; }
-  .tv-login .tv-field-btn:hover { color:#fff; background:#142941; }
-  .tv-login .tv-check { width:17px; height:17px; border:1px solid #6d91b9; border-radius:4px; background:#06101f; color:#6ab8e0; accent-color:#6ab8e0; }
-  .tv-login .tv-check:focus { outline:2px solid #9ddfff; outline-offset:2px; }
-  .tv-login .tv-form-options { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:22px; }
-  .tv-login .tv-link { color:#a9e7ff; text-decoration:underline; text-underline-offset:4px; }
-  .tv-login .tv-link:hover { color:#fff; }
-  .tv-login .tv-btn-primary { display:flex; align-items:center; justify-content:center; gap:12px; width:100%; min-height:48px; border-radius:8px; background:#a9e7ff; color:#06213e; font-weight:700; font-size:14px; transition:background-color .18s ease,transform .18s ease; cursor:pointer; border:none; }
-  .tv-login .tv-btn-primary:hover:not(:disabled) { background:#d5f3ff; transform:translateY(-1px); }
-  .tv-login .tv-btn-primary:disabled { cursor:wait; opacity:.65; }
-  .tv-login .tv-help { color:#b9cce5; font-size:12px; line-height:1.8; text-align:center; margin:0; }
-  .tv-login .tv-alert { display:flex; align-items:flex-start; gap:10px; padding:12px; border-radius:7px; font-size:13px; overflow-wrap:anywhere; }
-  .tv-login .tv-alert-error { background:#42212b; color:#ffd3da; border:1px solid #915064; }
-  .tv-login .tv-alert-success { background:#17382f; color:#b5f1d7; border:1px solid #4b8872; }
-  .tv-login__first { margin-top:24px; border-top:1px solid #263c55; padding-top:16px; color:#b9cce5; font-size:12px; line-height:1.8; }
-  .tv-login__first summary { cursor:pointer; min-height:32px; color:#e9f3ff; font-weight:600; list-style:none; }
-  .tv-login__first ol { margin:10px 0 0; padding-left:20px; list-style:decimal; }
-  .tv-login__first li + li { margin-top:8px; }
-  .tv-login__guide { grid-column:1; grid-row:1; text-align:center; }
-  .tv-login__eye { width:min(24vw,240px); margin:0 auto 18px; }
-  .tv-login__guide h2 { font-size:clamp(28px,3vw,40px); line-height:1.18; letter-spacing:-.03em; font-weight:750; }
-  .tv-login__guide-intro { margin:16px auto 24px; font-size:14px; color:#b9cce5; line-height:1.8; max-width:48ch; }
-  .tv-login__topics { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
-  .tv-login__topics button { min-height:72px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; padding:10px 4px; border:1px solid #24364f; border-radius:8px; color:#b9cce5; background:#091324; font-size:11px; font-weight:600; cursor:pointer; }
-  .tv-login__topics button:hover { color:#fff; border-color:#658aae; background:#10233c; transform:translateY(-3px); }
-  .tv-login__topics button[aria-selected=true] { color:#b8ecff; border-color:#81c8eb; background:#112c43; }
-  .tv-login__panel { padding:20px 4px 8px; min-height:116px; animation:tv-login-panel-in .25s ease-out; }
-  .tv-login__panel h3 { font-weight:650; font-size:15px; margin-bottom:8px; }
-  .tv-login__panel p { font-size:13px; line-height:1.8; color:#b9cce5; max-width:54ch; margin:0 auto; }
-  .tv-login__scope { margin-top:10px; font-size:11px; line-height:1.7; color:#93abc8; }
-  .tv-login__footer { padding:18px 22px 26px; text-align:center; color:#a2bad8; font-size:12px; }
-  .tv-login :focus-visible { outline:2px solid #9ddfff; outline-offset:4px; }
-  @keyframes tv-login-panel-in { from { opacity:.7; transform:translateY(6px); } to { opacity:1; transform:none; } }
-  @media(max-width:1000px) { .tv-login__layout { gap:32px; padding:16px 24px 24px; grid-template-columns:minmax(0,1fr) minmax(300px,380px); } .tv-login__signin { padding:26px; } .tv-login__topics { grid-template-columns:repeat(3,minmax(0,1fr)); } }
-  @media(max-width:700px) { .tv-login__header { padding:16px 20px; } .tv-login__brand { font-size:18px; } .tv-login__layout { display:flex; flex-direction:column; gap:42px; padding:12px 20px 28px; } .tv-login__signin { width:100%; max-width:420px; padding:24px; } .tv-login__guide { width:100%; max-width:480px; } .tv-login__eye { width:180px; } .tv-login__guide h2 { font-size:30px; } .tv-login__topics { grid-template-columns:repeat(3,minmax(0,1fr)); } .tv-login__topics button { font-size:12px; } .tv-login__scope { font-size:12px; } }
-  @media(prefers-reduced-motion:reduce) { .tv-login *, .tv-login *::before { animation:none!important; transition:none!important; } .tv-login__topics button:hover, .tv-login .tv-btn-primary:hover { transform:none; } }
+const ROBOT_LOGIN_CSS = `
+  :root {
+    --robot-bg: #050508;
+    --robot-panel: #0a0a12;
+    --robot-border: #1a1a2e;
+    --robot-cyan: #00f3ff;
+    --robot-magenta: #ff00ff;
+    --robot-blue: #0088ff;
+    --robot-green: #00ff88;
+    --robot-text: #e6f4ff;
+    --robot-text-dim: #8899aa;
+    --robot-glow: 0 0 20px rgba(0, 243, 255, 0.35);
+    --robot-glow-magenta: 0 0 20px rgba(255, 0, 255, 0.35);
+  }
 
-  .tvos-regard { position:relative; display:block; width:100%; aspect-ratio:1; min-width:0; min-height:0; overflow:hidden; border-radius:50%; background:#020510; color-scheme:dark; isolation:isolate; }
-  .tvos-regard-stage { position:absolute; inset:0; display:grid; place-items:center; }
-  .tvos-regard-eye { position:relative; width:100%; aspect-ratio:1; --ix:0; --iy:0; animation:tvos-regard-breathe 7s ease-in-out infinite; }
-  .tvos-regard-layer { position:absolute; inset:0; background:url('/images/regard-eye-741555bffeba.jpg') center / 100% 100% no-repeat; }
-  .tvos-regard-iris { transform-origin:49.8% 45.8%; -webkit-mask-image:radial-gradient(circle at 49.8% 45.8%,#000 31%,transparent 37%); mask-image:radial-gradient(circle at 49.8% 45.8%,#000 31%,transparent 37%); animation:tvos-regard-spin 60s linear infinite; }
-  .tvos-regard-iris-wrap { position:absolute; inset:0; transform:translate(calc(var(--ix) * 1.6%),calc(var(--iy) * 1.6%)); transition:transform .25s ease-out; }
-  .tvos-regard-pupil { position:absolute; left:49.8%; top:45.8%; width:23.6%; aspect-ratio:1; margin:-11.8% 0 0 -11.8%; border-radius:50%; background:radial-gradient(circle,#000 72%,transparent 100%); animation:tvos-regard-dilate 5.5s ease-in-out infinite; }
-  .tvos-regard-glow { position:absolute; inset:0; mix-blend-mode:screen; pointer-events:none; background:radial-gradient(circle at 49.8% 45.8%,transparent 20%,rgb(60 170 255 / 0.28) 38%,transparent 48%); animation:tvos-regard-pulse 5.5s ease-in-out infinite; }
-  .tvos-regard-hud { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; mix-blend-mode:screen; }
-  .tvos-regard-hud g { transform-origin:600px 600px; }
-  .tvos-regard-ring-one { animation:tvos-regard-spin 40s linear infinite; }
-  .tvos-regard-ring-two { animation:tvos-regard-spin 28s linear infinite reverse; }
-  .tvos-regard-ring-three { animation:tvos-regard-spin 90s linear infinite; }
-  .tvos-regard-scan { position:absolute; inset:0; pointer-events:none; mix-blend-mode:screen; background:linear-gradient(180deg,transparent,rgb(90 190 255 / 0.22),transparent) 0 -20% / 100% 14% no-repeat; -webkit-mask-image:radial-gradient(circle,#000 38%,transparent 40%); mask-image:radial-gradient(circle,#000 38%,transparent 40%); animation:tvos-regard-scan 6s ease-in-out infinite; }
-  .tvos-regard-canvas { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
-  .tvos-regard[data-regard-paused] * { animation-play-state:paused!important; }
-  @keyframes tvos-regard-spin { to { transform:rotate(360deg); } }
-  @keyframes tvos-regard-dilate { 0%,100% { transform:scale(1); } 45%,60% { transform:scale(1.14); } }
-  @keyframes tvos-regard-pulse { 0%,100% { opacity:.55; } 50% { opacity:1; } }
-  @keyframes tvos-regard-breathe { 0%,100% { filter:brightness(.95) saturate(1); } 50% { filter:brightness(1.12) saturate(1.2); } }
-  @keyframes tvos-regard-scan { 0% { background-position:0 -20%; opacity:0; } 15%,85% { opacity:1; } 100% { background-position:0 120%; opacity:0; } }
-  @media(prefers-reduced-motion:reduce) { .tvos-regard * { animation:none!important; } }
+  .robot-login-wrap {
+    position: relative; z-index: 20; max-width: 1180px; margin: 0 auto; padding: 2rem 1rem 4rem;
+    display: grid; grid-template-columns: 1fr minmax(320px, 460px); gap: clamp(36px, 7vw, 100px);
+    align-items: center; min-height: 100svh;
+  }
+  @media (max-width: 1000px) {
+    .robot-login-wrap { grid-template-columns: 1fr; gap: 32px; padding: 16px 24px 32px; }
+    .robot-login__signin { width: 100%; max-width: 420px; padding: 26px; margin: 0 auto; }
+    .robot-login__guide { max-width: 480px; margin: 0 auto; }
+  }
+  @media (max-width: 700px) {
+    .robot-login__header { padding: 16px 20px; }
+    .robot-login__brand { font-size: 18px; }
+    .robot-login__layout { display: flex; flex-direction: column; gap: 42px; padding: 12px 20px 28px; }
+    .robot-login__signin { padding: 24px; }
+    .robot-login__eye { width: 180px; }
+    .robot-login__guide h2 { font-size: 30px; }
+    .robot-login__topics { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .robot-login__topics button { font-size: 12px; }
+    .robot-login__scope { font-size: 12px; }
+  }
+
+  .robot-login__header {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 24px clamp(20px, 5vw, 72px); z-index: 30;
+  }
+  .robot-login__brand { font-family: "Rajdhani", sans-serif; font-size: 22px; font-weight: 700; letter-spacing: 0.2em; color: #f0f6ff; text-transform: uppercase; }
+  .robot-login__replay {
+    display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: #bcd4ed;
+    text-decoration: underline; text-underline-offset: 4px; transition: all 0.2s ease;
+  }
+  .robot-login__replay:hover { color: #fff; }
+
+  .robot-login__signin {
+    background: rgba(10, 10, 18, 0.75);
+    border: 1px solid var(--robot-border);
+    border-left: 3px solid var(--robot-cyan);
+    border-radius: 10px;
+    padding: 40px 32px;
+    backdrop-filter: blur(16px) saturate(150%);
+    box-shadow:
+      0 0 40px rgba(0, 243, 255, 0.1),
+      inset 0 0 30px rgba(0, 243, 255, 0.04);
+    position: relative; overflow: hidden;
+  }
+  .robot-login__signin::before {
+    content: ""; position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(to right, transparent, var(--robot-cyan), transparent);
+    opacity: 0.6;
+  }
+  .robot-login__signin h1 {
+    font-family: "Rajdhani", sans-serif; font-size: 30px; font-weight: 700; letter-spacing: 0.15em;
+    line-height: 1.2; margin: 0 0 8px; color: var(--robot-text); text-transform: uppercase;
+  }
+  .robot-login__lead {
+    color: var(--robot-text-dim); font-size: 14px; line-height: 1.6; margin-bottom: 28px;
+  }
+
+  .robot-label {
+    display: block; font-family: "Rajdhani", sans-serif; font-size: 0.75rem; font-weight: 600;
+    letter-spacing: 0.15em; text-transform: uppercase; color: var(--robot-cyan);
+    margin-bottom: 6px; text-shadow: 0 0 6px rgba(0, 243, 255, 0.3);
+  }
+  .robot-field {
+    position: relative; width: 100%; min-height: 48px; border: 1px solid var(--robot-border);
+    border-radius: 6px; background: #06101f; transition: all 0.2s ease;
+  }
+  .robot-field:hover { border-color: #3b526e; }
+  .robot-field:focus-within {
+    border-color: var(--robot-cyan);
+    box-shadow: 0 0 16px rgba(0, 243, 255, 0.15), inset 0 0 12px rgba(0, 243, 255, 0.08);
+    outline: 2px solid var(--robot-cyan); outline-offset: 2px;
+  }
+  .robot-field-icon {
+    display: flex; align-items: center; flex: none; padding-left: 12px; color: #a1bedf;
+  }
+  .robot-field input {
+    width: 100%; min-width: 0; min-height: 46px; padding: 10px 12px; border: 0; border-radius: 6px;
+    background: transparent; color: #f0f6ff; font-size: 16px; font-family: "Share Tech Mono", monospace;
+    outline: 0; box-shadow: none;
+  }
+  .robot-field input::placeholder { color: #829bb9; opacity: 1; }
+  .robot-field-btn {
+    position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+    display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 36px;
+    color: #b9cce5; border-radius: 4px; background: transparent; border: none; cursor: pointer;
+    transition: all 0.2s ease;
+  }
+  .robot-field-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.05); }
+
+  .robot-check {
+    width: 17px; height: 17px; border: 1px solid #6d91b9; border-radius: 4px; background: #06101f;
+    color: #6ab8e0; accent-color: #6ab8e0; cursor: pointer;
+  }
+  .robot-check:focus { outline: 2px solid var(--robot-cyan); outline-offset: 2px; }
+
+  .robot-form-options {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    margin-bottom: 24px;
+  }
+  .robot-remember {
+    display: flex; align-items: center; gap: 8px; cursor: pointer;
+    user-select: none;
+  }
+  .robot-remember span { font-size: 12px; color: #e9f3ff; font-family: "Rajdhani", sans-serif; }
+  .robot-link {
+    color: #a9e7ff; text-decoration: underline; text-underline-offset: 4px; font-size: 12px;
+    font-family: "Share Tech Mono", monospace; transition: all 0.2s ease;
+  }
+  .robot-link:hover { color: #fff; }
+
+  .robot-btn {
+    position: relative; display: inline-flex; align-items: center; justify-content: center;
+    gap: 10px; width: 100%; min-height: 48px; border-radius: 6px;
+    background: transparent; border: 1px solid var(--robot-cyan); color: var(--robot-cyan);
+    font-family: "Rajdhani", sans-serif; font-weight: 700; font-size: 14px; letter-spacing: 0.15em;
+    text-transform: uppercase; cursor: pointer; overflow: hidden; transition: all 0.3s ease;
+    box-shadow: var(--robot-glow);
+  }
+  .robot-btn::before {
+    content: ""; position: absolute; inset: 0; background: var(--robot-cyan);
+    transform: scaleX(0); transform-origin: left; transition: transform 0.3s ease; z-index: -1;
+  }
+  .robot-btn:hover:not(:disabled) {
+    color: #050508; box-shadow: 0 0 40px rgba(0, 243, 255, 0.8); letter-spacing: 0.25em;
+  }
+  .robot-btn:hover:not(:disabled)::before { transform: scaleX(1); }
+  .robot-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .robot-btn:active:not(:disabled) { transform: scale(0.98); }
+
+  .robot-help {
+    color: #b9cce5; font-size: 12px; line-height: 1.8; text-align: center; margin-top: 20px;
+  }
+
+  .robot-alert {
+    display: flex; align-items: flex-start; gap: 10px; padding: 12px; border-radius: 7px;
+    font-size: 13px; overflow-wrap: anywhere; margin-bottom: 16px;
+    animation: robot-alert-in 0.4s ease-out;
+  }
+  @keyframes robot-alert-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: translateY(0); } }
+  .robot-alert-error { background: #42212b; color: #ffd3da; border: 1px solid #915064; }
+  .robot-alert-success { background: #17382f; color: #b5f1d7; border: 1px solid #4b8872; }
+
+  .robot-first {
+    margin-top: 24px; border-top: 1px solid #263c55; padding-top: 16px; color: #b9cce5;
+    font-size: 12px; line-height: 1.8;
+  }
+  .robot-first summary { cursor: pointer; min-height: 32px; color: #e9f3ff; font-weight: 600; list-style: none; }
+  .robot-first ol { margin: 10px 0 0; padding-left: 20px; list-style: decimal; }
+  .robot-first li + li { margin-top: 8px; }
+
+  .robot-login__guide { grid-column: 1; grid-row: 1; text-align: center; z-index: 30; }
+  .robot-login__eye {
+    width: min(26vw, 260px); margin: 0 auto 24px; position: relative;
+    animation: robot-float 6s ease-in-out infinite;
+  }
+  @keyframes robot-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -10px, 0); } }
+  .robot-login__guide h2 {
+    font-family: "Rajdhani", sans-serif; font-size: clamp(28px, 3vw, 40px); line-height: 1.18;
+    letter-spacing: 0.12em; font-weight: 700; margin: 0 0 14px; color: var(--robot-cyan);
+    text-transform: uppercase; text-shadow: var(--robot-glow);
+  }
+  .robot-login__guide-intro {
+    margin: 0 auto 26px; font-size: 14px; color: var(--robot-text-dim); line-height: 1.8;
+    max-width: 48ch; font-family: "Share Tech Mono", monospace;
+  }
+
+  .robot-login__topics {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
+    margin-bottom: 20px;
+  }
+  .robot-login__topics button {
+    min-height: 72px; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 8px; padding: 10px 4px; border: 1px solid #24364f;
+    border-radius: 6px; color: #b9cce5; background: #091324; font-size: 11px; font-weight: 600;
+    cursor: pointer; transition: all 0.25s ease; font-family: "Rajdhani", sans-serif;
+  }
+  .robot-login__topics button:hover {
+    color: #fff; border-color: #658aae; background: #10233c; transform: translateY(-3px);
+  }
+  .robot-login__topics button[aria-selected=true] {
+    color: #b8ecff; border-color: #81c8eb; background: #112c43;
+    box-shadow: 0 0 16px rgba(0, 243, 255, 0.15);
+  }
+
+  .robot-login__panel {
+    padding: 20px 4px 8px; min-height: 116px; animation: robot-panel-in 0.35s ease-out;
+    text-align: left;
+  }
+  @keyframes robot-panel-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  .robot-login__panel h3 {
+    font-weight: 650; font-size: 15px; margin-bottom: 8px; color: var(--robot-text);
+    font-family: "Rajdhani", sans-serif; text-transform: uppercase; letter-spacing: 0.08em;
+  }
+  .robot-login__panel p {
+    font-size: 13px; line-height: 1.8; color: #b9cce5; max-width: 54ch; margin: 0 auto 0;
+    font-family: "Share Tech Mono", monospace;
+  }
+
+  .robot-login__scope {
+    margin-top: 10px; font-size: 11px; line-height: 1.7; color: #93abc8;
+    font-family: "Share Tech Mono", monospace; text-transform: uppercase; letter-spacing: 0.1em;
+  }
+
+  .robot-login__footer {
+    padding: 18px 22px 26px; text-align: center; color: #a2bad8; font-size: 12px;
+    font-family: "Share Tech Mono", monospace; z-index: 30;
+  }
+
+  .robot-login :focus-visible { outline: 2px solid var(--robot-cyan); outline-offset: 3px; }
+
+  /* Oeil TV+A OS */
+  .tvos-regard { position: relative; display: block; width: 100%; aspect-ratio: 1; min-width: 0; min-height: 0; overflow: hidden; border-radius: 50%; background: #020510; color-scheme: dark; isolation: isolate; }
+  .tvos-regard-stage { position: absolute; inset: 0; display: grid; place-items: center; }
+  .tvos-regard-eye { position: relative; width: 100%; aspect-ratio: 1; --ix: 0; --iy: 0; animation: tvos-regard-breathe 7s ease-in-out infinite; }
+  .tvos-regard-layer { position: absolute; inset: 0; background: url('/images/regard-eye-741555bffeba.jpg') center / 100% 100% no-repeat; }
+  .tvos-regard-iris { transform-origin: 49.8% 45.8%; -webkit-mask-image: radial-gradient(circle at 49.8% 45.8%, #000 31%, transparent 37%); mask-image: radial-gradient(circle at 49.8% 45.8%, #000 31%, transparent 37%); animation: tvos-regard-spin 60s linear infinite; }
+  .tvos-regard-iris-wrap { position: absolute; inset: 0; transform: translate(calc(var(--ix) * 1.6%), calc(var(--iy) * 1.6%)); transition: transform 0.25s ease-out; }
+  .tvos-regard-pupil { position: absolute; left: 49.8%; top: 45.8%; width: 23.6%; aspect-ratio: 1; margin: -11.8% 0 0 -11.8%; border-radius: 50%; background: radial-gradient(circle, #000 72%, transparent 100%); animation: tvos-regard-dilate 5.5s ease-in-out infinite; }
+  .tvos-regard-glow { position: absolute; inset: 0; mix-blend-mode: screen; pointer-events: none; background: radial-gradient(circle at 49.8% 45.8%, transparent 20%, rgb(60 170 255 / 0.28) 38%, transparent 48%); animation: tvos-regard-pulse 5.5s ease-in-out infinite; }
+  .tvos-regard-hud { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+  .tvos-regard-hud g { transform-origin: 600px 600px; }
+  .tvos-regard-ring-one { animation: tvos-regard-spin 40s linear infinite; }
+  .tvos-regard-ring-two { animation: tvos-regard-spin 28s linear infinite reverse; }
+  .tvos-regard-ring-three { animation: tvos-regard-spin 90s linear infinite; }
+  .tvos-regard-scan { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: linear-gradient(180deg, transparent, rgb(90 190 255 / 0.22), transparent) 0 -20% / 100% 14% no-repeat; -webkit-mask-image: radial-gradient(circle, #000 38%, transparent 40%); mask-image: radial-gradient(circle, #000 38%, transparent 40%); animation: tvos-regard-scan 6s ease-in-out infinite; }
+  .tvos-regard-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .tvos-regard[data-regard-paused] * { animation-play-state: paused !important; }
+  @keyframes tvos-regard-spin { to { transform: rotate(360deg); } }
+  @keyframes tvos-regard-dilate { 0%, 100% { transform: scale(1); } 45%, 60% { transform: scale(1.14); } }
+  @keyframes tvos-regard-pulse { 0%, 100% { opacity: 0.55; } 50% { opacity: 1; } }
+  @keyframes tvos-regard-breathe { 0%, 100% { filter: brightness(0.95) saturate(1); } 50% { filter: brightness(1.12) saturate(1.2); } }
+  @keyframes tvos-regard-scan { 0% { background-position: 0 -20%; opacity: 0; } 15%, 85% { opacity: 1; } 100% { background-position: 0 120%; opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .tvos-regard * { animation: none !important; } }
+
+  .robot-corners {
+    position: absolute; top: -1px; left: -1px; right: -1px; bottom: -1px; pointer-events: none;
+  }
+  .robot-corner {
+    position: absolute; width: 16px; height: 16px; border: 1px solid var(--robot-cyan);
+    opacity: 0.5;
+  }
+  .robot-corner.tl { top: 0; left: 0; border-right: none; border-bottom: none; }
+  .robot-corner.tr { top: 0; right: 0; border-left: none; border-bottom: none; }
+  .robot-corner.bl { bottom: 0; left: 0; border-right: none; border-top: none; }
+  .robot-corner.br { bottom: 0; right: 0; border-left: none; border-top: none; }
 `;
 
 const REGARD_BOOT_JS = `
@@ -257,27 +439,32 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="tv-login relative isolate min-h-[100svh] flex flex-col bg-[#020510] text-[#e9f3ff] font-[Inter] antialiased">
-      <style>{LOGIN_CSS}</style>
+    <main className="robot-login-wrap relative isolate min-h-[100svh] flex flex-col bg-[#020510] text-[#e6f4ff] font-[Rajdhani] antialiased overflow-x-hidden">
+      <style>{ROBOT_LOGIN_CSS}</style>
       <script dangerouslySetInnerHTML={{ __html: REGARD_BOOT_JS }} />
 
-      <header className="tv-login__header">
-        <span className="tv-login__brand">
-          TV<span style={{ color: "#0057D9" }}>+</span>A OS
+      <header className="robot-login__header">
+        <span className="robot-login__brand">
+          TV<span style={{ color: "#00f3ff" }}>+</span>A OS
         </span>
-        <Link href="/" className="tv-login__replay">
+        <Link href="/" className="robot-login__replay">
           <span className="material-symbols-outlined" aria-hidden="true">play_circle</span>
           Revoir l’introduction
         </Link>
       </header>
 
-      <main className="tv-login__layout">
-        <section className="tv-login__signin" aria-labelledby="login-title">
-          <h1 id="login-title">Connexion</h1>
-          <p className="tv-login__lead">Retrouvez votre équipe et votre espace métier.</p>
+      <main className="robot-login__layout">
+        <section className="robot-login__signin robot-corners" aria-labelledby="login-title">
+          <span className="robot-corner tl" aria-hidden="true" />
+          <span className="robot-corner tr" aria-hidden="true" />
+          <span className="robot-corner bl" aria-hidden="true" />
+          <span className="robot-corner br" aria-hidden="true" />
+
+          <h1 id="login-title">Accès Système</h1>
+          <p className="robot-lead">Authentification requise — TV+ A OS</p>
 
           {error && (
-            <div className="tv-alert tv-alert-error mb-4" role="alert">
+            <div className="robot-alert robot-alert-error mb-4" role="alert">
               <span className="material-symbols-outlined text-[18px] leading-none">error</span>
               <div>{error}</div>
             </div>
@@ -285,26 +472,26 @@ export default function LoginPage() {
 
           <form onSubmit={submit} noValidate>
             <div className="mb-3">
-              <label htmlFor="email" className="tv-label">Adresse e-mail</label>
-              <div className="tv-field">
-                <span className="tv-field-icon">
-                  <span className="material-symbols-outlined text-[19px]">mail</span>
+              <label htmlFor="email" className="robot-label">Identifiant</label>
+              <div className="robot-field">
+                <span className="robot-field-icon">
+                  <span className="material-symbols-outlined text-[19px]">person</span>
                 </span>
                 <input
                   id="email" name="email" type="email" value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   autoComplete="email" required autoFocus
-                  placeholder="exemple@tvplusafrique.com"
+                  placeholder="agent@tvplusafrique.com"
                   aria-invalid={error ? "true" : "false"}
                 />
               </div>
             </div>
 
             <div className="mb-4">
-              <label htmlFor="password" className="tv-label">Mot de passe</label>
-              <div className="tv-field">
-                <span className="tv-field-icon">
-                  <span className="material-symbols-outlined text-[19px]">lock</span>
+              <label htmlFor="password" className="robot-label">Clé d’accès</label>
+              <div className="robot-field">
+                <span className="robot-field-icon">
+                  <span className="material-symbols-outlined text-[19px]">vpn_key</span>
                 </span>
                 <input
                   id="password" name="password" type={showPassword ? "text" : "password"} required
@@ -314,9 +501,9 @@ export default function LoginPage() {
                 />
                 <button
                   type="button"
-                  className="tv-field-btn"
+                  className="robot-field-btn"
                   onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                  aria-label={showPassword ? "Masquer la clé" : "Afficher la clé"}
                 >
                   <span className="material-symbols-outlined text-[19px]">
                     {showPassword ? "visibility_off" : "visibility"}
@@ -325,45 +512,43 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="tv-form-options">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  id="remember" name="remember" type="checkbox"
-                  className="tv-check"
-                />
-                <span className="text-xs text-[#e9f3ff]">Se souvenir de moi</span>
+            <div className="robot-form-options">
+              <label className="robot-remember">
+                <input id="remember" name="remember" type="checkbox" className="robot-check" />
+                <span>Mémoriser la session</span>
               </label>
-              <Link href="/" className="tv-link text-xs">
-                Mot de passe oublié ?
+              <Link href="/" className="robot-link">
+                Mot de passe oublié
               </Link>
             </div>
 
             <button
               type="submit"
-              className="tv-btn-primary"
+              className="robot-btn"
               disabled={pending || !supabase}
             >
-              Se connecter <span className="material-symbols-outlined text-[18px] align-middle">arrow_forward</span>
+              {pending ? "Authentification…" : "Se connecter"}
+              <span className="material-symbols-outlined text-[18px] align-middle">arrow_forward</span>
             </button>
           </form>
 
-          <p className="tv-help mt-4 mb-0">
-            Besoin d’un accès ? Contactez votre administrateur.
+          <p className="robot-help">
+            Aucun compte ? Contactez l’administrateur système.
           </p>
 
-          <details className="tv-login__first">
-            <summary>Première connexion ?</summary>
+          <details className="robot-first">
+            <summary>Protocole première connexion</summary>
             <ol>
-              <li>Utilisez l’adresse e-mail associée à votre compte.</li>
-              <li>Changez le mot de passe initial si la plateforme vous le demande.</li>
-              <li>Choisissez votre vue métier et retrouvez vos priorités.</li>
+              <li>Utilisez l’adresse e-mail associée à votre compte TV+.</li>
+              <li>Réinitialisez la clé d’accès si le système vous le demande.</li>
+              <li>Sélectionnez votre vue métier pour accéder à vos priorités.</li>
             </ol>
           </details>
         </section>
 
-        <section className="tv-login__guide" aria-labelledby="guide-title">
-          <div className="tv-login__eye">
-            <div className="tvos-regard tvos-regard--compact" role="img" aria-label="Œil TV+A OS — rédaction connectée" data-regard>
+        <section className="robot-login__guide" aria-labelledby="guide-title">
+          <div className="robot-login__eye">
+            <div className="tvos-regard tvos-regard--compact" role="img" aria-label="Œil TV+A OS — accès sécurisé" data-regard>
               <div className="tvos-regard-stage" aria-hidden="true">
                 <div className="tvos-regard-eye" data-regard-eye>
                   <div className="tvos-regard-layer" />
@@ -379,9 +564,9 @@ export default function LoginPage() {
             </div>
           </div>
           <h2 id="guide-title">Du sujet à l’antenne,<br />avancez ensemble.</h2>
-          <p className="tv-login__guide-intro">Découvrez les espaces de TV+A OS.<br />Chaque fonction retrouve ses outils et ses priorités.</p>
+          <p className="robot-login__guide-intro">Découvrez les espaces de TV+A OS.<br />Chaque fonction retrouve ses outils et ses priorités.</p>
 
-          <div className="tv-login__topics" role="tablist" aria-label="Découvrir les fonctionnalités">
+          <div className="robot-login__topics" role="tablist" aria-label="Fonctionnalités TV+A OS">
             {guides.map((g) => (
               <button
                 type="button"
@@ -403,7 +588,7 @@ export default function LoginPage() {
             <section
               key={g.key}
               id={`guide-panel-${g.key}`}
-              className="tv-login__panel"
+              className="robot-login__panel"
               role="tabpanel"
               aria-labelledby={`guide-tab-${g.key}`}
               tabIndex={0}
@@ -414,13 +599,13 @@ export default function LoginPage() {
             </section>
           ))}
 
-          <p className="tv-login__scope">
-            Les espaces disponibles dépendent des droits de votre compte.
+          <p className="robot-login__scope">
+            Accès restreint selon les droits de votre compte système.
           </p>
         </section>
       </main>
 
-      <footer className="tv-login__footer">Informer. Coordonner. Inspirer.</footer>
+      <footer className="robot-login__footer">TV+ A OS · Système Opérationnel Éditorial</footer>
     </main>
   );
 }
