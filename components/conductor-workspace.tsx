@@ -1,5 +1,6 @@
 "use client";
 
+import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
@@ -12,7 +13,6 @@ import { ConductorCreator, type EditionDraft } from "./conductor-creator";
 import {
   isSubjectType,
   isSubjectWorkflow,
-  SUBJECT_TYPES,
   SUBJECT_WORKFLOW,
   canControlLive,
   type SubjectType,
@@ -71,7 +71,7 @@ type SubjectForm = {
   title: string;
   angle: string;
   showName: string;
-  subjectType: SubjectType;
+  subjectType: Kind;
   editorialEventId: string;
   jriId: string;
   durationSeconds: string;
@@ -166,7 +166,7 @@ function emptySubject(): SubjectForm {
     title: "",
     angle: "",
     showName: "",
-    subjectType: "reportage",
+    subjectType: "Reportage",
     editorialEventId: "",
     jriId: "",
     durationSeconds: "180",
@@ -332,7 +332,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       setSelectedId((payload.conductor as Conductor).id);
       setFormOpen(false);
       setSubjects([]);
-      setNotice("Conducteur créé · "+draft.name);
+      setNotice("Conducteur créé · "+draft.name+" · "+draft.sequences.length+" séquence(s)");
       return true;
     } catch (saveError) {
       setError(saveError instanceof Error ? saveError.message : "Impossible de créer le conducteur.");
@@ -349,10 +349,10 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     setError(null);
     setNotice(null);
     const payload = {
-      title: form.title,
+      title: storedTitle(form.subjectType,form.title),
       angle: form.angle,
       showName: form.showName,
-      subjectType: form.subjectType,
+      subjectType: category(form.subjectType),
       editorialEventId: form.editorialEventId || null,
       jriId: form.jriId || null,
       durationSeconds: Number(form.durationSeconds),
@@ -478,10 +478,10 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const openEditSubject = (subject: Subject) => {
     setEditingId(subject.id);
     setForm({
-      title: subject.title,
+      title: cleanTitle(subject.title,subject.subject_type),
       angle: subject.angle,
       showName: subject.show_name,
-      subjectType: subject.subject_type,
+      subjectType: readKind(subject.title,subject.subject_type),
       editorialEventId: subject.editorial_event_id ?? "",
       jriId: subject.jri_id ?? "",
       durationSeconds: String(subject.duration_seconds),
@@ -526,7 +526,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               onClick={openNewSubject}
               className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3"
             >
-              + Ajouter un sujet
+              + Ajouter une séquence
             </button>
           ) : null
         }
@@ -576,7 +576,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
           {mode==="writing" && canEdit && <ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/>}
-          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} target={plannedSeconds(selectedConductor.name)} />}
+          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.name.split(" · ")[1]?.slice(0,5)??""} target={plannedSeconds(selectedConductor.name)} />}
           <BroadcastBoard />
 
         </section>
@@ -586,7 +586,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             <div className="mb-5 flex items-center justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-navy">
-                  {editingId ? "Modifier le sujet" : "Ajouter un sujet au conducteur"}
+                  {editingId ? "Modifier la séquence" : "Ajouter une séquence au conducteur"}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Le statut « Livré » enregistre automatiquement la date de livraison.
@@ -602,14 +602,14 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             </div>
             <form onSubmit={saveSubject} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Sujet
+                Titre de la séquence
                 <input
                   required
-                  maxLength={180}
+                  maxLength={180-storedTitle(form.subjectType,"").length}
                   value={form.title}
                   onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
                   className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Résumé du sujet"
+                  placeholder="Titre de la séquence"
                 />
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
@@ -627,19 +627,19 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 <ShowPicker compact value={form.showName} onChange={showName=>setForm(current=>({...current,showName}))}/>
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Type de sujet
+                Type de séquence
                 <select
                   value={form.subjectType}
                   onChange={(event) => {
-                    if (isSubjectType(event.target.value)) {
+                    if (isKind(event.target.value)) {
                       const subjectType = event.target.value;
                       setForm((current) => ({ ...current, subjectType }));
                     }
                   }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
                 >
-                  {SUBJECT_TYPES.map((type) => (
-                    <option key={type.value} value={type.value}>{type.label}</option>
+                  {kinds.map(([kind]) => (
+                    <option key={kind} value={kind}>{kind}</option>
                   ))}
                 </select>
               </label>
@@ -748,6 +748,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
         {mode === "writing" && (
           <WritingTable
+            clock={selectedConductor?.name.split(" · ")[1]?.slice(0,5)??""}
             subjects={subjects}
             loading={loading}
             canEdit={canEdit}
@@ -804,6 +805,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 }
 
 function WritingTable({
+  clock,
   subjects,
   loading,
   canEdit,
@@ -813,6 +815,7 @@ function WritingTable({
   onEdit,
   onArchive,
 }: {
+  clock:string;
   subjects: Subject[];
   loading: boolean;
   canEdit: boolean;
@@ -822,32 +825,39 @@ function WritingTable({
   onEdit: (subject: Subject) => void;
   onArchive: (subject: Subject) => void;
 }) {
+  let offset=0;
+  const slots=new Map(subjects.map(subject=>{
+    const begin=offset;
+    offset+=subject.duration_seconds;
+    return [subject.id,at(clock,begin)+" → "+at(clock,offset)] as const;
+  }));
   return (
     <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
         <div>
-          <h2 className="font-bold text-navy">Conducteur · sujets</h2>
+          <h2 className="font-bold text-navy">Conducteur · séquences</h2>
           <p className="mt-1 text-xs text-slate-500">
-            {subjects.length} séquence{subjects.length === 1 ? "" : "s"} · tableau de suivi en 13 colonnes
+            {subjects.length} séquence{subjects.length === 1 ? "" : "s"}
           </p>
         </div>
         <span className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-800">
-          6 types · 5 étapes de workflow
+          {kinds.length} types de séquences
         </span>
       </div>
       {loading ? (
         <p className="p-8 text-center text-sm text-slate-500">Chargement du conducteur…</p>
       ) : subjects.length === 0 ? (
-        <p className="p-8 text-center text-sm text-slate-500">Ajoutez un sujet pour construire le conducteur.</p>
+        <p className="p-8 text-center text-sm text-slate-500">Ajoutez une séquence pour construire le conducteur.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[1640px] text-left text-xs">
             <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
               <tr>
-                <th className="w-44 px-3 py-3">Sujet</th>
+                <th className="w-44 px-3 py-3">Séquence</th>
+                <th className="w-48 px-3 py-3">Horaire prévu · durée</th>
                 <th className="w-48 px-3 py-3">Angle</th>
                 <th className="w-36 px-3 py-3">Émission</th>
-                <th className="w-32 px-3 py-3">Type (6)</th>
+                <th className="w-32 px-3 py-3">Type</th>
                 <th className="w-32 px-3 py-3">JRI</th>
                 {SUBJECT_WORKFLOW.map((step) => (
                   <th key={step.value} className="w-24 px-2 py-3 text-center">{step.label}</th>
@@ -861,13 +871,14 @@ function WritingTable({
               {subjects.map((subject) => (
                 <tr key={subject.id} className="align-top hover:bg-slate-50/70">
                   <td className="px-3 py-3 font-semibold text-navy">
-                    {subject.title}
+                    {cleanTitle(subject.title,subject.subject_type)}
                     {subject.editorial_event_title && <div className="mt-1 text-[10px] font-medium text-blue-700">Événement · {subject.editorial_event_title}</div>}
                   </td>
+                  <td className="px-3 py-3 tabular-nums">{clock&&<div>{slots.get(subject.id)}</div>}{formatTime(subject.duration_seconds)}</td>
                   <td className="px-3 py-3 text-slate-600">{subject.angle || "—"}</td>
                   <td className="px-3 py-3 text-slate-600">{subject.show_name || "—"}</td>
                   <td className="px-3 py-3 text-slate-600">
-                    {SUBJECT_TYPES.find((type) => type.value === subject.subject_type)?.label}
+                    {readKind(subject.title,subject.subject_type)}
                   </td>
                   <td className="px-3 py-3 text-slate-600">{subject.jri_name || "Non affecté"}</td>
                   {SUBJECT_WORKFLOW.map((step) => (
@@ -1016,7 +1027,7 @@ function TimelineBoard({
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-bold text-navy">{subject.title}</h3>
                     <span className="rounded-full bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-700">
-                      {SUBJECT_TYPES.find((type) => type.value === subject.subject_type)?.label}
+                      {readKind(subject.title,subject.subject_type)}
                     </span>
                   </div>
                   {subject.angle && <p className="mt-1 text-sm text-slate-600">{subject.angle}</p>}
@@ -1313,7 +1324,7 @@ function PresenterBoard({
   );
 }
 
-function SequenceTrack({subjects,target}:{subjects:Subject[];target:number|null}) {
+function SequenceTrack({subjects,target,start:clock}:{subjects:Subject[];target:number|null;start:string}) {
   const [choice,select]=useState("");
   const ordered=[...subjects].sort((a,b)=>a.position-b.position);
   const live=ordered.find(s=>s.live_state==="antenne");
@@ -1341,7 +1352,7 @@ function SequenceTrack({subjects,target}:{subjects:Subject[];target:number|null}
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" className="aos-chip" disabled={!index} onClick={()=>select(ordered[index-1].id)} aria-label="Sujet précédent">←</button>
       <div aria-live="polite" className="flex-1 min-w-0 break-words">
-        <b>{active.title}</b><p className="text-sm text-slate-500">Début prévu +{formatTime(start)} · Durée {formatTime(active.duration_seconds)} · {active.live_state.replaceAll("_"," ")}</p>
+        <b>{active.title}</b><p className="text-sm text-slate-500">{clock ? at(clock,start)+" → "+at(clock,start+active.duration_seconds) : "Début prévu +"+formatTime(start)} · Durée {formatTime(active.duration_seconds)} · {active.live_state.replaceAll("_"," ")}</p>
       </div>
       <button type="button" className="aos-chip" disabled={index===ordered.length-1} onClick={()=>select(ordered[index+1].id)} aria-label="Sujet suivant">→</button>
       {live && <button type="button" className="aos-chip" aria-pressed={!choice} onClick={()=>select("")}>Suivre l’antenne</button>}

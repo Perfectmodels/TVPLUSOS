@@ -1,3 +1,4 @@
+import { category, storedTitle, validLine } from "@/lib/rundown";
 import { SHOWS, editionName } from "@/lib/show-catalog";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
   const body: unknown = await request.json().catch(()=>null);
   if (
     !isRecord(body) ||
-    Object.keys(body).some(key=>!["name","airDate","showId","start","minutes","subtitle"].includes(key)) ||
+    Object.keys(body).some(key=>!["name","airDate","showId","start","minutes","subtitle","sequences"].includes(key)) ||
     typeof body.name !== "string" ||
     !body.name.trim() ||
     body.name.trim().length > 120 ||
@@ -79,6 +80,11 @@ export async function POST(request: Request) {
       return NextResponse.json({error:"Vérifiez l’émission, le créneau et le thème."},{status:400});
     }
   }
+  const sequences:unknown=body.sequences===undefined?[]:body.sequences;
+  if(!Array.isArray(sequences)||sequences.length>100||!sequences.every(validLine)){
+    return NextResponse.json({error:"Vérifiez les titres, durées et contenus des séquences (100 maximum)."},{status:400});
+  }
+  const showName=body.name.split(" · ")[0].trim();
   const { data, error } = await authorization.client
     .from("production_conductors")
     .insert({
@@ -101,5 +107,24 @@ export async function POST(request: Request) {
       { status },
     );
   }
-  return NextResponse.json({ conductor: data }, { status: 201 });
+  if(sequences.length){
+    const rows=sequences.map((item,position)=>({
+      conductor_id:data.id,position,show_name:showName,subject_type:category(item.kind),
+      title:storedTitle(item.kind,item.title),angle:item.summary.trim(),
+      duration_seconds:item.seconds,guest_names:item.guests.split(",").map((s:string)=>s.trim()).filter(Boolean),
+      script:item.script,studio_notes:item.notes,created_by:authorization.userId,updated_by:authorization.userId
+    }));
+    const saved=await authorization.client.from("production_subjects").insert(rows);
+    if(saved.error){
+      // Only retire the new empty header. Never archive an edition with saved sequences.
+      const check=await authorization.client.from("production_subjects").select("id").eq("conductor_id",data.id).limit(1);
+      if(!check.error&&check.data?.length===0){
+        const rollback=await authorization.client.from("production_conductors").update({archived_at:new Date().toISOString()})
+          .eq("id",data.id).eq("created_by",authorization.userId).select("id").single();
+        if(!rollback.error)return NextResponse.json({error:"Séquences non enregistrées. Le brouillon est conservé, réessayez."},{status:500});
+      }
+      return NextResponse.json({error:"Édition créée, séquences non confirmées. Vérifiez le conducteur avant de réessayer."},{status:500});
+    }
+  }
+  return NextResponse.json({ conductor: data, sequenceCount:sequences.length }, { status: 201 });
 }

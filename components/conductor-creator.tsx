@@ -1,16 +1,19 @@
 "use client";
 
+import {SequenceComposer} from "./sequence-composer";
+import {validLine,type Line} from "@/lib/rundown";
 import {useState} from "react";
 import {workDay} from "@/lib/newsroom";
 import {editionName,findShow,timeSlot} from "@/lib/show-catalog";
 import {ShowPicker} from "./show-picker";
 import styles from "./show-picker.module.css";
 
-export type EditionDraft={name:string;airDate:string;showId:string;start:string;minutes:number;subtitle:string};
+export type EditionDraft={sequences:Line[];name:string;airDate:string;showId:string;start:string;minutes:number;subtitle:string};
 type Existing={id:string;name:string;air_date:string};
 export function ConductorCreator({saving,conductors,create,open}:{
   saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
 }){
+  const [rows,update]=useState<Line[]>([]);
   const [name,setName]=useState("");
   const [special,setSpecial]=useState(false);
   const [date,setDate]=useState(()=>workDay());
@@ -32,8 +35,9 @@ export function ConductorCreator({saving,conductors,create,open}:{
     event.preventDefault();
     if(saving||!slot||!name.trim()||title.length>120||!date)return;
     if(existing){open(existing.id);return;}
-    const ok=await create({name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
-    if(ok)setSubtitle("");
+    if(!rows.every(validLine))return;
+    const ok=await create({sequences:rows,name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
+    if(ok){setSubtitle("");update([])}
   }}>
     <fieldset disabled={saving}>
       <div className={styles.intro}>
@@ -50,12 +54,14 @@ export function ConductorCreator({saving,conductors,create,open}:{
       </div>
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
+      {!existing&&<SequenceComposer rows={rows} update={update} start={start} target={minutes*60}/>}
+      {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez le thème ou la date pour créer une autre édition.</p>}
       <div className={styles.preview}>
         <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>
           <strong>{name.trim()?(title||name):"Sélectionnez une émission"}</strong>
           {existing&&<p>Ce conducteur existe déjà pour cette date.</p>}
         </div>
-        <button type="submit" disabled={!date||!name.trim()||!slot||title.length>120||saving}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer le conducteur →"}</button>
+        <button type="submit" disabled={(!existing&&!rows.every(validLine))||!date||!name.trim()||!slot||title.length>120||saving}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer le conducteur →"}</button>
       </div>
     </fieldset>
   </form>
