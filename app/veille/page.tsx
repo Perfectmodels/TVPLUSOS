@@ -1,10 +1,3 @@
-import { EditorialWorkspace } from "@/components/editorial-workspace";
+import { LiveEditorialWatch } from "@/components/live-editorial-watch";
 import { ProductionModuleGate } from "@/components/production-module-gate";
-
-export default function EditorialIntakePage() {
-  return (
-    <ProductionModuleGate module="editorial">
-      <EditorialWorkspace />
-    </ProductionModuleGate>
-  );
-}
+export default function Page(){return <ProductionModuleGate module="editorial"><LiveEditorialWatch/></ProductionModuleGate>}
