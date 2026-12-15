@@ -1096,7 +1096,7 @@ function LiveControls({
   onAction: (subject: Subject, action: "pret" | "demarrer" | "terminer" | "sauter" | "reinitialiser") => void;
 }) {
   const stateLabel: Record<Subject["live_state"], string> = {
-    en_attente: "En attente",
+    en_attente: "Prêt",
     pret: "Prêt",
     antenne: "À l’antenne",
     termine: "Terminé",
@@ -1113,8 +1113,7 @@ function LiveControls({
   return (
     <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-1.5">
       <span className={`rounded-md px-2 py-1 text-[10px] font-bold ${stateStyle[subject.live_state]}`}>{stateLabel[subject.live_state]}</span>
-      {subject.live_state === "en_attente" && <button type="button" disabled={saving} onClick={() => onAction(subject, "pret")} className={`${actionButton} bg-emerald-50 text-emerald-800`}>Prêt</button>}
-      {subject.live_state === "pret" && <button type="button" disabled={saving} onClick={() => onAction(subject, "demarrer")} className={`${actionButton} bg-red-600 text-white`}>Top antenne</button>}
+      {(subject.live_state === "pret" || subject.live_state === "en_attente") && <button type="button" disabled={saving} onClick={() => {if(window.confirm("Donner le top antenne pour cette séquence ?"))onAction(subject, "demarrer")}} className={`${actionButton} bg-red-600 text-white`}>Top antenne</button>}
       {(subject.live_state === "pret" || subject.live_state === "en_attente" || subject.live_state === "antenne") && <button type="button" disabled={saving} onClick={() => onAction(subject, "sauter")} className={`${actionButton} text-slate-600 hover:bg-slate-100`}>Sauter</button>}
       {subject.live_state === "antenne" && <button type="button" disabled={saving} onClick={() => onAction(subject, "terminer")} className={`${actionButton} bg-navy text-white`}>Terminer</button>}
       {canReset && (subject.live_state === "termine" || subject.live_state === "saute") && <button type="button" disabled={saving} onClick={() => onAction(subject, "reinitialiser")} className={`${actionButton} text-slate-500 hover:bg-slate-100`}>Réinitialiser</button>}
@@ -1157,9 +1156,9 @@ function PresenterBoard({
           hint="Timing cumulé"
         />
         <KpiCard
-          label="Intervenants prêts"
-          value={`${subjects.filter((subject) => subject.presenter_ready).length}/${subjects.length}`}
-          hint="Préparation plateau"
+          label="Séquences validées"
+          value={`${subjects.length}/${subjects.length}`}
+          hint="Dès l’enregistrement"
           tone="live"
         />
       </section>
@@ -1194,13 +1193,7 @@ function PresenterBoard({
                         <p className="mt-1 text-sm text-slate-600">{subject.angle || "Angle à préciser"}</p>
                         {subject.editorial_event_title && <p className="mt-2 text-xs font-semibold text-blue-800">Événement · {subject.editorial_event_title}</p>}
                       </div>
-                      <span className={`rounded-full px-3 py-1.5 text-xs font-semibold ${
-                        subject.presenter_ready
-                          ? "bg-emerald-50 text-emerald-700"
-                          : "bg-amber-50 text-amber-800"
-                      }`}>
-                        {subject.presenter_ready ? "Prêt antenne" : "Préparation à finaliser"}
-                      </span>
+                      <span className="rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Séquence validée</span>
                     </div>
                     <div className="mt-4 grid gap-4 lg:grid-cols-2">
                       <label className="text-sm font-semibold text-slate-700">
@@ -1241,18 +1234,7 @@ function PresenterBoard({
                         Intervenants · {subject.guest_names.length ? subject.guest_names.join(", ") : "aucun renseigné"}
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          type="button"
-                          disabled={saving}
-                          onClick={() =>
-                            void onPatch(subject.id, {
-                              presenterReady: !subject.presenter_ready,
-                            })
-                          }
-                          className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy disabled:opacity-50"
-                        >
-                          {subject.presenter_ready ? "Repasser en préparation" : "Marquer prêt"}
-                        </button>
+                        
                         <button
                           type="button"
                           disabled={saving}
@@ -1284,7 +1266,7 @@ function SequenceTrack({subjects,target,start:clock}:{subjects:Subject[];target:
  const done=ordered.filter(s=>s.live_state==="termine").length;
  const skipped=ordered.filter(s=>s.live_state==="saute").length;
  const live=ordered.find(s=>s.live_state==="antenne");
- const labels={en_attente:"En attente",pret:"Prête",antenne:"En direct",termine:"Diffusée",saute:"Sautée"};
+ const labels={en_attente:"Prête",pret:"Prête",antenne:"En direct",termine:"Diffusée",saute:"Sautée"};
  const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":");
  let offset=0;
  return <section className="rounded-2xl border bg-white p-4 text-slate-900">
@@ -1304,7 +1286,7 @@ function SequenceTrack({subjects,target,start:clock}:{subjects:Subject[];target:
  <span className="text-sm tabular-nums"><b>{time(begin)}</b> → {time(offset)}<br/>Durée {duration(s.duration_seconds)}</span>
  <span className="min-w-0 break-words"><small>{i+1} · {readKind(s.title,s.subject_type)}</small><strong className="block">{cleanTitle(s.title,s.subject_type)}</strong>
  <small>{[s.responsible_name||s.jri_name,s.camera_source,...(s.guest_names??[])].filter(Boolean).join(" · ")}</small></span>
- <span className="text-sm"><b className={s===live?"text-red-700":s.live_state==="pret"?"text-green-700":"text-blue-900"}>{labels[s.live_state]}</b><br/>{SUBJECT_WORKFLOW.find(x=>x.value===s.workflow_state)?.label} · {s.presenter_ready?"Présentation prête":"À préparer"}</span>
+ <span className="text-sm"><b className={s===live?"text-red-700":s.live_state==="pret"?"text-green-700":"text-blue-900"}>{labels[s.live_state]}</b><br/>Séquence validée</span>
  </span></summary>
  <dl className="grid gap-3 bg-slate-50 p-4 text-sm sm:grid-cols-2">{[["Angle",s.angle],["Texte antenne",s.script],["Consignes régie",s.studio_notes],["Durée réelle",s.actual_duration_seconds==null?"":duration(s.actual_duration_seconds)]].map(([title,value])=><div key={title}><dt className="font-bold">{title}</dt><dd className="whitespace-pre-wrap break-words">{value||"Non renseigné"}</dd></div>)}</dl>
  </details></div>})}</div></section>;
