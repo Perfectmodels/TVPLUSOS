@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { AddMemberForm } from "@/components/add-member-form";
 import { MembersTable } from "@/components/members-table";
 import { PageHeader } from "@/components/page-header";
@@ -42,6 +43,7 @@ export default function EquipesPage() {
       />
 
       <div className="mobile-content space-y-6 p-8">
+        {gerer&&<Link href="/collaborateurs" className="inline-flex rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white">Ouvrir la gestion complète du personnel →</Link>}
         <div className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           {gerer && showForm && <AddMemberForm onDone={() => setShowForm(false)} />}
 

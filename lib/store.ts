@@ -37,7 +37,7 @@ type TeamState = {
 type MembreRow = {
   id: string;
   nom: string;
-  email: string;
+  email: string | null;
   telephone: string;
   role: RoleKey;
   statut: Statut;
@@ -52,7 +52,7 @@ type PointageRow = {
 const toMember = (r: MembreRow): Member => ({
   id: r.id,
   nom: r.nom,
-  email: r.email,
+  email: r.email??"",
   telephone: r.telephone,
   role: r.role,
   statut: r.statut,
@@ -71,7 +71,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 const isMembreRow = (value: unknown): value is MembreRow =>
   isRecord(value) && typeof value.id === "string" && typeof value.nom === "string" &&
-  typeof value.email === "string" && typeof value.telephone === "string" &&
+  (typeof value.email === "string" || value.email === null) && typeof value.telephone === "string" &&
   isRoleKey(value.role) && (value.statut === "actif" || value.statut === "conge" || value.statut === "inactif");
 
 let pendingLoad: Promise<void> | null = null;

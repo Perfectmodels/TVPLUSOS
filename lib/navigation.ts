@@ -2,7 +2,7 @@ import { canAccessGuestStation, canAccessProductionModule, type GuestStation, ty
 import { ROLES } from "@/lib/roles";
 import type { AppRole, RoleKey } from "@/lib/types";
 
-export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; team?: boolean; station?: GuestStation };
+export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation };
 export type NavigationSection = { key: string; label: string; items: NavigationItem[] };
 export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[]): NavigationSection[] {
   if (!appRole || appRole === "en_attente") return [];
@@ -41,10 +41,10 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     ] },
     { key: "mediatheque", label: "Médiathèque", items: [{ href: "/archives", label: "Archives et droits", module: "archives" }] },
     { key: "collaborateurs", label: "Collaborateurs", items: [
-      { href: "/admin", label: "Utilisateurs et accès", adminOnly: true },
-      { href: "/equipes", label: "Équipes", team: true },
+      { href: "/collaborateurs", label: "Gestion du personnel", personnel: true },
+      { href: "/equipes", label: "Annuaire des équipes", team: true },
       { href: "/pointage", label: "Présences et disponibilités", team: true },
-      { href: "/administration/permissions", label: "Fonctions et permissions", adminOnly: true },
+
       ...ROLES.filter((role) => roles.includes(role.key)).map((role) => ({ href: `/roles/${role.key}`, label: `Espace ${role.label}` })),
     ] },
     { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
@@ -54,7 +54,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     ] },
   ];
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    item.adminOnly ? appRole === "admin" : item.module ? canAccessProductionModule(appRole, roles, item.module) :
+    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module) :
       item.station ? canAccessGuestStation(appRole, roles, item.station) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
   ) })).filter((section) => section.items.length > 0);
 }
