@@ -27,6 +27,8 @@ type Guest = {
   confirmed_at: string | null;
   qr_issued_at: string | null;
   created_at: string;
+  sms_invitation_status?: "not_sent"|"sending"|"accepted"|"rejected"|"unknown";
+  sms_invitation_accepted_at?:string|null;
 };
 
 type GuestAction = "confirm" | "enroute" | "ready" | "finish";
@@ -54,7 +56,7 @@ function isGuest(value: unknown): value is Guest {
 }
 
 const ACTIONS: Partial<Record<GuestStage, { action: GuestAction; label: string }>> = {
-  invite_sent: { action: "confirm", label: "Confirmer l’envoi" },
+  invite_sent: { action: "confirm", label: "Confirmer la participation" },
   qr_issued: { action: "enroute", label: "Marquer en chemin" },
   makeup_2: { action: "ready", label: "Prêt plateau" },
   on_stage: { action: "finish", label: "Terminer le parcours" },
@@ -168,6 +170,17 @@ export function GuestSupervision() {
     }
   };
 
+  const sendSms = async (guest: Guest) => {
+    if(savingId||!window.confirm("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais Vonage peuvent s’appliquer."))return;
+    setSavingId(guest.id);setError(null);setNotice(null);
+    try{
+      await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/sms",{method:"POST",body:JSON.stringify({confirm:true})});
+      await loadGuests();
+      setNotice("SMS accepté par Vonage. La livraison et la confirmation de l’invité restent à vérifier.");
+    }catch(e){await loadGuests();setError(e instanceof Error?e.message:"Envoi non confirmé. Vérifiez Vonage avant de réessayer.");}
+    finally{setSavingId(null)}
+  };
+
   const issueQr = async (guest: Guest) => {
     setSavingId(guest.id);
     setError(null);
@@ -257,7 +270,7 @@ export function GuestSupervision() {
             <div className="mb-4">
               <h2 className="text-lg font-bold text-navy">Enregistrer une invitation</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Après l’envoi de l’invitation par votre canal habituel, confirmez-la dans la liste.
+                Enregistrez l’invité puis envoyez son invitation par SMS ou votre canal habituel. Confirmez sa participation après sa réponse.
               </p>
             </div>
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -328,6 +341,8 @@ export function GuestSupervision() {
                         <span className="rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700">
                           {GUEST_STAGES[currentIndex]?.label}
                         </span>
+                        {guest.sms_invitation_status&&guest.sms_invitation_status!=="not_sent"&&<span className="text-xs text-slate-600">{({sending:"SMS en cours / à vérifier",accepted:"SMS accepté",rejected:"SMS refusé",unknown:"SMS à vérifier"})[guest.sms_invitation_status]}</span>}
+                        {canManage&&guest.stage==="invite_sent"&&guest.phone&&(!guest.sms_invitation_status||["not_sent","rejected"].includes(guest.sms_invitation_status))&&<button type="button" className="rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" disabled={!!savingId} onClick={()=>void sendSms(guest)}>Envoyer l’invitation par SMS</button>}
                         {canManage && guest.stage === "confirmed" && (
                           <button
                             type="button"
