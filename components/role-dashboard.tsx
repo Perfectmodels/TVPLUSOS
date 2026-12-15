@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { canAccessProductionModule, canAccessGuestStation, type ProductionModule, type GuestStation } from "@/lib/production";
+import { canAccessGuestStation, type GuestStation } from "@/lib/production";
+import {getNavigationSections} from "@/lib/navigation";
+import {ROLE_DESKS} from "@/lib/role-desks";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { KpiCard } from "@/components/kpi-card";
 import { MembersTable } from "@/components/members-table";
@@ -90,6 +92,13 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const members = useTeamStore((state) => state.members);
   const pointages = useTeamStore((state) => state.pointages);
+  const denied=useTeamStore(state=>state.deniedModules);
+  const [heading,intro,...paths]=ROLE_DESKS[config.key];
+  const allowed=getNavigationSections(appRole,[config.key],denied).flatMap(s=>s.items);
+  const links=new Map(allowed.map(item=>[item.href,item.label] as const));
+  for(const station of ["accueil","maquillage","plateau"] as GuestStation[]){
+    if(canAccessGuestStation(appRole,[config.key],station,denied))links.set("/production/scanner/"+station,"Scanner · "+station);
+  }
   const workspace = WORKSPACES[config.key];
   const [items, setItems] = useState<WorkspaceItem[]>([]);
   const [assignees, setAssignees] = useState<WorkspaceAssignee[]>([]);
@@ -182,6 +191,8 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     );
   }, [items, search, statusFilter, workspace.types]);
 
+  const priorities=items.filter(item=>item.status!=="termine").sort((a,b)=> (a.due_at||"9999").localeCompare(b.due_at||"9999")).slice(0,3);
+  useEffect(()=>{if(isFormOpen)document.getElementById("desk-task-editor")?.scrollIntoView({block:"start"})},[isFormOpen,editingItem]);
   const openCreateForm = () => {
     setEditingItem(null);
     setForm(emptyForm(config.key));
@@ -282,8 +293,8 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     <>
       <PageHeader
         eyebrow={`Espace métier · ${config.label}`}
-        title={workspace.title}
-        description={workspace.description}
+        title={heading}
+        description={intro}
         actions={
           <button
             type="button"
@@ -296,38 +307,24 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
       />
 
       <div className="space-y-7 p-5 sm:p-8">
-        <section aria-label="Accès aux outils métier" className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-lg font-bold text-navy">Outils de travail · {config.label}</h2>
-          <p className="mt-1 text-sm text-slate-500">Accédez directement aux fonctionnalités autorisées pour votre fonction.</p>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {([
-              ["editorial", "/veille", "Veille éditoriale", "Consulter et qualifier les informations"],
-              ["tasks", "/redaction", "Conférences et missions", "Suivre les affectations et les décisions"],
-              ["timeline", "/production/edition", "Production des sujets", "Faire avancer les étapes de production"],
-              ["writing", "/production/conducteurs", "Conducteurs", "Préparer les éditions et séquences"],
-              ["presenter", "/production/presentateur", "Présentation et antenne", "Préparer le passage à l’antenne"],
-              ["guests", "/production/invites", "Invités et intervenants", "Suivre les invitations et QR"],
-              ["cms", "/cms", "CMS éditorial", "Préparer les contenus du site"],
-              ["digital", "/numerique", "Publications numériques", "Suivre les contenus numériques"],
-              ["reports", "/rapports", "Rapports", "Consulter les rapports disponibles"],
-              ["archives", "/archives", "Archives", "Rechercher les contenus archivés"],
-            ] as const).filter(([module]) => canAccessProductionModule(appRole, roleMetiers, module as ProductionModule))
-              .map(([module, href, label, detail]) => (
-                <Link key={module} href={href} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">
-                  <span className="block text-sm font-bold text-navy">{label}</span>
-                  <span className="mt-1 block text-xs text-slate-600">{detail}</span>
-                </Link>
-              ))}
-            {(["accueil", "maquillage", "plateau"] as const).filter(station =>
-              canAccessGuestStation(appRole, roleMetiers, station as GuestStation)
-            ).map(station => (
-              <Link key={station} href={`/production/scanner/${station}`} className="rounded-xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50">
-                <span className="block text-sm font-bold text-navy">Scanner · {station}</span>
-                <span className="mt-1 block text-xs text-slate-600">Valider le passage de l’invité à ce poste</span>
-              </Link>
-            ))}
-          </div>
-        </section>
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <section aria-label="Accès aux outils métier" className="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 className="mb-3 text-lg font-bold text-navy">Accès rapides</h2>
+            <div className="grid gap-2">
+            {paths.filter(path=>links.has(path)).map((path,i)=><Link key={path} href={path} className={"flex min-h-12 items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-bold "+(i===0?"bg-blue-700 text-white hover:bg-blue-800":"bg-slate-50 text-navy hover:bg-blue-50")}>{links.get(path)}<span aria-hidden="true">→</span></Link>)}
+            {!paths.some(path=>links.has(path))&&<p>Les tâches de votre espace sont disponibles ci-dessous.</p>}
+            </div>
+          </section>
+          <section className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">{config.dashboard.focusTitle}</h2>
+            <button disabled={loading||loadingMore} onClick={()=>void loadWorkspace(0,false)} className="rounded-lg border px-3 py-2 text-sm font-semibold text-blue-800">Actualiser</button></div>
+            <p className="my-3 text-sm text-slate-600">{workspace.collectionLabel} · {presentCount} sur {activeTeam.length} en poste</p>
+            {loading?<p role="status">Chargement…</p>:priorities.length?priorities.map(item=><button type="button" key={item.id} onClick={()=>openEditForm(item)} className="flex w-full flex-wrap items-center justify-between gap-2 border-t py-3 text-left text-sm hover:bg-slate-50">
+            <strong className="break-anywhere">{item.title}</strong>
+            <span className={item.due_at&&Date.parse(item.due_at)<Date.now()?"text-red-700":"text-slate-600"}>{item.due_at?new Date(item.due_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Libreville"}):"Sans échéance"}</span></button>):<p>{error?"Données indisponibles.":"Aucune tâche ouverte dans la liste chargée."}</p>}
+            {hasMore&&<p className="mt-3 text-xs">Priorités et indicateurs calculés sur les {items.length} tâches chargées.</p>}
+          </section>
+        </div>
         <section
           aria-label={`Indicateurs de l’espace ${config.label}`}
           className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
@@ -357,7 +354,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
         )}
 
         {isFormOpen && (
-          <section className="rounded-card border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
+          <section id="desk-task-editor" className="rounded-card border border-blue-100 bg-white p-5 shadow-sm sm:p-6">
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-navy">

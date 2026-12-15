@@ -23,13 +23,14 @@ const LABELS: { key: string; label: string; href: string }[] = [
   { key: "conducteurs", label: "Conducteurs", href: "/production/conducteurs" },
   { key: "contenus", label: "CMS", href: "/cms" },
   { key: "publications", label: "Publications", href: "/numerique" },
-  { key: "missions", label: "Missions", href: "/redaction" },
-  { key: "taches", label: "Tâches", href: "/redaction" },
+  { key: "missions", label: "Missions", href: "/redaction?tab=missions" },
+  { key: "taches", label: "Tâches", href: "/redaction?tab=missions" },
 ];
 
 export function CentralIndicators({ showChart = true }: { showChart?: boolean }) {
   const appRole = useTeamStore((state) => state.appRole);
   const roles = useTeamStore((state) => state.roleMetiers);
+  const denied=useTeamStore(state=>state.deniedModules);
   const moduleFor: Record<string, ProductionModule> = { veille: "editorial", sujets: "timeline", conducteurs: "writing", contenus: "cms", publications: "digital", missions: "tasks", taches: "tasks" };
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -81,7 +82,7 @@ export function CentralIndicators({ showChart = true }: { showChart?: boolean })
               <p className="mt-2 text-2xl font-black text-navy">
                 {loading && !snapshot ? <span role="status" aria-label="Chargement" className="block h-7 w-14 animate-pulse rounded-md bg-slate-200" /> : count == null ? "—" : <AnimatedCount value={count} />}
               </p>
-              {canAccessProductionModule(appRole, roles, moduleFor[key]) && <Link href={href} className="mt-3 inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Ouvrir le module <span aria-hidden="true" className="ml-1">→</span></Link>}
+              {canAccessProductionModule(appRole, roles, moduleFor[key],denied) && <Link href={href} className="mt-3 inline-flex min-h-9 items-center rounded-lg px-2 text-xs font-bold text-blue-700 hover:bg-blue-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-600">Ouvrir le module <span aria-hidden="true" className="ml-1">→</span></Link>}
             </div>
           );
         })}
