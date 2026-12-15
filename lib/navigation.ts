@@ -25,11 +25,12 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
       { href: "/production/supervision", label: "Supervision et alertes", module: "overview" },
       { href: "/redaction?tab=missions", label: "Missions et affectations", module: "tasks" },
       { href: "/production/edition", label: "Pipeline des sujets", module: "timeline" },
+      { href: "/production/conducteurs", label: "Conducteurs d’émissions", module: "writing" },
     ] },
     { key: "antenne", label: "Antenne", items: [
       { href: "/production/public", label: "Messages du public et alertes info", module: "presenter" },
       { href: "/production/emissions", label: "Répertoire des émissions", module: "reports" },
-      { href: "/production/conducteurs", label: "Conducteurs antenne", module: "writing" },
+      { href: "/production/regie", label: "Régie en direct", module: "presenter" },
       { href: "/production/presentateur", label: "Présentation et chronométrage", module: "presenter" },
       { href: "/production/invites", label: "Invités et intervenants", module: "guests" },
       ...(["accueil", "maquillage", "plateau"] as const).map((station) => ({ href: `/production/scanner/${station}`, label: `Scanner · ${station}`, station })),
@@ -60,6 +61,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
 
 export function isNavigationItemActive(href: string, pathname: string, tab: string | null): boolean {
   const [path, query] = href.split("?");
+  if(path==="/production/conducteurs"&&pathname.startsWith(path+"/"))return true;
   if (path !== pathname) return false;
   if (path === "/redaction") return (new URLSearchParams(query).get("tab") ?? "conferences") === (tab ?? "conferences");
   return new URLSearchParams(query).get("filter") === tab;

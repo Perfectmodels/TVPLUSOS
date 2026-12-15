@@ -10,8 +10,8 @@ import styles from "./show-picker.module.css";
 
 export type EditionDraft={sequences:Line[];name:string;airDate:string;showId:string;start:string;minutes:number;subtitle:string};
 type Existing={id:string;name:string;air_date:string};
-export function ConductorCreator({saving,conductors,create,open}:{
-  saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
+export function ConductorCreator({saving,conductors,create,open,metadataOnly=false}:{
+  metadataOnly?:boolean; saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
 }){
   const [rows,update]=useState<Line[]>([]);
   const [resetKey,setResetKey]=useState(0);
@@ -55,14 +55,14 @@ export function ConductorCreator({saving,conductors,create,open}:{
       </div>
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
-      {!existing&&<BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>}
+      {!metadataOnly&&!existing&&<BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>}
       {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez le thème ou la date pour créer une autre édition.</p>}
       <div className={styles.preview}>
         <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>
           <strong>{name.trim()?(title||name):"Sélectionnez une émission"}</strong>
           {existing&&<p>Ce conducteur existe déjà pour cette date.</p>}
         </div>
-        <button type="submit" disabled={(!existing&&!rows.every(validLine))||!date||!name.trim()||!slot||title.length>120||saving}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer le conducteur →"}</button>
+        <button type="submit" disabled={(!existing&&!rows.every(validLine))||!date||!name.trim()||!slot||title.length>120||saving}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer l’édition →"}</button>
       </div>
     </fieldset>
   </form>

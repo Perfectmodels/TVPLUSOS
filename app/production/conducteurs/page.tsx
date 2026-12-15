@@ -1,10 +1,3 @@
-import { ConductorWorkspace } from "@/components/conductor-workspace";
+import { ConductorLibrary } from "@/components/conductor-library";
 import { ProductionModuleGate } from "@/components/production-module-gate";
-
-export default function WritingConductorPage() {
-  return (
-    <ProductionModuleGate module="writing">
-      <ConductorWorkspace mode="writing" />
-    </ProductionModuleGate>
-  );
-}
+export default function Page(){return <ProductionModuleGate module="writing"><ConductorLibrary/></ProductionModuleGate>}

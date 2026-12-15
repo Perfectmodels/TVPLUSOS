@@ -2,6 +2,7 @@
 
 import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -209,7 +210,7 @@ const workflowButtonStyle = (active: boolean) =>
       : "border border-slate-200 bg-white text-slate-500 hover:border-blue-300 hover:text-navy"
   }`;
 
-export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
+export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; studioId?:string }) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const canEdit =
@@ -223,7 +224,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
   const [conductors, setConductors] = useState<Conductor[]>([]);
   const [journalists, setJournalists] = useState<Journalist[]>([]);
   const [editorialEvents, setEditorialEvents] = useState<EditorialEventOption[]>([]);
-  const [selectedId, setSelectedId] = useState("");
+  const [selectedId, setSelectedId] = useState(studioId??"");
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,13 +246,13 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       }
       const list = payload.conductors as Conductor[];
       setConductors(list);
-      setSelectedId((current) => { const requested = new URLSearchParams(window.location.search).get("edition"); return current && list.some(c=>c.id===current) ? current : list.find(c=>c.id===requested)?.id || list[0]?.id || ""; });
+      setSelectedId((current) => { const requested = new URLSearchParams(window.location.search).get("edition"); return studioId??(current && list.some(c=>c.id===current) ? current : list.find(c=>c.id===requested)?.id || list[0]?.id || ""); });
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Impossible de charger les conducteurs.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [studioId]);
 
   const loadJournalists = useCallback(async () => {
     if (mode !== "writing") return;
@@ -301,6 +302,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       ) {
         throw new Error("Le conducteur reçu est invalide.");
       }
+      if(studioId){const header=payload.conductor as Conductor;setConductors(old=>old.some(c=>c.id===header.id)?old:[header,...old]);}
       setSubjects(payload.subjects as Subject[]);
       setLiveEvents(payload.liveEvents as LiveEvent[]);
     } catch (loadError) {
@@ -308,7 +310,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [studioId]);
 
   useEffect(() => {
     void loadConductors();
@@ -356,7 +358,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
       title: storedTitle(form.subjectType,form.title),
       blockId:form.blockId??null,blockTitle:form.blockTitle??"",
       angle: form.angle,
-      showName: form.showName,
+      showName: studioId?(selectedConductor?.name.split(" · ")[0]??form.showName):form.showName,
       subjectType: category(form.subjectType),
       editorialEventId: form.editorialEventId || null,
       jriId: form.jriId || null,
@@ -508,14 +510,14 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
 
   const title =
     mode === "writing"
-      ? "Conducteur de rédaction"
+      ? "Studio de rédaction"
       : mode === "timeline"
         ? "Timeline Chef d’Édition"
         : "Conducteur Présentateur";
 
   return (
     <>
-      <PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={openNewSubject} disabled={!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button><Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -536,7 +538,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             </button>
           ) : null
         }
-      />
+      />}
 
       <div className="space-y-6 p-5 md:p-8">
         {(error || notice) && (
@@ -553,7 +555,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
         )}
 
         <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
-          <div className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end">
+          {!studioId&&<div className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end">
             <label className="min-w-0 flex-1 space-y-1.5 text-sm font-semibold text-slate-700">
               Conducteur · Nom + date
               <select
@@ -578,13 +580,13 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
                 <span className="font-semibold text-navy">{formatTime(totalDuration)}</span> durée cumulée
               </div>
             )}
-          </div>
+          </div>}
 
-          {mode==="writing" && canEdit && <ConductorCreator saving={saving} conductors={conductors} create={createConductor}
+          {!studioId&&mode==="writing" && canEdit && <ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/>}
           {selectedConductor && subjects.some(s=>s.block_id)&&<div className="rounded-xl border bg-white p-4"><h3 className="font-bold text-navy">Blocs de l’édition</h3><div className="mt-2 flex flex-wrap gap-2">{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><span key={id} className="rounded-lg bg-slate-100 p-2 text-sm">{title} · {subjects.filter(s=>s.block_id===id).length} séquences</span>)}</div></div>}
           {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.name.split(" · ")[1]?.slice(0,5)??""} target={plannedSeconds(selectedConductor.name)} />}
-          <BroadcastBoard />
+          {!studioId&&mode!=="presenter"&&<BroadcastBoard />}
 
         </section>
 
@@ -608,7 +610,8 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               </button>
             </div>
             <form onSubmit={saveSubject} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <label className="space-y-1.5 text-sm font-medium">Bloc / thématique<select className="w-full rounded-lg border p-2" value={form.blockId??""} onChange={e=>{const s=subjects.find(x=>x.block_id===e.target.value);setForm(f=>({...f,blockId:s?.block_id??null,blockTitle:s?.block_title??""}));}}><option value="">Déroulé général</option>{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
+              <label className="space-y-1.5 text-sm font-medium">Bloc / thématique<select className="w-full rounded-lg border p-2" value={form.blockId??""} onChange={e=>{if(e.target.value==="new"){setForm(f=>({...f,blockId:crypto.randomUUID(),blockTitle:"Nouvelle thématique"}));return;}const s=subjects.find(x=>x.block_id===e.target.value);setForm(f=>({...f,blockId:s?.block_id??null,blockTitle:s?.block_title??""}));}}><option value="">Déroulé général</option><option value="new">+ Nouveau bloc</option>{form.blockId&&!subjects.some(s=>s.block_id===form.blockId)&&<option value={form.blockId}>{form.blockTitle||"Nouveau bloc"}</option>}{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
+              {form.blockId&&!subjects.some(s=>s.block_id===form.blockId)&&<label className="space-y-1.5 text-sm font-medium">Nom de la thématique<input required maxLength={120} className="w-full rounded-lg border p-2" value={form.blockTitle??""} onChange={e=>setForm(f=>({...f,blockTitle:e.target.value}))}/></label>}
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Titre de la séquence
                 <input
@@ -632,7 +635,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Émission
-                <ShowPicker compact value={form.showName} onChange={showName=>setForm(current=>({...current,showName}))}/>
+                {studioId?<span className="block rounded-lg border p-3">{selectedConductor?.name.split(" · ")[0]}</span>:<ShowPicker compact value={form.showName} onChange={showName=>setForm(current=>({...current,showName}))}/>}
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Type de séquence
@@ -759,7 +762,7 @@ export function ConductorWorkspace({ mode }: { mode: WorkspaceMode }) {
             clock={selectedConductor?.name.split(" · ")[1]?.slice(0,5)??""}
             subjects={subjects}
             loading={loading}
-            canEdit={canEdit}
+            canEdit={canEdit&&!subjects.some(s=>s.live_state==="antenne")}
             saving={saving}
             onWorkflow={(subject, workflowState) =>
               void patchSubject(subject.id, { workflowState })
