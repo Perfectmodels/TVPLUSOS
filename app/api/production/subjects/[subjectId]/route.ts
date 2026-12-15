@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { isSubjectType, isSubjectWorkflow } from "@/lib/production";
+import {assignmentError} from "@/lib/sequence-assignments";
+import {readKind} from "@/lib/rundown";
 import { hasBusinessRole } from "@/lib/types";
 
 const UUID =
@@ -73,7 +75,7 @@ export async function PATCH(
           "script",
           "studioNotes",
           "presenterReady",
-          "position", "cameraSource", "blockTitle", "blockId",
+          "position", "cameraSource", "blockTitle", "blockId", "responsibleMemberId", "speakerIds",
     ].forEach((key) => allowedKeys.add(key));
   }
   if (isPresenter) {
@@ -94,7 +96,7 @@ export async function PATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id, workflow_state")
+    .select("id, jri_id, workflow_state,title,subject_type,responsible_member_id,booked_speaker_ids")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
@@ -194,6 +196,17 @@ export async function PATCH(
     }
     changes.jri_id = body.jriId;
   }
+  const nextTitle=typeof changes.title==="string"?changes.title:current.title;
+  const nextType=isSubjectType(changes.subject_type)?changes.subject_type:current.subject_type;
+  const nextStaff=body.responsibleMemberId!==undefined?body.responsibleMemberId:current.responsible_member_id;
+  const nextSpeakers=body.speakerIds!==undefined?body.speakerIds:current.booked_speaker_ids;
+  // Legacy sequences remain readable; require completion when their editorial identity or assignments are edited.
+  if(isEditor&&["title","subjectType","responsibleMemberId","speakerIds","jriId","guestNames"].some(k=>k in body)){
+    const invalid=assignmentError(nextTitle,nextType,nextStaff,nextSpeakers);
+    if(invalid)return NextResponse.json({error:invalid},{status:400});
+  }
+  if(body.responsibleMemberId!==undefined)changes.responsible_member_id=body.responsibleMemberId;
+  if(body.speakerIds!==undefined)changes.booked_speaker_ids=body.speakerIds;
   if (body.broadcastAt !== undefined) {
     if (body.broadcastAt !== null && !isIsoTimestamp(body.broadcastAt)) {
       return NextResponse.json({ error: "L’heure de diffusion est invalide." }, { status: 400 });
@@ -203,7 +216,7 @@ export async function PATCH(
   if (body.durationSeconds !== undefined) {
     if (
       !Number.isInteger(body.durationSeconds) ||
-      (body.durationSeconds as number) < 0 ||
+      (body.durationSeconds as number) < 1 ||
       (body.durationSeconds as number) > 86400
     ) {
       return NextResponse.json({ error: "La durée du sujet est invalide." }, { status: 400 });
@@ -213,7 +226,7 @@ export async function PATCH(
   if (body.guestNames !== undefined) {
     const guests = parseGuests(body.guestNames);
     if (!guests) return NextResponse.json({ error: "La liste des invités est invalide." }, { status: 400 });
-    changes.guest_names = guests;
+    if(readKind(nextTitle,nextType)!=="Débat"||body.speakerIds===undefined)changes.guest_names = guests;
   }
   if (body.presenterReady !== undefined) {
     if (typeof body.presenterReady !== "boolean") {
@@ -236,10 +249,10 @@ export async function PATCH(
     .eq("workflow_state", current.workflow_state)
     .is("archived_at", null)
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title, responsible_member_id, responsible_name, booked_speaker_ids",
     )
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ error: error.message }, { status: error.code==="23514"||error.code==="23503"?400:500 });
   if (!data) return NextResponse.json({ error: "Le sujet a été modifié entre-temps. Rechargez-le avant de poursuivre.", code: "CONCURRENT_UPDATE" }, { status: 409 });
 
   let jriName: string | null = null;
@@ -272,7 +285,7 @@ export async function PATCH(
     }
     editorialEventTitle = editorialEvent?.title ?? null;
   }
-  return NextResponse.json({ subject: { ...data, jri_name: jriName, editorial_event_title: editorialEventTitle } });
+  return NextResponse.json({ subject: { ...data, jri_name: data.responsible_name||jriName, editorial_event_title: editorialEventTitle } });
 }
 
 export async function DELETE(

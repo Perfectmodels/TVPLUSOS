@@ -1,4 +1,5 @@
 import {NextResponse} from "next/server";
+import {assignmentError} from "@/lib/sequence-assignments";
 import {authorizeProduction} from "@/lib/admin-api";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
@@ -42,6 +43,12 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
   if(!Object.prototype.hasOwnProperty.call(steps,b.action))return fail("Action inconnue.");
   const [from,to]=steps[b.action];
   if(!from.includes(current.workflow_state))return fail("Transition impossible.",409);
+  if(to==="a_valider"||to==="valide"){
+   const r=await client.from("production_subjects").select("title,subject_type,responsible_member_id,booked_speaker_ids").eq("conductor_id",id).is("archived_at",null).limit(1000);
+   if(r.error)return fail("Impossible de vérifier les affectations.",503);
+   const invalid=(r.data??[]).find(s=>assignmentError(s.title,s.subject_type,s.responsible_member_id,s.booked_speaker_ids));
+   if(invalid)return fail("Complétez les affectations et réservations avant validation : "+invalid.title,409);
+  }
   patch.workflow_state=to;
   if(to==="valide")Object.assign(patch,{approved_at:now,approved_by:userId});
   if(to==="modifie")Object.assign(patch,{approved_at:null,approved_by:null});

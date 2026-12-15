@@ -44,7 +44,7 @@ export async function GET(
   const { data: subjects, error: subjectsError } = await authorization.client
     .from("production_subjects")
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title, responsible_member_id, responsible_name, booked_speaker_ids",
     )
     .eq("conductor_id", params.conductorId)
     .is("archived_at", null)
@@ -113,7 +113,7 @@ export async function GET(
     serverNow:Date.now(),
     subjects: visibleRows.map((subject) => ({
       ...subject,
-      jri_name: subject.jri_id ? namesById.get(subject.jri_id) ?? null : null,
+      jri_name: subject.responsible_name || (subject.jri_id ? namesById.get(subject.jri_id) ?? null : null),
       editorial_event_title: subject.editorial_event_id
         ? eventNamesById.get(subject.editorial_event_id) ?? null
         : null,
