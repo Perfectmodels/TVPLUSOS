@@ -24,6 +24,7 @@ const formatDate = (value: string) => {
 };
 
 export function EditorialWorkspace() {
+  const [collecting,setCollecting]=useState(false),[canCollect,setCanCollect]=useState(false),[collection,setCollection]=useState<{last_finished_at:string|null;last_result:{success?:boolean;found?:number;inserted?:number;sources?:{name:string;count:number;ok:boolean}[]}}|null>(null);
   const [items, setItems] = useState<Watch[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("en_attente");
@@ -37,6 +38,7 @@ export function EditorialWorkspace() {
       const response = await authenticatedRequest("/api/editorial/overview") as Overview;
       if (!response || !Array.isArray(response.watchItems)) throw new Error("Les actualités sont indisponibles.");
       setItems(response.watchItems);
+      try{const s=await authenticatedRequest("/api/cron/editorial-watch") as {state:typeof collection;canCollect:boolean};setCollection(s.state);setCanCollect(s.canCollect);}catch{setCollection(null);setCanCollect(false);}
       setLastRefresh(new Date());
       setError(null);
     } catch (cause) {
@@ -53,6 +55,12 @@ export function EditorialWorkspace() {
     return () => window.clearInterval(timer);
   }, [load]);
 
+  async function collect(){
+    setCollecting(true);setError(null);
+    try{await authenticatedRequest("/api/cron/editorial-watch",{method:"POST",timeoutMs:40000});await load(true)}
+    catch(e){setError(e instanceof Error?e.message:"Collecte impossible.")}
+    finally{setCollecting(false)}
+  }
   const awaiting = items.filter(item => pending(item.status)).length;
   const filtered = useMemo(() => {
     const needle = query.toLocaleLowerCase("fr").trim();
@@ -68,7 +76,7 @@ export function EditorialWorkspace() {
         eyebrow="TV+A OS / Rédaction"
         title="Veille automatique"
         description="Les informations repérées par les sources configurées arrivent ici en attente de traitement. Cliquez sur une actualité pour ouvrir son brouillon."
-        actions={<button type="button" onClick={() => void load(true)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-navy hover:bg-slate-50">Actualiser la liste</button>}
+        actions={<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>void load(true)} className="aos-chip">Actualiser la liste</button>{canCollect&&<button type="button" disabled={collecting} onClick={()=>void collect()} className="aos-chip">{collecting?"Collecte…":"Collecter maintenant"}</button>}<Link href="/veille/flux" className="aos-chip">Flux & remix IA</Link></div>}
       />
       <div className="space-y-5 p-4 sm:p-8">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -77,7 +85,9 @@ export function EditorialWorkspace() {
           <Stat label="Autres statuts" value={items.length - awaiting} />
         </div>
         <div className="rounded-2xl border border-blue-100 bg-blue-50/70 px-4 py-3 text-sm leading-6 text-blue-950">
-          <strong>Collecte 100 % automatique.</strong> Les nouvelles actualités sont placées en attente par le traitement programmé. Aucun formulaire, aucune importation manuelle et aucune publication automatique.
+          <strong>Collecte serveur.</strong> Les nouvelles actualités sont dédoublonnées et placées en attente de vérification. Aucune publication automatique.
+          {collection?.last_finished_at&&<p>Dernière collecte : {formatDate(collection.last_finished_at)} · {collection.last_result.found??0} détectées · {collection.last_result.inserted??0} nouvelles.</p>}
+          {collection?.last_result.sources&&<details><summary>État des sources</summary>{collection.last_result.sources.map(s=><p key={s.name}>{s.name} : {s.ok?s.count+" sujets":"indisponible"}</p>)}</details>}
           {lastRefresh && <span className="ml-2 text-blue-700">Liste consultée à {formatDate(lastRefresh.toISOString())}.</span>}
         </div>
         {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
@@ -99,7 +109,7 @@ export function EditorialWorkspace() {
             </div>
           </div>
           {loading ? <p className="px-5 py-10 text-center text-sm text-slate-500">Chargement des actualités…</p> :
-            filtered.length === 0 ? <p className="px-5 py-10 text-center text-sm text-slate-500">Aucune actualité dans cette sélection. La collecte continuera automatiquement.</p> :
+            filtered.length === 0 ? <p className="px-5 py-10 text-center text-sm text-slate-500">Aucune actualité dans cette sélection. Consultez l’état de la collecte.</p> :
             <ul className="divide-y divide-slate-100">
               {filtered.map(item => (
                 <li key={item.id}>
