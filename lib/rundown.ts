@@ -12,6 +12,7 @@ export const kinds = [
 ] as const;
 export type Kind=typeof kinds[number][0];
 export type Line={kind:Kind;title:string;seconds:number;summary:string;guests:string;script:string;notes:string;blockId?:string;blockTitle?:string;responsibleMemberId?:string; speakerIds?:string[]};
+export const requiresResponsible=(kind:Kind)=>kind==="Reportage"||kind==="Duplex";
 export const isKind=(value:unknown):value is Kind=>kinds.some(k=>k[0]===value);
 export function line(kind:Kind):Line{
   return {kind,title:"",seconds:kinds.find(k=>k[0]===kind)?.[2]??60,summary:"",guests:"",script:"",notes:""};
@@ -22,7 +23,7 @@ export function validLine(input:unknown):input is Line{
   return isKind(r.kind)&&Number.isInteger(r.seconds)&&r.seconds>=1&&r.seconds<=86400
     && (r.responsibleMemberId===undefined||typeof r.responsibleMemberId==="string")
     && (r.speakerIds===undefined||Array.isArray(r.speakerIds)&&r.speakerIds.every(x=>typeof x==="string")&&r.speakerIds.length<=4)
-    && (r.kind!=="Reportage"||Boolean(r.responsibleMemberId))
+    && (!requiresResponsible(r.kind)||Boolean(r.responsibleMemberId))
     && (r.kind!=="Débat"||Boolean(r.speakerIds&&r.speakerIds.length>=2&&new Set(r.speakerIds).size===r.speakerIds.length))
     && typeof r.title==="string"&&r.title.trim().length>0&&r.title.length<=158
     && typeof r.summary==="string"&&r.summary.length<=1000

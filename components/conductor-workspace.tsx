@@ -1,8 +1,9 @@
 "use client";
+import {AiConductorDialog} from "./ai-conductor-dialog";
 import {AssignmentPicker} from "./assignment-picker";
 import {SequenceDialog} from "./sequence-dialog";
 
-import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,sequenceFields,type Kind } from "@/lib/rundown";
+import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,sequenceFields,requiresResponsible,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
 import studioCss from "./antenna-studio.module.css";
@@ -27,6 +28,7 @@ import { useTeamStore } from "@/lib/store";
 import { hasBusinessRole } from "@/lib/types";
 
 type Conductor = {
+  planned_duration_seconds?:number|null;planned_start?:string|null;edition_theme?:string;
   presenter_name:string;opening_text:string;closing_text:string;workflow_state:string;show_id:string|null;
   id: string;
   name: string;
@@ -226,12 +228,15 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const [aiOpen,setAiOpen]=useState(false);
   const initialForm=useRef("");
   function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!window.confirm("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
 
   const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
   const fields=sequenceFields(form.subjectType);
+  const aiTarget=selectedConductor?.planned_duration_seconds??0;
+  const canGenerate=canEdit&&mode==="writing"&&!loading&&!saving&&!!selectedConductor&&["brouillon","en_construction","modifie"].includes(selectedConductor.workflow_state)&&subjects.length===0&&aiTarget>=60;
 
   const loadConductors = useCallback(async () => {
     setError(null);
@@ -328,7 +333,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
     event.preventDefault();
     if (!selectedId||saving) return;
     if(!form.title.trim()||!Number.isInteger(Number(form.durationSeconds))||Number(form.durationSeconds)<1||Number(form.durationSeconds)>86400){setError("Renseignez un titre et une durée valide.");return;}
-    if(form.subjectType==="Reportage"&&!form.responsibleMemberId){setError("Sélectionnez le journaliste responsable.");return;}
+    if(requiresResponsible(form.subjectType)&&!form.responsibleMemberId){setError("Sélectionnez le JRI responsable.");return;}
     if(form.subjectType==="Débat"&&(form.speakerIds.length<2||form.speakerIds.length>4)){setError("Sélectionnez deux à quatre intervenants.");return;}
     setSaving(true);
     setError(null);
@@ -343,7 +348,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       ...(!editingId?{blockId:form.blockId??null,blockTitle:form.blockTitle??"",showName:selectedConductor?.name.split(" · ")[0]??form.showName,angle:fields.summaryLabel?form.angle:"",script:fields.scriptLabel?form.script:""}:{}),
       ...(editingId&&fields.summaryLabel?{angle:form.angle}:{}),
       ...(editingId&&fields.scriptLabel?{script:form.script}:{}),
-      ...(form.subjectType==="Reportage"?{responsibleMemberId:form.responsibleMemberId,...(previous?.responsible_member_id!==form.responsibleMemberId&&previous?.jri_id?{jriId:null}:{})}:kindChanged&&previousKind==="Reportage"?{responsibleMemberId:null,jriId:null}:{}),
+      ...(requiresResponsible(form.subjectType)?{responsibleMemberId:form.responsibleMemberId,...(previous?.responsible_member_id!==form.responsibleMemberId&&previous?.jri_id?{jriId:null}:{})}:kindChanged&&previousKind!==null&&requiresResponsible(previousKind)?{responsibleMemberId:null,jriId:null}:{}),
       ...(form.subjectType==="Débat"?{speakerIds:form.speakerIds}:kindChanged&&previousKind==="Débat"?{speakerIds:[],guestNames:[]}:{}),
     };
     try {
@@ -515,7 +520,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button><Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Génération intégrale réservée à un conducteur vide.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -585,6 +590,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             {archives.map(a=><button key={a.id} disabled={saving} className="aos-chip" onClick={()=>void changeEdition("restore",{},a)}>Restaurer · {a.name} · {a.air_date}</button>)}
             <datalist id="tv-presenters">{Array.from(new Set(conductors.map(a=>a.presenter_name).filter(Boolean))).map(n=><option key={n} value={n}/>)}</datalist>
           </div>}
+          {!studioId&&canEdit&&mode==="writing"&&selectedConductor&&<div><button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer un conducteur avec l’IA</button>{subjects.length>0&&<small className="ml-2 text-slate-500">Réservé aux conducteurs vides.</small>}</div>}
           {selectedConductor&&<EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={mode==="writing"&&canEdit} studio={!!studioId} busy={saving} change={changeEdition}/>}
           {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
@@ -594,6 +600,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
         </section>
 
+        {aiOpen&&selectedConductor&&<AiConductorDialog key={selectedConductor.id} edition={selectedConductor} target={aiTarget} onClose={()=>setAiOpen(false)} onApplied={async()=>{setAiOpen(false);await loadDetail(selectedId);setNotice("Conducteur IA enregistré en brouillon.");}}/>}
         {formOpen && (mode === "writing" || mode === "timeline") && canEdit && (
           <SequenceDialog onDismiss={dismissForm} busy={saving}>
           <section className="rounded-2xl bg-white p-5 md:p-6">
@@ -625,7 +632,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                       title:!editingId&&(!current.title.trim()||current.title===current.subjectType)?(["Générique","Publicité","Ouverture","Conclusion","Titres","Annonce"].includes(kind)?kind:""):current.title,
                       durationSeconds:String(kinds.find(k=>k[0]===kind)?.[2]??60),
                       speakerIds:kind==="Débat"?current.speakerIds:[],
-                      responsibleMemberId:kind==="Reportage"?current.responsibleMemberId:""
+                      responsibleMemberId:requiresResponsible(kind)?current.responsibleMemberId:""
                     }));
                     setError(null);
                   }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-navy">
@@ -639,7 +646,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 <label className="block space-y-1.5 text-sm font-semibold text-slate-700">Durée (minutes : secondes) *
                   <span className="flex items-center gap-3"><input required aria-label="Minutes" type="number" min={0} max={1440} value={Math.floor(Number(form.durationSeconds)/60)} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.max(0,Math.floor(Number(e.target.value)))*60+Number(f.durationSeconds)%60)}))} className="w-full rounded-lg border p-2.5"/><span>:</span><input required aria-label="Secondes" type="number" min={0} max={59} value={Number(form.durationSeconds)%60} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.floor(Number(f.durationSeconds)/60)*60+Math.min(59,Math.max(0,Math.floor(Number(e.target.value)))))}))} className="w-full rounded-lg border p-2.5"/></span>
                 </label>
-                {(form.subjectType==="Reportage"||form.subjectType==="Débat")&&<AssignmentPicker key={form.subjectType} kind={form.subjectType} staffId={form.responsibleMemberId} speakerIds={form.speakerIds} onStaff={id=>setForm(f=>({...f,responsibleMemberId:id}))} onSpeakers={speakerIds=>setForm(f=>({...f,speakerIds}))} eager/>}
+                {(requiresResponsible(form.subjectType)||form.subjectType==="Débat")&&<AssignmentPicker key={form.subjectType} kind={form.subjectType} staffId={form.responsibleMemberId} speakerIds={form.speakerIds} onStaff={id=>setForm(f=>({...f,responsibleMemberId:id}))} onSpeakers={speakerIds=>setForm(f=>({...f,speakerIds}))} eager/>}
                 {fields.summaryLabel&&<label className="block space-y-1.5 text-sm font-semibold text-slate-700">
                   {fields.summaryLabel} <span className="font-normal text-slate-500">(facultatif)</span>
                   <textarea rows={2} maxLength={1000} value={form.angle} onChange={e=>setForm(f=>({...f,angle:e.target.value}))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal" placeholder={fields.summaryLabel}/>
@@ -660,7 +667,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 </button>
                 <button
                   type="submit"
-                  disabled={saving||form.subjectType==="Reportage"&&!form.responsibleMemberId||form.subjectType==="Débat"&&form.speakerIds.length<2}
+                  disabled={saving||requiresResponsible(form.subjectType)&&!form.responsibleMemberId||form.subjectType==="Débat"&&form.speakerIds.length<2}
                   className="rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {saving ? "Enregistrement…" : editingId ? "Enregistrer" : "Ajouter au conducteur"}

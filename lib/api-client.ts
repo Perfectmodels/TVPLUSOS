@@ -1,7 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import { withTimeout } from "@/lib/async-timeout";
 
-export async function authenticatedRequest(path: string, init: RequestInit = {}) {
+export async function authenticatedRequest(path: string, init: RequestInit & {timeoutMs?:number} = {}) {
   if (!supabase) throw new Error("Supabase n’est pas configuré.");
 
   const { data, error } = await withTimeout(supabase.auth.getSession(), 10000, "La session ne répond pas. Réessayez ou reconnectez-vous.");
@@ -16,9 +16,10 @@ export async function authenticatedRequest(path: string, init: RequestInit = {})
   const relayAbort = () => controller.abort(init.signal?.reason);
   if (init.signal?.aborted) relayAbort();
   init.signal?.addEventListener("abort", relayAbort, { once: true });
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const {timeoutMs=25000,...fetchInit}=init;
+  const timer = setTimeout(() => controller.abort(), Math.min(60000,Math.max(1000,timeoutMs)));
   try {
-  const response = await fetch(path, { ...init, headers, signal: controller.signal, cache: "no-store" });
+  const response = await fetch(path, { ...fetchInit, headers, signal: controller.signal, cache: "no-store" });
   let payload: unknown;
   try {
     payload = await response.json();

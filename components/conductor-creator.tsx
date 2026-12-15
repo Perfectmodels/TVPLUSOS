@@ -1,7 +1,7 @@
 "use client";
 
 import {BlockComposer} from "./block-composer";
-import {validLine,type Line} from "@/lib/rundown";
+import {validLine,requiresResponsible,type Line} from "@/lib/rundown";
 import {useState} from "react";
 import {workDay} from "@/lib/newsroom";
 import {editionName,findShow,timeSlot} from "@/lib/show-catalog";
@@ -63,7 +63,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
       </div>}
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
-      {!metadataOnly&&!existing&&<><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>r.kind==="Reportage"&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage doit avoir un journaliste responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
+      {!metadataOnly&&!existing&&<><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>requiresResponsible(r.kind)&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage et duplex doit avoir un JRI responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
       {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez la date pour créer une autre édition.</p>}
       <div className={styles.preview}>
         <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>
