@@ -37,6 +37,11 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
  if(current.archived_at && b.action!=="restore")return fail("Édition archivée",409);
  if(b.action==="copy"){
   if(!current.show_id||typeof b.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.date)||!Number.isFinite(Date.parse(b.date))||new Date(b.date).toISOString().slice(0,10)!==b.date)return fail("Date ou émission invalide.");
+  if(current.show_id!=="custom"){
+   const show=await client.from("tv_show_catalog").select("archived").eq("id",current.show_id).maybeSingle();
+   if(show.error)return fail("Catalogue indisponible.",503);
+   if(show.data?.archived)return fail("Cette émission est archivée. Réactivez-la dans le catalogue avant de la dupliquer.",409);
+  }
   const {data,error}=await client.rpc("copy_tv_edition",{src:id,airdate:b.date,actor:userId});
   if(error?.code==="23505" && current.show_id!=="custom"){
    const {data:existing}=await client.from("production_conductors").select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text").eq("show_id",current.show_id).eq("air_date",b.date).is("archived_at",null).maybeSingle();

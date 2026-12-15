@@ -41,6 +41,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     { key: "mediatheque", label: "Médiathèque", items: [{ href: "/archives", label: "Archives et droits", module: "archives" }] },
     { key: "collaborateurs", label: "Collaborateurs", items: [
       { href: "/collaborateurs", label: "Gestion du personnel", personnel: true },
+      { href: "/administration/inscriptions", label: "Demandes d’inscription", adminOnly: true },
       { href: "/equipes", label: "Annuaire des équipes", team: true },
       { href: "/pointage", label: "Présences et disponibilités", team: true },
 
@@ -49,6 +50,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
     { key: "systeme", label: "Administration système", items: [
       { href: "/administration/systeme", label: "Configuration et services", adminOnly: true },
+      { href: "/administration/emissions", label: "Catalogue des émissions", adminOnly: true },
       { href: "/administration/recherche", label: "Recherche globale", adminOnly: true },
     ] },
   ];

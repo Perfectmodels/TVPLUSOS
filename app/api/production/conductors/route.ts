@@ -2,7 +2,8 @@ import {responsibleMemberFor,assignmentFilter} from "@/lib/staff-account";
 import {linkNewEdition} from "@/lib/edition-audience";
 import { category, storedTitle, validLine } from "@/lib/rundown";
 import {assignmentError} from "@/lib/sequence-assignments";
-import { SHOWS, editionName } from "@/lib/show-catalog";
+import {readCatalog} from "@/lib/show-catalog-server";
+import { editionName } from "@/lib/show-catalog";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { hasBusinessRole } from "@/lib/types";
@@ -85,8 +86,11 @@ export async function POST(request: Request) {
 
   // Older clients can still submit a plain name and air date.
   if(["showId","start","minutes","subtitle"].some(key=>key in body)){
-    const show=SHOWS.find(s=>s.id===body.showId);
-    const name=body.showId==="custom"?body.name.split(" · ")[0].trim():show?.name;
+    let showNameFromCatalog:string|undefined;
+    if(body.showId!=="custom"){
+      try{const show=(await readCatalog(authorization.client)).find(s=>s.id===body.showId&&!s.archive);showNameFromCatalog=show?.name;}catch{return NextResponse.json({error:"Catalogue indisponible."},{status:503});}
+    }
+    const name=body.showId==="custom"?body.name.split(" · ")[0].trim():showNameFromCatalog;
     if(!name||typeof body.start!=="string"||typeof body.minutes!=="number"||typeof body.subtitle!=="string"||
       body.subtitle.length>80||editionName(name,body.start,body.minutes,body.subtitle)!==body.name){
       return NextResponse.json({error:"Vérifiez l’émission, le créneau et le thème."},{status:400});

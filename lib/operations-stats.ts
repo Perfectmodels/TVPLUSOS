@@ -1,4 +1,4 @@
-import { findShow, normalizeShow, SHOWS } from "./show-catalog";
+import { findShow, normalizeShow, SHOWS, type Show } from "./show-catalog";
 import { cleanTitle, readKind } from "./rundown";
 import type { SubjectType } from "./production";
 
@@ -8,9 +8,9 @@ export type GuestVisit = {id:string;name:string;show_name:string;air_date:string
 export type Reporter = {id:string;nom:string;role_metier:string|null;role_metiers:string[]|null};
 export type WorkItem = {id:string;title:string;assigned_to:string|null;conductor_id:string|null;stage:string;work_date:string;published_at:string|null};
 export type StageEvent = {item_id:string;stage:string;occurred_at:string};
-export type OperationsData = {personnel?:{id:string;nom:string;role:string;fonctions_metier:string[];sujets_historiques:number|null}[];editions:Edition[];sequences:Sequence[];guests:GuestVisit[];reporters:Reporter[];work:WorkItem[];events:StageEvent[];workUnavailable:boolean};
-export const showKey=(name:string)=>findShow(name)?.id ?? "custom-"+normalizeShow(name.split(" · ")[0]);
-export const showLabel=(name:string)=>findShow(name)?.name ?? name.split(" · ")[0];
+export type OperationsData = {shows?:Show[];personnel?:{id:string;nom:string;role:string;fonctions_metier:string[];sujets_historiques:number|null}[];editions:Edition[];sequences:Sequence[];guests:GuestVisit[];reporters:Reporter[];work:WorkItem[];events:StageEvent[];workUnavailable:boolean};
+export const showKey=(name:string,catalog:readonly Show[]=SHOWS)=>findShow(name,catalog)?.id ?? "custom-"+normalizeShow(name.split(" · ")[0]);
+export const showLabel=(name:string,catalog:readonly Show[]=SHOWS)=>findShow(name,catalog)?.name ?? name.split(" · ")[0];
 export function isReport(s:Sequence){return s.subject_type==="reportage"&&readKind(s.title,s.subject_type)==="Reportage";}
 export const responsibleId=(s:Sequence)=>s.responsible_member_id||s.jri_id;
 export function reportTitle(s:Sequence){return cleanTitle(s.title,s.subject_type);}
@@ -22,10 +22,11 @@ export function durationBetween(events:StageEvent[],start:string,end:string){
   return Number.isFinite(d)&&d>=0?Math.round(d/60000):null;
 }
 export function groupOperations(data:OperationsData){
-  const groups=new Map(SHOWS.map(show=>[show.id,{id:show.id,name:show.name,editions:[] as Edition[],sequences:[] as Sequence[],guests:[] as GuestVisit[]}]));
+  const catalog=data.shows??SHOWS;
+  const groups=new Map(catalog.map(show=>[show.id,{id:show.id,name:show.name,editions:[] as Edition[],sequences:[] as Sequence[],guests:[] as GuestVisit[]}]));
   const ensure=(name:string)=>{
-    const id=showKey(name);
-    if(!groups.has(id))groups.set(id,{id,name:showLabel(name),editions:[],sequences:[],guests:[]});
+    const id=showKey(name,catalog);
+    if(!groups.has(id))groups.set(id,{id,name:showLabel(name,catalog),editions:[],sequences:[],guests:[]});
     return groups.get(id)!;
   };
   const editions=new Map(data.editions.map(e=>[e.id,e]));

@@ -7,7 +7,7 @@ export async function GET(request: Request) {
   const [events, subjects, publications] = await Promise.all([
     authorization.client
       .from("editorial_events")
-      .select("id, title, country, status")
+      .select("id, title, country, priority, status")
       .is("archived_at", null)
       .order("updated_at", { ascending: false })
       .limit(200),
