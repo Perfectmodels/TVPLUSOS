@@ -4,7 +4,7 @@ import type { AppRole, RoleKey } from "@/lib/types";
 
 export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation };
 export type NavigationSection = { key: string; label: string; items: NavigationItem[] };
-export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[]): NavigationSection[] {
+export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],denied:readonly ProductionModule[]=[]): NavigationSection[] {
   if (!appRole || appRole === "en_attente") return [];
   const sections: NavigationSection[] = [
     { key: "overview", label: "Vue générale", items: [
@@ -51,12 +51,13 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     { key: "systeme", label: "Administration système", items: [
       { href: "/administration/systeme", label: "Configuration et services", adminOnly: true },
       { href: "/administration/emissions", label: "Catalogue des émissions", adminOnly: true },
+      { href: "/administration/permissions", label: "Permissions personnalisées", adminOnly: true },
       { href: "/administration/recherche", label: "Recherche globale", adminOnly: true },
     ] },
   ];
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module) :
-      item.station ? canAccessGuestStation(appRole, roles, item.station) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
+    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
+      item.station ? canAccessGuestStation(appRole, roles, item.station,denied) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
   ) })).filter((section) => section.items.length > 0);
 }
 

@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { authorizeUser } from "@/lib/admin-api";
+import { authorizeProduction } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
 import { hasBusinessRole } from "@/lib/types";
 
 export async function GET(request: Request) {
-  const authorization = await authorizeUser(request);
+  const authorization = await authorizeProduction(request,"tasks",["editorial","writing","timeline","archives"]);
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente" || (authorization.appRole !== "admin" && !authorization.roleMetiers.length)) {
     return NextResponse.json({ error: "Aucun métier actif n’est associé à ce compte." }, { status: 403 });

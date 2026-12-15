@@ -21,3 +21,15 @@ Branche de travail `maintenance-batch-20261215`. Les déploiements Git Vercel so
 - Formulaire public : /inscription. Limite globale de 25 nouvelles demandes par heure et dédoublonnage des demandes par adresse. Aucune création de compte Auth ni attribution de droits par le public.
 - Validation : /administration/inscriptions. L'administrateur vérifie l'identité et la fonction hors plateforme. Une fiche existante est réutilisée sans modification ; une fiche nouvelle est créée seulement après approbation. L'invitation et la liaison du compte confirmé restent des actions distinctes dans la gestion du personnel.
 - Limites : les permissions personnalisées et l'isolation multi-organisations nécessitent une refonte coordonnée des API, RLS, écrans et tests. Ne pas fusionner le lot si la CI échoue.
+
+## Restrictions individuelles (0045)
+- L’administrateur peut retirer un ou plusieurs des douze accès aux modules par compte actif, avec motif, historique immuable et contrôle de concurrence.
+- Aucun droit supplémentaire n’est accordé : les fonctions métier et les vérifications d’action préexistantes restent nécessaires. Les administrateurs et les comptes en attente ne sont pas modifiables par ce mécanisme.
+- Les contrôles centraux refusent également les routes partagées déclarant un module restreint. Certaines fonctions transversales (tableau de bord, tâches, annuaire) conservent les règles métier propres à leur périmètre ; tester tous les parcours avant production.
+- Nouveau menu Administration système > Permissions personnalisées. Le navigateur ne lit que ses restrictions ; aucune écriture directe depuis le client.
+- Pas de création de nouveaux rôles autonomes ni de séparation multi-tenant à ce stade.
+
+## Critères de passage au multi-organisations et Gateway
+Ne pas activer une deuxième organisation tant que les tables, RPC, fichiers de stockage, canaux Realtime, jetons publics, cron et toutes les API utilisant service_role ne sont pas systématiquement cloisonnés par organisation. Une simple colonne organization_id ou un filtre client ne constitue pas une isolation. Prévoir une base de recette indépendante, un test de fuite croisée et une stratégie de migration/retour arrière. Le périmètre historique de TV+ Afrique doit rester accessible à ses seuls comptes autorisés. 
+Pour Gateway, inventorier les équipements et les protocoles réellement utilisés (régie, prompteur, automation et diffusion). Prévoir des connecteurs nommés par organisation, clés rotatives, opérations en liste blanche, journal d'audit, idempotence, quotas et validation humaine des commandes d'antenne. Aucun connecteur fictif ni commande d'équipement non vérifiée. 
+Le lot 0045 ajoute des restrictions de modules, pas des rôles autonomes ni un cloisonnement multi-organisations. Les API composites sont refusées lorsqu'un de leurs modules liés est explicitement restreint. Les droits de RH, pointage, espaces métier et administration sont distincts de ces restrictions.

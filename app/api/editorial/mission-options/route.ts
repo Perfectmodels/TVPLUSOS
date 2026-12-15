@@ -6,7 +6,7 @@ import {isSubjectType} from "@/lib/production";
 const headers={"Cache-Control":"private,no-store"};
 const fail=(error:string,status=400)=>NextResponse.json({error},{status,headers});
 export async function GET(request:Request){
- const a=await authorizeProduction(request,"editorial");if("response" in a)return a.response;
+ const a=await authorizeProduction(request,"editorial",["tasks","writing","timeline"]);if("response" in a)return a.response;
  if(!canManageEditorial(a.appRole,a.roleMetiers))return fail("Accès réservé à la rédaction en chef.",403);
  const edition=new URL(request.url).searchParams.get("edition");
  if(!edition){

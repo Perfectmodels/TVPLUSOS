@@ -17,7 +17,7 @@ async function collect<T>(query:(from:number,to:number)=>PromiseLike<{data:T[]|n
   throw new Error("Périmètre supérieur à 10 000 lignes : réduisez la période.");
 }
 export async function GET(request:Request){
-  const auth=await authorizeProduction(request,"reports");
+  const auth=await authorizeProduction(request,"reports",["writing","timeline","guests","newsroom"]);
   if("response" in auth)return auth.response;
   const params=new URL(request.url).searchParams;
   const from=params.get("from")??workDay(), to=params.get("to")??from;

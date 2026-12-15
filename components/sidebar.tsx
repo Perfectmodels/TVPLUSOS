@@ -22,7 +22,8 @@ export function Sidebar() {
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [queryTab, setQueryTab] = useState<string | null>(null);
   const drawer = useRef<HTMLElement>(null);
-  const sections = getNavigationSections(appRole, roleMetiers);
+  const denied=useTeamStore(s=>s.deniedModules);
+  const sections = getNavigationSections(appRole, roleMetiers,denied);
   useEffect(() => {
     try { setCollapsed(localStorage.getItem("tvplus:sidebar-collapsed") === "true"); } catch { /* Optional preference. */ }
   }, []);

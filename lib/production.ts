@@ -16,6 +16,8 @@ export const PRODUCTION_MODULES = [
 ] as const;
 
 export type ProductionModule = (typeof PRODUCTION_MODULES)[number];
+export function isProductionModule(v:unknown):v is ProductionModule{return typeof v==="string"&&PRODUCTION_MODULES.some(m=>m===v)}
+export function normalizeDeniedModules(v:unknown):ProductionModule[]{return Array.isArray(v)?[...new Set(v.filter(isProductionModule))]:[];}
 export type GuestStation = "accueil" | "maquillage" | "plateau";
 
 const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
@@ -51,18 +53,20 @@ export function canAccessProductionModule(
   appRole: AppRole | null,
   roleMetier: RoleAssignments,
   module: ProductionModule,
+  denied:readonly ProductionModule[]=[],
 ) {
   if (!appRole || appRole === "en_attente") return false;
-  return appRole === "admin" || MODULE_ROLES[module].some((role) => hasBusinessRole(roleMetier, role));
+  return appRole === "admin" || !denied.includes(module)&&MODULE_ROLES[module].some((role) => hasBusinessRole(roleMetier, role));
 }
 
 export function canAccessGuestStation(
   appRole: AppRole | null,
   roleMetier: RoleAssignments,
   station: GuestStation,
+  denied:readonly ProductionModule[]=[],
 ) {
   if (!appRole || appRole === "en_attente") return false;
-  return appRole === "admin" || STATION_ROLES[station].some((role) => hasBusinessRole(roleMetier, role));
+  return appRole === "admin" || !denied.includes("guests")&&STATION_ROLES[station].some((role) => hasBusinessRole(roleMetier, role));
 }
 
 export function canManageGuests(appRole: AppRole | null, roleMetier: RoleAssignments) {

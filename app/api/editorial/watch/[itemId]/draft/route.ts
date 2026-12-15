@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { authorizeUser } from "@/lib/admin-api";
+import { authorizeProduction } from "@/lib/admin-api";
 import { slugify } from "@/lib/cms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -13,7 +13,7 @@ function authorized(role: string | null, roles: string[]) {
 type Context = { params: { itemId: string } };
 
 async function resolveWatch(request: Request, id: string) {
-  const auth = await authorizeUser(request);
+  const auth = await authorizeProduction(request,["editorial","cms"]);
   if ("response" in auth) return { response: auth.response };
   if (auth.appRole === "en_attente" || !authorized(auth.appRole, auth.roleMetiers)) {
     return { response: NextResponse.json({ error: "Accès réservé à la rédaction." }, { status: 403 }) };

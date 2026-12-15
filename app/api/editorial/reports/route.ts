@@ -14,7 +14,7 @@ function addDays(value: string, amount: number) {
 }
 
 export async function GET(request: Request) {
-  const authorization = await authorizeProduction(request, "reports");
+  const authorization = await authorizeProduction(request, "reports",["editorial","tasks","writing","timeline","digital","archives"]);
   if ("response" in authorization) return authorization.response;
 
   const params = new URL(request.url).searchParams;

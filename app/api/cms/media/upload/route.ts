@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
-import { authorizeUser } from "@/lib/admin-api";
+import { authorizeProduction } from "@/lib/admin-api";
 
 const ACCEPTED: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp" };
 const MAX_BYTES = 8 * 1024 * 1024;
 
 export async function POST(request: Request) {
-  const auth = await authorizeUser(request);
+  const auth = await authorizeProduction(request,"cms");
   if ("response" in auth) return auth.response;
   const allowed = ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"];
   if (auth.appRole === "en_attente" || (auth.appRole !== "admin" && !auth.roleMetiers.some(role => allowed.includes(role)))) {

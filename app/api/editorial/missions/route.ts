@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizeProduction, authorizeUser } from "@/lib/admin-api";
+import { authorizeProduction } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
 import { isEnumValue, MISSION_PRIORITIES, MISSION_STATUSES } from "@/lib/governance";
 import {readKind,requiresResponsible} from "@/lib/rundown";
@@ -17,7 +17,7 @@ function isDateTime(value: unknown) {
 }
 
 export async function POST(request: Request) {
-  const authorization = await authorizeProduction(request, "editorial");
+  const authorization = await authorizeProduction(request, "editorial",["tasks","writing","timeline"]);
   if ("response" in authorization) return authorization.response;
   if (!canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La création et l’affectation de missions sont réservées à la direction éditoriale." }, { status: 403 });
@@ -149,7 +149,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const authorization = await authorizeUser(request);
+  const authorization = await authorizeProduction(request,"tasks");
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente" || (authorization.appRole !== "admin" && !authorization.roleMetiers.length)) {
     return NextResponse.json({ error: "Aucun métier actif n’est associé à ce compte." }, { status: 403 });

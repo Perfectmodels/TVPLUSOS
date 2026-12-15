@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 
 export async function GET(request: Request) {
-  const authorization = await authorizeProduction(request, "archives");
+  const authorization = await authorizeProduction(request, "archives",["editorial","writing","timeline","digital"]);
   if ("response" in authorization) return authorization.response;
   const [events, subjects, publications] = await Promise.all([
     authorization.client

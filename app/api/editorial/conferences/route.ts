@@ -16,7 +16,7 @@ function isIsoTimestamp(value: unknown): value is string {
 }
 
 export async function POST(request: Request) {
-  const authorization = await authorizeProduction(request, "editorial");
+  const authorization = await authorizeProduction(request, "editorial",["tasks"]);
   if ("response" in authorization) return authorization.response;
   if (!canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La planification des conférences est réservée à la direction éditoriale." }, { status: 403 });
@@ -116,7 +116,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const authorization = await authorizeProduction(request, "editorial");
+  const authorization = await authorizeProduction(request, "editorial",["tasks"]);
   if ("response" in authorization) return authorization.response;
   if (!canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La gestion des conférences est réservée à la direction éditoriale." }, { status: 403 });

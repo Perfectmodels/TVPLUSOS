@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizeUser } from "@/lib/admin-api";
+import { authorizeProduction } from "@/lib/admin-api";
 import { isCmsValue, CMS_CONTENT_STATUSES } from "@/lib/cms";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -13,7 +13,7 @@ function canManageCms(role: string | null, roleMetiers: string[]) {
 }
 
 export async function GET(request: Request, { params }: { params: { contentId: string } }) {
-  const authorization = await authorizeUser(request);
+  const authorization = await authorizeProduction(request,"cms");
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
   if (!UUID.test(params.contentId)) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
@@ -42,7 +42,7 @@ export async function GET(request: Request, { params }: { params: { contentId: s
 }
 
 export async function PATCH(request: Request, { params }: { params: { contentId: string } }) {
-  const authorization = await authorizeUser(request);
+  const authorization = await authorizeProduction(request,"cms");
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
   if (!UUID.test(params.contentId)) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
@@ -161,7 +161,7 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
 }
 
 export async function DELETE(request: Request, { params }: { params: { contentId: string } }) {
-  const authorization = await authorizeUser(request);
+  const authorization = await authorizeProduction(request,"cms");
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
   if (!UUID.test(params.contentId)) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });

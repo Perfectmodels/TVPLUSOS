@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { hasBusinessRole, isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import {
+  normalizeDeniedModules,
   canAccessGuestStation,
   canAccessProductionModule,
   type GuestStation,
@@ -14,6 +15,7 @@ export type AdminContext = {
   appRole: AppRole;
   roleMetier: RoleKey | null;
   roleMetiers: RoleKey[];
+  deniedModules: ProductionModule[];
 };
 
 export type Authorization = AdminContext | { response: NextResponse };
@@ -92,8 +94,12 @@ export async function authorizeUser(request: Request): Promise<Authorization> {
     });
 
     const roleMetiers = normalizeRoleMetiers(profile.role_metiers, profile.role_metier);
+    const access=profile.role==="admin"||profile.role==="en_attente"?{data:null,error:null}:await client.from("account_module_restrictions").select("denied_modules").eq("account_id",userData.user.id).maybeSingle();
+    if(access.error)return {response:NextResponse.json({error:"Vérification des restrictions impossible."},{status:503})};
+    const deniedModules=normalizeDeniedModules(access.data?.denied_modules);
     return {
       client,
+      deniedModules,
       userId: userData.user.id,
       appRole: profile.role,
       roleMetier: isRoleKey(profile.role_metier) ? profile.role_metier : roleMetiers[0] ?? null,
@@ -148,13 +154,15 @@ export async function authorizeWorkspace(
 export async function authorizeProduction(
   request: Request,
   module: ProductionModule | readonly ProductionModule[],
+  related: readonly ProductionModule[] = [],
 ): Promise<Authorization> {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization;
   const modules = typeof module === "string" ? [module] : module;
   if (
+    (authorization.appRole!=="admin"&&[...modules,...related].some(candidate=>authorization.deniedModules.includes(candidate))) ||
     !modules.some((candidate) =>
-      canAccessProductionModule(authorization.appRole, authorization.roleMetiers, candidate),
+      canAccessProductionModule(authorization.appRole, authorization.roleMetiers, candidate,authorization.deniedModules),
     )
   ) {
     return {
@@ -173,7 +181,7 @@ export async function authorizeGuestStation(
 ): Promise<Authorization> {
   const authorization = await authorizeUser(request);
   if ("response" in authorization) return authorization;
-  if (!canAccessGuestStation(authorization.appRole, authorization.roleMetiers, station)) {
+  if (!canAccessGuestStation(authorization.appRole, authorization.roleMetiers, station,authorization.deniedModules)) {
     return {
       response: NextResponse.json(
         { error: "Vous n’avez pas accès à ce poste de contrôle." },

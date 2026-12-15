@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { authenticatedRequest } from "@/lib/api-client";
 import { seedMembers } from "./seed";
 import { supabase } from "./supabase";
+import {PRODUCTION_MODULES,normalizeDeniedModules,type ProductionModule} from "./production";
 import { withTimeout } from "./async-timeout";
 import {
   isRoleKey,
@@ -24,6 +25,7 @@ type TeamState = {
   appRole: AppRole | null;
   roleMetier: RoleKey | null;
   roleMetiers: RoleKey[];
+  deniedModules:ProductionModule[];
   userId: string | null;
   nomUtilisateur: string;
   load: () => Promise<void>;
@@ -88,14 +90,14 @@ export const useTeamStore = create<TeamState>((set) => ({
   error: null,
   appRole: null,
   roleMetier: null,
-  roleMetiers: [],
+  roleMetiers: [], deniedModules:[],
   userId: null,
   nomUtilisateur: "",
 
   reset: () => {
     loadGeneration += 1;
     pendingLoad = null;
-    set({ members: [], pointages: {}, appRole: null, roleMetier: null, roleMetiers: [], userId: null, nomUtilisateur: "", loaded: false, error: null });
+    set({ members: [], pointages: {}, appRole: null, roleMetier: null, roleMetiers: [], deniedModules:[], userId: null, nomUtilisateur: "", loaded: false, error: null });
   },
 
   load: () => {
@@ -108,7 +110,7 @@ export const useTeamStore = create<TeamState>((set) => ({
     const { data: auth, error: authError } = await withTimeout(client.auth.getUser(), 12000, "La vérification de session a expiré. Réessayez le chargement.");
     if (authError) throw authError;
     if (!auth.user) {
-      safeSet({ appRole: null, roleMetier: null, roleMetiers: [], userId: null, members: [], pointages: {}, loaded: true });
+      safeSet({ appRole: null, roleMetier: null, roleMetiers: [], deniedModules:[], userId: null, members: [], pointages: {}, loaded: true });
       return;
     }
     const profil = await withTimeout(client
@@ -125,7 +127,14 @@ export const useTeamStore = create<TeamState>((set) => ({
     const roleMetier = isRoleKey(profil.data.role_metier)
       ? profil.data.role_metier
       : roleMetiers[0] ?? null;
+    let deniedModules:ProductionModule[]=[];
+    if(role!=="admin"&&role!=="en_attente"){
+      const permissions=await withTimeout(client.from("account_module_restrictions").select("denied_modules").eq("account_id",auth.user.id).maybeSingle(),12000,"Restrictions indisponibles.");
+      if(permissions.error)throw Error("Vérification des restrictions impossible. Réessayez le chargement.");
+      deniedModules=normalizeDeniedModules(permissions.data?.denied_modules);
+    }
     safeSet({
+      deniedModules,
       appRole: role,
       roleMetier,
       roleMetiers,
@@ -160,7 +169,7 @@ export const useTeamStore = create<TeamState>((set) => ({
       error: null,
     });
     })().catch((cause: unknown) => {
-      safeSet({ loaded: true, error: errorMessage(cause) });
+      safeSet({ loaded: true, deniedModules:[...PRODUCTION_MODULES],error: errorMessage(cause) });
     }).finally(() => { if (generation === loadGeneration) pendingLoad = null; });
     return pendingLoad;
   },
