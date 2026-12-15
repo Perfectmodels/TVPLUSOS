@@ -1,3 +1,4 @@
+import {responsibleMemberFor,assignmentFilter} from "@/lib/staff-account";
 import {linkNewEdition} from "@/lib/edition-audience";
 import { category, storedTitle, validLine } from "@/lib/rundown";
 import {assignmentError} from "@/lib/sequence-assignments";
@@ -41,10 +42,12 @@ export async function GET(request: Request) {
   }else if(canReviewAll && new URL(request.url).searchParams.get("archives")==="1") query=query.eq("workflow_state","archive");
   else query=query.is("archived_at",null);
   if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll) {
+    const member=await responsibleMemberFor(authorization).catch(()=>undefined);
+    if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
     const { data: assignments, error: assignmentError } = await authorization.client
       .from("production_subjects")
       .select("conductor_id")
-      .eq("jri_id", authorization.userId)
+      .or(assignmentFilter(authorization.userId,member))
       .is("archived_at", null);
     if (assignmentError) {
       return NextResponse.json({ error: assignmentError.message }, { status: 500 });

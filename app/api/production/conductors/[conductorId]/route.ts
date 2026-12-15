@@ -1,3 +1,4 @@
+import {responsibleMemberFor,ownsSubject} from "@/lib/staff-account";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { hasBusinessRole } from "@/lib/types";
@@ -62,9 +63,11 @@ export async function GET(
     hasBusinessRole(authorization.roleMetiers, "chef_edition");
   const isReporter = hasBusinessRole(authorization.roleMetiers, "journaliste") ||
     hasBusinessRole(authorization.roleMetiers, "correspondant");
+  const member=isReporter&&!canReviewAll?await responsibleMemberFor(authorization).catch(()=>undefined):null;
+  if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
   const visibleRows =
     isReporter && !canReviewAll
-      ? rows.filter((subject) => subject.jri_id === authorization.userId)
+      ? rows.filter(subject=>ownsSubject(subject,authorization.userId,member))
       : rows;
   if (
     isReporter &&

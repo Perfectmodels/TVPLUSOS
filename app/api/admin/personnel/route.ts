@@ -17,7 +17,10 @@ export async function GET(request:Request){
  if(error)return fail(error.message,500);
  const pending=await a.client.from("journalist_import_registry").select("source_key,fiche").is("member_id",null).limit(200);
  if(pending.error)return fail(pending.error.message,500);
- return NextResponse.json({members:data??[],total:count??data?.length??0,pending:pending.data??[]},{headers:{"Cache-Control":"private,no-store"}});
+ const linked=a.appRole==="admin"?await a.client.from("staff_account_links").select("member_id,account_id").limit(1000):{data:[],error:null};
+ if(linked.error)return fail("Liaisons indisponibles.",503);
+ const links=new Map((linked.data??[]).map(x=>[x.member_id,x.account_id]));
+ return NextResponse.json({members:(data??[]).map(p=>({...p,account_id:links.get(p.id)??null})),total:count??data?.length??0,pending:pending.data??[]},{headers:{"Cache-Control":"private,no-store"}});
 }
 async function write(request:Request,create:boolean){
  const a=await authorize(request);if("response" in a)return a.response;

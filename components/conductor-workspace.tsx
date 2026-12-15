@@ -990,7 +990,7 @@ function TimelineBoard({
                       Invités · {subject.guest_names.length ? subject.guest_names.join(", ") : "Aucun renseigné"}
                     </span>
                   </div>
-                  {isJournalist && subject.jri_id && (
+                  {isJournalist && (subject.jri_id||subject.responsible_member_id) && (
                     <label className="mt-3 block max-w-lg text-xs font-semibold text-slate-600">
                       Angle / retour JRI
                       <input

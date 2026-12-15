@@ -33,6 +33,7 @@ const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
   guests: [
     "directeur_information",
     "redacteur_en_chef",
+    "chef_edition",
     "secretariat",
     "maquilleuse",
     "presentateur",
