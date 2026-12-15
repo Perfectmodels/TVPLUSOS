@@ -5,6 +5,7 @@ import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
 import studioCss from "./antenna-studio.module.css";
 import { PresenterDesk } from "./presenter-desk";
+import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -323,6 +324,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   useEffect(() => {
     void loadDetail(selectedId);
   }, [loadDetail, selectedId]);
+  useNewsroomRealtime(()=>{if(studioId&&selectedId&&!saving)void loadDetail(selectedId)},["production_subjects","production_conductors"]);
 
   const createConductor = async (draft: EditionDraft) => {
     setSaving(true);

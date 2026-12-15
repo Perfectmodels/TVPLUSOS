@@ -12,7 +12,7 @@ export async function GET(request:Request,{params}:{params:{conductorId:string}}
  const {data:edition,error}=await db.from("production_conductors").select("id").eq("id",id).is("archived_at",null).maybeSingle();
  if(error)return NextResponse.json({error:error.message},{status:500});
  if(!edition)return NextResponse.json({error:"Conducteur introuvable."},{status:404});
- const manager=auth.appRole==="admin"||["president_directeur_general","directeur_information","redacteur_en_chef","chef_edition"].some(role=>auth.roleMetiers.includes(role as typeof auth.roleMetiers[number]));
+ const manager=auth.appRole==="admin"||(["president_directeur_general","directeur_information","redacteur_en_chef","chef_edition"] as const).some(role=>hasBusinessRole(auth.roleMetiers,role));
  if(!manager&&(hasBusinessRole(auth.roleMetiers,"journaliste")||hasBusinessRole(auth.roleMetiers,"correspondant"))){
   const assigned=await db.from("production_subjects").select("id").eq("conductor_id",id).eq("jri_id",auth.userId).is("archived_at",null).limit(1);
   if(assigned.error)return NextResponse.json({error:assigned.error.message},{status:500});
