@@ -210,8 +210,9 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
 
   return (
     <div className="min-h-screen bg-slate-100/80">
-      <div className="module-tools">
-        <h1 className="sr-only">{title}</h1>
+      <header className="feature-heading">
+        <div className="feature-copy"><div className="feature-area">Production</div><h1>{title}</h1><p>Repérez les alertes et suivez les équipes et les émissions du jour.</p></div>
+        <div className="module-tools">
         <label className="min-w-0 flex-1 md:max-w-sm">
           <span className="sr-only">Rechercher émissions, sujets, journalistes ou invités</span>
           <input
@@ -228,7 +229,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
           aria-label={`${overview?.alertCount ?? 0} alertes en attente`}
           className="relative rounded-xl p-2.5 text-slate-600 hover:bg-slate-100"
         >
-          <span aria-hidden="true">♧</span>
+          Alertes ({overview?.alertCount ?? 0})
           {!!overview?.alertCount && (
             <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-red-500" />
           )}
@@ -253,6 +254,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
         </div>
       </div>
 
+      </header>
       <main className="space-y-7 p-5 md:p-8">
         <section className="flex flex-wrap items-start justify-between gap-4">
           <div>

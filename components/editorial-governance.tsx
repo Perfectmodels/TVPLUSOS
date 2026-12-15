@@ -274,9 +274,11 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
   return (
     <>
       <PageHeader
-        title="Conférences & missions"
+        eyebrow="Rédaction"
+        title={tab==="missions"?"Missions et affectations":tab==="decisions"?"Décisions éditoriales":"Conférences de rédaction"}
+        description={tab==="missions"?"Répartissez les sujets et suivez les échéances de chaque équipe.":tab==="decisions"?"Retrouvez les arbitrages de la rédaction et les suites à donner.":"Préparez l’ordre du jour et retrouvez les sujets discutés en conférence."}
         actions={<button type="button" onClick={()=>void load()} title="Actualiser" aria-label="Actualiser les conférences et missions" className="rounded-lg border px-2">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>
+          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg> Actualiser
         </button>}
       />
       <div className="space-y-6 p-5 sm:p-8">

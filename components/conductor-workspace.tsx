@@ -517,8 +517,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
     mode === "writing"
       ? "Studio de rédaction"
       : mode === "timeline"
-        ? "Timeline Chef d’Édition"
-        : "Conducteur Présentateur";
+        ? "Pipeline des sujets"
+        : "Présentation et chronométrage";
 
   return (
     <>
@@ -529,7 +529,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
           mode === "writing"
             ? "Un conducteur par émission et par date, avec suivi des sujets jusqu’à la diffusion."
             : mode === "timeline"
-              ? "Ordonnez les séquences du plateau, leurs durées, invités et JRI."
+              ? "Organisez les séquences, ajustez les durées et vérifiez les affectations."
               : "Scripts, timing à l’antenne et préparation des intervenants."
         }
         actions={

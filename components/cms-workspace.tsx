@@ -279,9 +279,9 @@ export function CmsWorkspace() {
   return (
     <>
       <PageHeader
-        eyebrow="TV+A CMS · Contenu structuré et API"
+        eyebrow="Digital · CMS"
         title="Gestionnaire de contenu"
-        description="Modèles de contenu, blocs structurés, workflow de publication, versions et métadonnées SEO. API headless pour diffusion multi-canal."
+        description="Rédigez vos contenus, consultez les versions et préparez la publication."
         actions={<button type="button" onClick={openNewEditor} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3">+ Nouveau contenu</button>}
       />
       <div className="space-y-6 p-5 sm:p-8">

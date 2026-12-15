@@ -89,9 +89,9 @@ export function EditorialWorkspace() {
   return (
     <>
       <PageHeader
-        eyebrow="TV+A OS / Rédaction"
+        eyebrow="Rédaction"
         title="Veille automatique"
-        description="Les informations repérées par les sources configurées arrivent ici en attente de traitement. Cliquez sur une actualité pour ouvrir son brouillon."
+        description="Sélectionnez une actualité pour ouvrir son brouillon et préparer votre article."
         actions={<div className="flex flex-wrap gap-2"><button type="button" onClick={()=>void load(true)} className="aos-chip">Actualiser la liste</button>{canCollect&&<button type="button" disabled={collecting} onClick={()=>void collect()} className="aos-chip">{collecting?"Collecte…":"Collecter maintenant"}</button>}<Link href="/veille/flux" className="aos-chip">Flux & remix IA</Link></div>}
       />
       <div className="space-y-5 p-4 sm:p-8">

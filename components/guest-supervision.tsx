@@ -240,11 +240,11 @@ export function GuestSupervision() {
     <>
       <PageHeader
         eyebrow="Production · intervenants"
-        title="Parcours invité"
+        title="Parcours des intervenants"
         description="Suivez les 9 étapes, de la confirmation jusqu’à la fin de diffusion."
         actions={
           <label className="text-sm font-semibold text-slate-600">
-            <span className="sr-only">Date des invités</span>
+            <span className="mr-2">Date des invités</span>
             <input
               type="date"
               value={date}
