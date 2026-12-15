@@ -60,3 +60,19 @@ export function template(mode:string):Line[]{
     ["Générique","Ouverture","Chronique","Interview","Reportage","Agenda","Conclusion","Générique"];
   return list.map((kind,i)=>({...line(kind),title:kind==="Générique"?(i?"Générique de fin":"Générique de début"):kind==="Débat"?"Partie "+(i===3?1:2):kind}));
 }
+
+// Only request the fields useful for the selected on-air sequence.
+export function sequenceFields(kind:Kind):{titleLabel:string;summaryLabel?:string;scriptLabel?:string}{
+ switch(kind){
+  case "Générique":return {titleLabel:"Nom du générique"};
+  case "Publicité":return {titleLabel:"Intitulé de la coupure publicitaire"};
+  case "Reportage":return {titleLabel:"Titre du reportage",summaryLabel:"Angle du reportage",scriptLabel:"Lancement présentateur"};
+  case "Débat":return {titleLabel:"Thème du débat",summaryLabel:"Points à aborder",scriptLabel:"Introduction et questions"};
+  case "Interview":return {titleLabel:"Sujet de l’interview",summaryLabel:"Angle de l’interview",scriptLabel:"Introduction et questions"};
+  case "Duplex":return {titleLabel:"Sujet du duplex",summaryLabel:"Contexte du duplex",scriptLabel:"Lancement présentateur"};
+  case "Sujet":return {titleLabel:"Titre du sujet",summaryLabel:"Résumé du sujet",scriptLabel:"Lancement présentateur"};
+  case "Chronique":return {titleLabel:"Titre de la chronique",scriptLabel:"Texte de présentation"};
+  case "Ouverture":case "Conclusion":case "Lancement":case "Titres":case "Annonce":case "Alerte info":case "Brève":case "Météo":case "Agenda":return {titleLabel:"Intitulé de la séquence",scriptLabel:"Texte à lire à l’antenne"};
+  default:return {titleLabel:"Intitulé de la séquence",summaryLabel:"Résumé",scriptLabel:"Texte de présentation"};
+ }
+}

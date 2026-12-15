@@ -1,9 +1,8 @@
 "use client";
-import {SpeakerPicker} from "./speaker-picker";
 import {AssignmentPicker} from "./assignment-picker";
 import {SequenceDialog} from "./sequence-dialog";
 
-import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,type Kind } from "@/lib/rundown";
+import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,sequenceFields,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
 import studioCss from "./antenna-studio.module.css";
@@ -15,7 +14,6 @@ import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { findShow, plannedSeconds } from "@/lib/show-catalog";
-import { ShowPicker } from "./show-picker";
 import { ConductorCreator, type EditionDraft } from "./conductor-creator";
 import {
   isSubjectType,
@@ -37,14 +35,6 @@ type Conductor = {
   updated_at: string;
 };
 
-type Journalist = { id: string; nom: string };
-type EditorialEventOption = {
-  id: string;
-  title: string;
-  status: string;
-  priority: string;
-  updated_at: string;
-};
 
 type Subject = {
   id: string;
@@ -127,16 +117,6 @@ function isConductor(value: unknown): value is Conductor {
   );
 }
 
-function isJournalistRecord(value: unknown): value is Journalist {
-  return isRecord(value) && typeof value.id === "string" && typeof value.nom === "string";
-}
-
-function isEditorialEvent(value: unknown): value is EditorialEventOption {
-  return isRecord(value) && typeof value.id === "string" && typeof value.title === "string" &&
-    typeof value.status === "string" && typeof value.priority === "string" &&
-    typeof value.updated_at === "string";
-}
-
 function isSubject(value: unknown): value is Subject {
   return (
     isRecord(value) &&
@@ -187,7 +167,7 @@ function emptySubject(): SubjectForm {
     editorialEventId: "",
     jriId: "",
     responsibleMemberId:"",speakerIds:[],
-    durationSeconds: "180",
+    durationSeconds: "120",
     guestNames: "",
     script: "",
     studioNotes: "",
@@ -235,8 +215,6 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const isRealisator = hasBusinessRole(roleMetiers, "realisateur") && appRole !== "admin";
   const isLiveController = canControlLive(appRole, roleMetiers);
   const [conductors, setConductors] = useState<Conductor[]>([]);
-  const [journalists, setJournalists] = useState<Journalist[]>([]);
-  const [editorialEvents, setEditorialEvents] = useState<EditorialEventOption[]>([]);
   const [selectedId, setSelectedId] = useState(studioId??"");
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
@@ -253,6 +231,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
+  const fields=sequenceFields(form.subjectType);
 
   const loadConductors = useCallback(async () => {
     setError(null);
@@ -270,32 +249,6 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       setLoading(false);
     }
   }, [studioId]);
-
-  const loadJournalists = useCallback(async () => {
-    if (mode !== "writing") return;
-    try {
-      const payload = await authenticatedRequest("/api/production/journalists");
-      if (!isRecord(payload) || !Array.isArray(payload.journalists) || !payload.journalists.every(isJournalistRecord)) {
-        throw new Error("La liste des JRI reçue est invalide.");
-      }
-      setJournalists(payload.journalists as Journalist[]);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les JRI.");
-    }
-  }, [mode]);
-
-  const loadEditorialEvents = useCallback(async () => {
-    if (mode === "presenter") return;
-    try {
-      const payload = await authenticatedRequest("/api/editorial/events");
-      if (!isRecord(payload) || !Array.isArray(payload.events) || !payload.events.every(isEditorialEvent)) {
-        throw new Error("La liste des événements éditoriaux reçue est invalide.");
-      }
-      setEditorialEvents(payload.events as EditorialEventOption[]);
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les événements éditoriaux.");
-    }
-  }, [mode]);
 
   const loadDetail = useCallback(async (id: string) => {
     if (!id) {
@@ -333,9 +286,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   useEffect(() => {
     void loadConductors();
-    void loadJournalists();
-    void loadEditorialEvents();
-  }, [loadConductors, loadJournalists, loadEditorialEvents]);
+  }, [loadConductors]);
 
   useEffect(() => {
     void loadDetail(selectedId);
@@ -382,21 +333,18 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
     setSaving(true);
     setError(null);
     setNotice(null);
+    const previous=editingId?subjects.find(s=>s.id===editingId):undefined;
+    const previousKind=previous?readKind(previous.title,previous.subject_type):null;
+    const kindChanged=previousKind!==null&&previousKind!==form.subjectType;
     const payload = {
       title: storedTitle(form.subjectType,form.title),
-      blockId:form.blockId??null,blockTitle:form.blockTitle??"",
-      angle: form.angle,
-      showName: studioId?(selectedConductor?.name.split(" · ")[0]??form.showName):form.showName,
       subjectType: category(form.subjectType),
-      editorialEventId: form.editorialEventId || null,
-      jriId: form.jriId || null,
-      responsibleMemberId:form.responsibleMemberId||null,
-      speakerIds:form.subjectType==="Débat"?form.speakerIds:[],
       durationSeconds: Number(form.durationSeconds),
-      guestNames: form.guestNames.split(",").map((name) => name.trim()).filter(Boolean),
-      script: form.script,
-      studioNotes: form.studioNotes,
-      cameraSource: form.cameraSource,
+      ...(!editingId?{blockId:form.blockId??null,blockTitle:form.blockTitle??"",showName:selectedConductor?.name.split(" · ")[0]??form.showName,angle:fields.summaryLabel?form.angle:"",script:fields.scriptLabel?form.script:""}:{}),
+      ...(editingId&&fields.summaryLabel?{angle:form.angle}:{}),
+      ...(editingId&&fields.scriptLabel?{script:form.script}:{}),
+      ...(form.subjectType==="Reportage"?{responsibleMemberId:form.responsibleMemberId,...(previous?.responsible_member_id!==form.responsibleMemberId&&previous?.jri_id?{jriId:null}:{})}:kindChanged&&previousKind==="Reportage"?{responsibleMemberId:null,jriId:null}:{}),
+      ...(form.subjectType==="Débat"?{speakerIds:form.speakerIds}:kindChanged&&previousKind==="Débat"?{speakerIds:[],guestNames:[]}:{}),
     };
     try {
       const response = await authenticatedRequest(
@@ -652,7 +600,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             <div className="sticky top-0 z-10 mb-5 flex items-center justify-between gap-3 border-b bg-white py-3">
               <div>
                 <h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">
-                  {editingId ? "Modifier la séquence" : "Ajouter une séquence au conducteur"}
+                  {editingId ? "Modifier la séquence" : "Ajouter une séquence"}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   {selectedConductor?.name} · {selectedConductor?.air_date}
@@ -666,129 +614,43 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 Fermer
               </button>
             </div>
-            <form onSubmit={saveSubject} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-              <label className="space-y-1.5 text-sm font-medium">Bloc / thématique<select className="w-full rounded-lg border p-2" value={form.blockId??""} onChange={e=>{if(e.target.value==="new"){setForm(f=>({...f,blockId:crypto.randomUUID(),blockTitle:"Nouvelle thématique"}));return;}const s=subjects.find(x=>x.block_id===e.target.value);setForm(f=>({...f,blockId:s?.block_id??null,blockTitle:s?.block_title??""}));}}><option value="">Déroulé général</option><option value="new">+ Nouveau bloc</option>{form.blockId&&!subjects.some(s=>s.block_id===form.blockId)&&<option value={form.blockId}>{form.blockTitle||"Nouveau bloc"}</option>}{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><option key={id} value={id}>{title}</option>)}</select></label>
-              {form.blockId&&!subjects.some(s=>s.block_id===form.blockId)&&<label className="space-y-1.5 text-sm font-medium">Nom de la thématique<input required maxLength={120} className="w-full rounded-lg border p-2" value={form.blockTitle??""} onChange={e=>setForm(f=>({...f,blockTitle:e.target.value}))}/></label>}
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Titre de la séquence
-                <input
-                  required
-                  maxLength={180-storedTitle(form.subjectType,"").length}
-                  value={form.title}
-                  onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Titre de la séquence"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Angle
-                <input
-                  maxLength={1000}
-                  value={form.angle}
-                  onChange={(event) => setForm((current) => ({ ...current, angle: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Angle éditorial"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Émission
-                {studioId?<span className="block rounded-lg border p-3">{selectedConductor?.name.split(" · ")[0]}</span>:<ShowPicker compact value={form.showName} onChange={showName=>setForm(current=>({...current,showName}))}/>}
-              </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Type de séquence
-                <select
-                  value={form.subjectType}
-                  onChange={(event) => {
-                    if (isKind(event.target.value)) {
-                      const subjectType = event.target.value;
-                      setForm((current) => ({ ...current, subjectType, durationSeconds:editingId?current.durationSeconds:String(kinds.find(k=>k[0]===subjectType)?.[2]??60), speakerIds:subjectType==="Débat"?current.speakerIds:[], responsibleMemberId:subjectType==="Reportage"?current.responsibleMemberId:"" }));
-                    }
-                  }}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
-                >
-                  {kinds.map(([kind]) => (
-                    <option key={kind} value={kind}>{kind}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Événement éditorial lié
-                <select
-                  value={form.editorialEventId}
-                  onChange={(event) => setForm((current) => ({ ...current, editorialEventId: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
-                >
-                  <option value="">Sujet autonome · aucun événement</option>
-                  {editorialEvents.map((editorialEvent) => (
-                    <option key={editorialEvent.id} value={editorialEvent.id}>
-                      {editorialEvent.title} · {editorialEvent.priority}
-                    </option>
-                  ))}
-                </select>
-                {!editorialEvents.length && <span className="block text-xs font-normal text-slate-500">Aucun événement validé ou actif à rattacher.</span>}
-              </label>
-              {form.subjectType!=="Reportage"&&form.subjectType!=="Débat"&&<label className="space-y-1.5 text-sm font-medium text-slate-700">
-                JRI responsable
-                <select
-                  value={form.jriId}
-                  onChange={(event) => setForm((current) => ({ ...current, jriId: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
-                >
-                  <option value="">À affecter</option>
-                  {journalists.map((journalist) => (
-                    <option key={journalist.id} value={journalist.id}>{journalist.nom}</option>
-                  ))}
-                </select>
-              </label>}
-              <AssignmentPicker kind={form.subjectType} staffId={form.responsibleMemberId} speakerIds={form.speakerIds} onStaff={id=>setForm(f=>({...f,responsibleMemberId:id,jriId:""}))} onSpeakers={speakerIds=>setForm(f=>({...f,speakerIds}))} eager/>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Caméra / source vidéo
-                <input
-                  maxLength={120}
-                  value={form.cameraSource}
-                  onChange={(event) => setForm((current) => ({ ...current, cameraSource: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Caméra 2, duplex LiveU…"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Durée (minutes : secondes)
-                <span className="flex items-center gap-2"><input aria-label="Minutes" type="number" min={0} max={1440} value={Math.floor(Number(form.durationSeconds)/60)} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.max(0,Number(e.target.value))*60+Number(f.durationSeconds)%60)}))} className="w-full rounded-lg border p-2.5"/><span>:</span><input aria-label="Secondes" type="number" min={0} max={59} value={Number(form.durationSeconds)%60} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.floor(Number(f.durationSeconds)/60)*60+Math.min(59,Math.max(0,Number(e.target.value))))}))} className="w-full rounded-lg border p-2.5"/></span>
-              </label>
-              {form.subjectType!=="Débat"&&<><label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
-                Invités / intervenants de la séquence
-                <input
-                  value={form.guestNames}
-                  onChange={(event) => setForm((current) => ({ ...current, guestNames: event.target.value }))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Séparez les noms par une virgule"
-                />
-              </label>
-              <SpeakerPicker value={form.guestNames} onChange={guestNames=>setForm(old=>({...old,guestNames}))}/></>}
-              <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
-                Script présentateur
-                <textarea
-                  rows={3}
-                  maxLength={12000}
-                  value={form.script}
-                  onChange={(event) => setForm((current) => ({ ...current, script: event.target.value }))}
-                  className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Texte à lire à l’antenne"
-                />
-              </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
-                Notes plateau
-                <textarea
-                  rows={2}
-                  maxLength={4000}
-                  value={form.studioNotes}
-                  onChange={(event) => setForm((current) => ({ ...current, studioNotes: event.target.value }))}
-                  className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                  placeholder="Consignes de réalisation, relances et points de vigilance"
-                />
-              </label>
-              {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 md:col-span-2 xl:col-span-3">{error}</p>}
-              <div className="sticky bottom-0 flex justify-end gap-3 border-t bg-white py-3 md:col-span-2 xl:col-span-3">
+            <form onSubmit={saveSubject} className="space-y-4">
+              <fieldset disabled={saving} className="space-y-4">
+                <label className="block space-y-1.5 text-sm font-semibold text-slate-700">
+                  Type de séquence
+                  <select autoFocus value={form.subjectType} onChange={event=>{
+                    const kind=event.target.value;
+                    if(!isKind(kind))return;
+                    setForm(current=>({...current,subjectType:kind,
+                      title:!editingId&&(!current.title.trim()||current.title===current.subjectType)?(["Générique","Publicité","Ouverture","Conclusion","Titres","Annonce"].includes(kind)?kind:""):current.title,
+                      durationSeconds:String(kinds.find(k=>k[0]===kind)?.[2]??60),
+                      speakerIds:kind==="Débat"?current.speakerIds:[],
+                      responsibleMemberId:kind==="Reportage"?current.responsibleMemberId:""
+                    }));
+                    setError(null);
+                  }} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-3 text-base text-navy">
+                    {kinds.map(([kind])=><option key={kind} value={kind}>{kind}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1.5 text-sm font-semibold text-slate-700">
+                  {fields.titleLabel} *
+                  <input required maxLength={180-storedTitle(form.subjectType,"").length} value={form.title} onChange={e=>setForm(f=>({...f,title:e.target.value}))} className="w-full rounded-lg border border-slate-300 px-3 py-3 font-normal" placeholder={fields.titleLabel}/>
+                </label>
+                <label className="block space-y-1.5 text-sm font-semibold text-slate-700">Durée (minutes : secondes) *
+                  <span className="flex items-center gap-3"><input required aria-label="Minutes" type="number" min={0} max={1440} value={Math.floor(Number(form.durationSeconds)/60)} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.max(0,Math.floor(Number(e.target.value)))*60+Number(f.durationSeconds)%60)}))} className="w-full rounded-lg border p-2.5"/><span>:</span><input required aria-label="Secondes" type="number" min={0} max={59} value={Number(form.durationSeconds)%60} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.floor(Number(f.durationSeconds)/60)*60+Math.min(59,Math.max(0,Math.floor(Number(e.target.value)))))}))} className="w-full rounded-lg border p-2.5"/></span>
+                </label>
+                {(form.subjectType==="Reportage"||form.subjectType==="Débat")&&<AssignmentPicker key={form.subjectType} kind={form.subjectType} staffId={form.responsibleMemberId} speakerIds={form.speakerIds} onStaff={id=>setForm(f=>({...f,responsibleMemberId:id}))} onSpeakers={speakerIds=>setForm(f=>({...f,speakerIds}))} eager/>}
+                {fields.summaryLabel&&<label className="block space-y-1.5 text-sm font-semibold text-slate-700">
+                  {fields.summaryLabel} <span className="font-normal text-slate-500">(facultatif)</span>
+                  <textarea rows={2} maxLength={1000} value={form.angle} onChange={e=>setForm(f=>({...f,angle:e.target.value}))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal" placeholder={fields.summaryLabel}/>
+                </label>}
+                {fields.scriptLabel&&<label className="block space-y-1.5 text-sm font-semibold text-slate-700">
+                  {fields.scriptLabel} <span className="font-normal text-slate-500">(facultatif)</span>
+                  <textarea rows={3} maxLength={12000} value={form.script} onChange={e=>setForm(f=>({...f,script:e.target.value}))} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal" placeholder="Texte à lire à l’antenne…"/>
+                </label>}
+              </fieldset>
+              {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 ">{error}</p>}
+              <div className="sticky bottom-0 flex justify-end gap-3 border-t bg-white py-3">
                 <button
                   type="button"
                   onClick={dismissForm}
@@ -876,9 +738,9 @@ function StudioRundown({subjects,clock,canEdit,saving,onEdit,onNew,onArchive,onM
   const group=groups.find(g=>g.key===selected)??groups[0];
   let offset=0;const slots=new Map(ordered.map(s=>{const time=at(clock,offset);offset+=s.duration_seconds;return [s.id,time] as const}));
   return <section className={studioCss.editor}>
-    <aside className={studioCss.blocks}><p className={studioCss.kicker}>PLAN DE L’ÉDITION</p><h2>Thématiques</h2>{groups.map((g,i)=><button type="button" key={g.key+"-"+i} aria-pressed={group===g} onClick={()=>setSelected(g.key)}><span>{String(i+1).padStart(2,"0")}</span><div><b>{g.title}</b><small>{g.rows.length} séquence(s) · {formatTime(g.rows.reduce((n,s)=>n+s.duration_seconds,0))}</small></div></button>)}{canEdit&&<button type="button" onClick={()=>onNew()}>+ Ajouter une séquence / thématique</button>}</aside>
+    <aside className={studioCss.blocks}><p className={studioCss.kicker}>PLAN DE L’ÉDITION</p><h2>Thématiques</h2>{groups.map((g,i)=><button type="button" key={g.key+"-"+i} aria-pressed={group===g} onClick={()=>setSelected(g.key)}><span>{String(i+1).padStart(2,"0")}</span><div><b>{g.title}</b><small>{g.rows.length} séquence(s) · {formatTime(g.rows.reduce((n,s)=>n+s.duration_seconds,0))}</small></div></button>)}{canEdit&&<button type="button" onClick={()=>onNew()}>+ Ajouter une séquence</button>}</aside>
     <div className={studioCss.editorContent}><div className={studioCss.toolbar}><div><p className={studioCss.kicker}>RÉDACTION DU CONDUCTEUR</p><h2>{group?.title??"Préparer l’édition"}</h2></div>{canEdit&&<button className={studioCss.primary} onClick={()=>onNew(group?.rows[0])}>+ Séquence</button>}</div>
-    {!group&&<p className="py-10 text-center text-slate-500">Créez votre premier bloc ou ajoutez une séquence au déroulé général.</p>}
+    {!group&&<p className="py-10 text-center text-slate-500">Ajoutez votre première séquence au conducteur.</p>}
     {group?.rows.map(s=>{const i=ordered.findIndex(x=>x.id===s.id);return <article key={s.id} className={studioCss.editorRow}><div className={studioCss.editorTime}>{slots.get(s.id)}<small>{formatTime(s.duration_seconds)}</small></div><div><small>{readKind(s.title,s.subject_type)} · {SUBJECT_WORKFLOW.find(x=>x.value===s.workflow_state)?.label}</small><h3>{cleanTitle(s.title,s.subject_type)}</h3><p>{[s.jri_name,s.camera_source,...s.guest_names].filter(Boolean).join(" · ")||"Équipe / source à renseigner"}</p>{s.script&&<details><summary>Script présentateur</summary><p className="whitespace-pre-wrap">{s.script}</p></details>}{s.studio_notes&&<details><summary>Consignes régie</summary><p className="whitespace-pre-wrap">{s.studio_notes}</p></details>}</div>{canEdit&&<div className={studioCss.editorActions}><button disabled={saving||i===0} onClick={()=>onMove(s,-1)} aria-label="Monter la séquence">↑</button><button disabled={saving||i===ordered.length-1} onClick={()=>onMove(s,1)} aria-label="Descendre la séquence">↓</button><button onClick={()=>onEdit(s)}>Modifier</button><button disabled={saving} onClick={()=>onArchive(s)}>Archiver</button></div>}</article>})}
     </div>
   </section>;

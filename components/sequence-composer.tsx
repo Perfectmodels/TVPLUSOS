@@ -1,8 +1,7 @@
 "use client";
-import {SpeakerPicker} from "./speaker-picker";
 
 import {useState} from "react";
-import {at,elapsed,isKind,kinds,line,template,type Line} from "@/lib/rundown";
+import {at,elapsed,isKind,kinds,line,template,sequenceFields,type Line} from "@/lib/rundown";
 import css from "./sequence-composer.module.css";
 import {AssignmentPicker} from "./assignment-picker";
 
@@ -40,6 +39,7 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
       {undo&&<button type="button" onClick={()=>{update(undo);remember(null);expand(-1)}}>Annuler la dernière opération</button>}
     </div>
     {rows.map((r,i)=>{
+      const fields=sequenceFields(r.kind);
       const begin=elapsedTime;
       elapsedTime+=r.seconds;
       return <div className={css.row} key={i} onDragOver={e=>{if(drag>=0)e.preventDefault()}}
@@ -67,11 +67,8 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
         {(!r.seconds||r.seconds>86400)&&<small className={css.over}>Durée attendue entre 1 seconde et 24 heures.</small>}
         {(r.kind==="Reportage"||r.kind==="Débat")&&<AssignmentPicker key={i+"-"+r.kind} kind={r.kind} staffId={r.responsibleMemberId??""} speakerIds={r.speakerIds??[]} onStaff={responsibleMemberId=>change(i,{responsibleMemberId})} onSpeakers={speakerIds=>change(i,{speakerIds})}/>}
         {expanded===i&&<div className={css.details}>
-          <SpeakerPicker value={r.guests} onChange={guests=>change(i,{guests})}/>
-          {r.kind!=="Débat"&&<label>Intervenants séparés par des virgules<input maxLength={500} value={r.guests} onChange={e=>change(i,{guests:e.target.value})}/></label>}
-          <label>Résumé ou angle<input maxLength={1000} value={r.summary} onChange={e=>change(i,{summary:e.target.value})}/></label>
-          <label>Texte antenne<textarea maxLength={12000} value={r.script} onChange={e=>change(i,{script:e.target.value})}/></label>
-          <label>Consignes régie<textarea maxLength={4000} value={r.notes} onChange={e=>change(i,{notes:e.target.value})}/></label>
+          {fields.summaryLabel&&<label>{fields.summaryLabel}<input maxLength={1000} value={r.summary} onChange={e=>change(i,{summary:e.target.value})}/></label>}
+          {fields.scriptLabel&&<label>{fields.scriptLabel}<textarea maxLength={12000} value={r.script} onChange={e=>change(i,{script:e.target.value})}/></label>}
           <button type="button" disabled={rows.length>=100} onClick={()=>replace([...rows.slice(0,i+1),line("Reportage"),...rows.slice(i+1)])}>Insérer après</button>
           <button type="button" disabled={rows.length>=100} onClick={()=>replace([...rows.slice(0,i+1),{...r},...rows.slice(i+1)])}>Dupliquer</button>
         </div>}
