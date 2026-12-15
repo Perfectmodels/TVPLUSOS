@@ -171,13 +171,13 @@ export function GuestSupervision() {
   };
 
   const sendSms = async (guest: Guest) => {
-    if(savingId||!window.confirm("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais Vonage peuvent s’appliquer."))return;
+    if(savingId||!window.confirm("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais peuvent s’appliquer selon le forfait SMS."))return;
     setSavingId(guest.id);setError(null);setNotice(null);
     try{
       await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/sms",{method:"POST",body:JSON.stringify({confirm:true})});
       await loadGuests();
-      setNotice("SMS accepté par Vonage. La livraison et la confirmation de l’invité restent à vérifier.");
-    }catch(e){await loadGuests();setError(e instanceof Error?e.message:"Envoi non confirmé. Vérifiez Vonage avant de réessayer.");}
+      setNotice("SMS accepté par le service SMS. La livraison et la confirmation de l’invité restent à vérifier.");
+    }catch(e){await loadGuests();setError(e instanceof Error?e.message:"Envoi non confirmé. Vérifiez le service SMS avant de réessayer.");}
     finally{setSavingId(null)}
   };
 
