@@ -770,13 +770,16 @@ main, section, article, aside, form {
  @media(max-width:640px){.aos .module-tools{justify-content:flex-start}.aos .module-tools>button,.aos .module-tools>a{flex:1 1 auto}}
 }
 
-/* TV+ AOS — décor de l’espace de travail */
-@media screen {
- .aos #contenu-principal {
-   --eye-veil: 82%;
-   background:linear-gradient(rgb(243 247 253 / var(--eye-veil)),rgb(243 247 253 / var(--eye-veil))),url("/images/tvplus-eye.webp") center center / cover no-repeat fixed,#eff4fc;
- }
- @media(max-width:767px){
-   .aos #contenu-principal{--eye-veil:87%;background-attachment:scroll,scroll;background-size:100% 100%,auto 100svh;background-position:center,center top;background-repeat:no-repeat,repeat-y}
- }
+
+@media screen{
+ .aos::before{display:none}
+ .aos{background:#f3f7fd}
+ .aos #contenu-principal{background:transparent}
+ .aos-motion-eye{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;opacity:.18;z-index:-1}
+ .aos .desk-camera{border-radius:0;background:none;box-shadow:none;aspect-ratio:16/10;max-width:290px;right:3%;pointer-events:none}
+ .aos .desk-camera:after{display:none}
+ .desk-eye-film{display:block;width:100%;height:100%;object-fit:cover;mask-image:radial-gradient(ellipse closest-side,#000 36%,transparent 100%);-webkit-mask-image:radial-gradient(ellipse closest-side,#000 36%,transparent 100%)}
+ @media(max-width:767px){.aos-motion-eye{opacity:.13}}
+ @media(prefers-reduced-motion:reduce){.aos-motion-eye,.desk-eye-film{display:none}.aos::before{content:"";display:block;background:url('/images/tvplus-eye.webp') center/cover;opacity:.16}.aos .desk-camera{background:url('/images/tvplus-eye.webp') center/cover;mask-image:radial-gradient(ellipse closest-side,black 36%,transparent)}}
 }
+@media print{.aos-motion-eye,.desk-eye-film{display:none}}

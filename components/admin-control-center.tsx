@@ -2,7 +2,7 @@
 
 import { EditorialTrend } from "./editorial-trend";
 import { BroadcastBoard } from "./broadcast-board";
-import { OpticalIris } from "./optical-iris";
+
 import { AnimatedCount } from "./animated-count";
 import Link from "next/link";
 import { useCallback, useEffect, useState, useRef, type FormEvent } from "react";
@@ -65,7 +65,7 @@ export function AdminControlCenter() {
     </header>
     <div className="desk-top">
       <section className="desk-hero">
-        <div className="desk-camera" aria-hidden="true"><div><OpticalIris compact/></div></div>
+        <div className="desk-camera" aria-hidden="true"><video aria-hidden="true" className="desk-eye-film" autoPlay muted loop playsInline preload="auto" poster="/images/tvplus-eye.webp" src="/media/tvplus-eye.mp4" /></div>
         <small>TV+ Afrique · Régie éditoriale</small>
         <h2>Vue générale</h2>
         <div className="desk-stats">{metrics.slice(0,2).map(m=><Link href={m.href} key={m.filter} title={m.hint}>{m.label}<strong>{loading?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}</div>
