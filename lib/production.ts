@@ -29,7 +29,7 @@ const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
   tasks: ROLE_KEYS,
   writing: ["directeur_information", "redacteur_en_chef", "chef_edition"],
   timeline: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "realisateur"],
-  presenter: ["redacteur_en_chef", "chef_edition", "presentateur", "realisateur"],
+  presenter: ["directeur_information", "redacteur_en_chef", "chef_edition", "presentateur", "realisateur"],
   guests: [
     "directeur_information",
     "redacteur_en_chef",

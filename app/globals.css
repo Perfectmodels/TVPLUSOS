@@ -758,3 +758,6 @@ main, section, article, aside, form {
   .aos main :is(input,select,textarea){font-size:1rem}
   .aos main .motion-card{padding:1rem}
 }
+
+/* Dedicated conductor studio header */
+.aos-studio-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:18px;margin:22px 26px 0;padding:26px 30px;border-radius:22px;background:radial-gradient(ellipse at 86% 15%,#2265a0,transparent 65%),linear-gradient(140deg,#071b34,#153957);color:white;box-shadow:0 12px 34px #0c28472b}.aos-studio-head h1{font-size:clamp(24px,3vw,36px);font-weight:750}.aos-studio-head small{letter-spacing:.16em;color:#a6d8ff;font-size:11px}.aos-studio-head p{color:#c1d8ed;font-size:13px}.aos-studio-actions{display:flex;gap:9px;flex-wrap:wrap}.aos-studio-actions :is(a,button){border:1px solid #7398b9;padding:10px 14px;border-radius:10px;font-size:13px;font-weight:650;color:white;background:#153d62}.aos-studio-actions .aos-studio-live{background:#1278dd;border-color:#53a2ef}.aos-studio-actions button:disabled{opacity:.5}@media(max-width:640px){.aos-studio-head{margin:12px;padding:18px}}

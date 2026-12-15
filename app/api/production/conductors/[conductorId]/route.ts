@@ -110,6 +110,7 @@ export async function GET(
 
   return NextResponse.json({
     conductor,
+    serverNow:Date.now(),
     subjects: visibleRows.map((subject) => ({
       ...subject,
       jri_name: subject.jri_id ? namesById.get(subject.jri_id) ?? null : null,

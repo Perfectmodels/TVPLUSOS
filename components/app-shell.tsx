@@ -3,6 +3,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { BrandLoader } from "@/components/brand-loader";
+import { BreakingAlert } from "@/components/breaking-alert";
+import { canAccessProductionModule } from "@/lib/production";
 import { Sidebar } from "@/components/sidebar";
 import { supabase } from "@/lib/supabase";
 import { useTeamStore } from "@/lib/store";
@@ -15,6 +17,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   const error = useTeamStore((s) => s.error);
   const appRole = useTeamStore((s) => s.appRole);
   const loaded = useTeamStore((s) => s.loaded);
+  const roles=useTeamStore(s=>s.roleMetiers);
+  const userId=useTeamStore(s=>s.userId);
   const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
   const [initializationError, setInitializationError] = useState<string | null>(null);
   const isPublicPage = pathname === "/" || pathname === "/login";
@@ -124,6 +128,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
       <Sidebar />
+      {userId&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(appRole,roles,m))&&<BreakingAlert key={userId} userId={userId}/> }
       <main id="contenu-principal" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 overflow-x-clip md:min-h-screen">
         {(initializationError || error) && (
           <div className="break-anywhere border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:px-8">

@@ -1,0 +1,57 @@
+"use client";
+import Link from "next/link";
+import {useCallback,useEffect,useRef,useState} from "react";
+import {authenticatedRequest} from "@/lib/api-client";
+import {useNewsroomRealtime} from "@/lib/use-newsroom-realtime";
+import {useTeamStore} from "@/lib/store";
+import {canControlLive,type SubjectType} from "@/lib/production";
+import {cleanTitle,readKind,at} from "@/lib/rundown";
+import {plannedSeconds} from "@/lib/show-catalog";
+import {OpticalIris} from "./optical-iris";
+import css from "./antenna-studio.module.css";
+type Edition={id:string;name:string;air_date:string};
+type Sequence={id:string;title:string;subject_type:SubjectType;block_title?:string;position:number;duration_seconds:number;live_state:"en_attente"|"pret"|"antenne"|"termine"|"saute";actual_started_at:string|null;actual_duration_seconds:number|null;presenter_ready:boolean;workflow_state:string;script:string;studio_notes:string;camera_source:string;jri_name:string|null;guest_names:string[]};
+type Detail={conductor:Edition;subjects:Sequence[];serverNow?:number};
+const format=(s:number)=>[Math.floor(Math.abs(s)/3600),Math.floor(Math.abs(s)/60)%60,Math.floor(Math.abs(s))%60].map(n=>String(n).padStart(2,"0")).join(":");
+const label={en_attente:"À préparer",pret:"Prêt",antenne:"En direct",termine:"Diffusé",saute:"Sauté"};
+export function LiveControlRoom(){
+ const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers);
+ const control=canControlLive(appRole,roles);
+ const [editions,setEditions]=useState<Edition[]>([]),[id,setId]=useState(""),[detail,setDetail]=useState<Detail|null>(null),[clock,setClock]=useState(Date.now()),[offset,setOffset]=useState(0),[error,setError]=useState(""),[busy,setBusy]=useState(false),[stale,setStale]=useState(false);
+ const requestId=useRef(0),running=useRef(false),root=useRef<HTMLDivElement>(null);
+ useEffect(()=>{let active=true;void authenticatedRequest("/api/production/conductors").then(v=>{if(!active)return;const rows=(v as {conductors:Edition[]}).conductors;setEditions(rows);const requested=new URLSearchParams(window.location.search).get("edition");setId(requested||rows[0]?.id||"")}).catch(e=>{if(active)setError(e.message)});return()=>{active=false}},[]);
+ const load=useCallback(async()=>{if(!id)return;const version=++requestId.current;const start=Date.now();try{const result=await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(id)) as Detail;if(version!==requestId.current)return;setDetail(result);if(typeof result.serverNow==="number")setOffset(result.serverNow-(start+Date.now())/2);setStale(false);}catch(e){if(version!==requestId.current)return;setStale(true);setError(e instanceof Error?e.message:"Synchronisation indisponible.");}},[id]);
+ useEffect(()=>{setDetail(null);setError("");void load();const timer=setInterval(()=>{if(!document.hidden&&!running.current)void load()},30000);const focus=()=>void load();window.addEventListener("focus",focus);return()=>{++requestId.current;clearInterval(timer);window.removeEventListener("focus",focus)}},[load]);
+ useNewsroomRealtime(()=>{if(!running.current)void load()},["production_subjects","production_conductors"]);
+ useEffect(()=>{const timer=setInterval(()=>setClock(Date.now()),250);return()=>clearInterval(timer)},[]);
+ const currentDetail=detail?.conductor.id===id?detail:null;
+ const rows=currentDetail?[...currentDetail.subjects].sort((a,b)=>a.position-b.position):[];
+ const current=rows.find(r=>r.live_state==="antenne");
+ const next=rows.find(r=>(r.live_state==="pret"||r.live_state==="en_attente")&&(!current||r.position>current.position));
+ const elapsed=current?.actual_started_at?Math.max(0,Math.floor((clock+offset-Date.parse(current.actual_started_at))/1000)):0;
+ const remaining=current?current.duration_seconds-elapsed:0;
+ const total=rows.reduce((n,r)=>n+r.duration_seconds,0),done=rows.filter(r=>r.live_state==="termine"||r.live_state==="saute").length;
+ const real=rows.reduce((n,r)=>n+(r.actual_duration_seconds??0),0)+elapsed;
+ const disabled=busy||stale||!control;
+ async function action(path:string,payload:object){if(running.current||disabled)return;running.current=true;setBusy(true);setError("");++requestId.current;try{await authenticatedRequest(path,{method:"POST",body:JSON.stringify(payload)});await load()}catch(e){setError(e instanceof Error?e.message:"Action non confirmée.");await load()}finally{running.current=false;setBusy(false)}}
+ function single(s:Sequence,actionName:string){void action("/api/production/live",{conductorId:id,subjectId:s.id,action:actionName})}
+ function take(){if(!next||next.live_state!=="pret")return;void action("/api/production/live/take",{conductorId:id,currentId:current?.id??null,nextId:next.id})}
+ const title=current?cleanTitle(current.title,current.subject_type):next?cleanTitle(next.title,next.subject_type):"Conducteur terminé";
+ let position=0;
+ return <div ref={root} className={css.room}>
+ <header className={css.roomHeader}><div className={css.brand}><div className={css.eye}><OpticalIris compact/></div><div><p className={css.kicker}>TV+ AOS / ANTENNE</p><h1>Régie en direct</h1></div></div><div className={css.roomActions}><span className={stale?css.offline:css.online}>{stale?"Synchronisation interrompue":"Suivi serveur"}</span><span className={css.wallClock}>{new Date(clock+offset).toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville"})}</span><button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void root.current?.requestFullscreen?.().catch(()=>{})}}>Plein écran</button></div></header>
+ <div className={css.roomSelect}><select aria-label="Édition en régie" value={id} disabled={busy} onChange={e=>setId(e.target.value)}>{id&&!editions.some(e=>e.id===id)&&<option value={id}>Édition sélectionnée</option>}{editions.map(e=><option key={e.id} value={e.id}>{e.air_date} · {e.name}</option>)}</select><button onClick={()=>void load()}>Resynchroniser</button>{id&&<Link href={"/production/conducteurs/"+id}>Studio rédaction</Link>}</div>
+ {error&&<p className={css.error} role="alert">{error}</p>}
+ {!control&&<p className={css.muted}>Mode consultation : seuls les responsables habilités contrôlent le direct.</p>}
+ <div className={css.metrics}><div><small>Séquences traitées</small><strong>{done}<em> / {rows.length}</em></strong></div><div><small>Durée programmée</small><strong>{format(total)}</strong></div><div><small>Durée réelle des séquences</small><strong>{format(real)}</strong></div><div><small>Créneau prévu</small><strong>{currentDetail?format(plannedSeconds(currentDetail.conductor.name)??total):"—"}</strong></div></div>
+ <div className={css.controlGrid}><section className={css.monitor}><div className={css.monitorTop}><span className={current?css.onAir:css.standby}>{current&&<i className={css.redDot}/>} {current?"À L’ANTENNE":"EN ATTENTE DU TOP"}</span><span>PGM / {current?readKind(current.title,current.subject_type):"Standby"}</span></div>
+ <h2>{title}</h2><p>{current?.block_title??next?.block_title??"Déroulé de l’édition"}</p>
+ <div className={current&&remaining<=0?css.overtime:current&&remaining<=10?css.finalSeconds:css.countdown}>{current?(remaining<0?"+":"")+format(remaining):next?format(next.duration_seconds):"00:00:00"}</div><p className={css.timerLabel}>{current?(remaining<0?"DÉPASSEMENT":"TEMPS RESTANT"):"DURÉE PRÉVUE"}</p>
+ <div className={css.progress}><i style={{width:(current?Math.min(100,elapsed/Math.max(1,current.duration_seconds)*100):0)+"%"}}/></div><div className={css.monitorBottom}><span>Écoulé {format(elapsed)}</span><span>Prévu {format(current?.duration_seconds??next?.duration_seconds??0)}</span></div>
+ <div className={css.liveButtons}>{control&&<><button className={css.take} disabled={disabled||!next||next.live_state!=="pret"} onClick={take}>{current?"Top séquence suivante":"Lancer le conducteur"}</button>{current&&<button className={css.stop} disabled={disabled} onClick={()=>{if(window.confirm("Terminer la séquence en cours ?"))single(current,"terminer")}}>Terminer</button>}{next&&next.live_state==="en_attente"&&<button disabled={disabled||!next.presenter_ready||!["livre","diffuse"].includes(next.workflow_state)} onClick={()=>single(next,"pret")}>Marquer la suivante prête</button>}</>}</div>
+ {next&&next.live_state!=="pret"&&<p className={css.muted}>La prochaine séquence doit être livrée et validée par le présentateur avant le top.</p>}
+ </section><section className={css.preview}><p className={css.kicker}>PVW / SÉQUENCE SUIVANTE</p><h2>{next?cleanTitle(next.title,next.subject_type):"Fin du conducteur"}</h2><strong>{next?format(next.duration_seconds):"—"}</strong><p>{next?.camera_source||"Source vidéo non renseignée"}</p><hr/><p className={css.kicker}>CONSIGNES RÉGIE</p><p className={css.notes}>{current?.studio_notes||"Aucune consigne pour la séquence active."}</p><p className={css.kicker}>SCRIPT PRÉSENTATEUR</p><p className={css.notes}>{current?.script||"Aucun script pour la séquence active."}</p></section></div>
+ <section className={css.rundown}><div className={css.toolbar}><h2>Conducteur antenne</h2><span>{done} / {rows.length} séquences</span></div>{!rows.length&&<p className={css.muted}>Aucune séquence disponible pour cette édition.</p>}
+ {rows.map((r,i)=>{const start=position;position+=r.duration_seconds;const active=r.id===current?.id;return <article key={r.id} className={css.sequence+" "+(active?css.activeSequence:"")} aria-current={active?"step":undefined}><span className={css.index}>{String(i+1).padStart(2,"0")}</span><span className={css.sequenceTime}>{at(currentDetail?.conductor.name.split(" · ")[1]?.slice(0,5)??"",start)}</span><div><small>{r.block_title||"Déroulé général"} · {readKind(r.title,r.subject_type)}</small><h3>{cleanTitle(r.title,r.subject_type)}</h3><small>{[r.jri_name,r.camera_source].filter(Boolean).join(" · ")}</small></div><span className={css.sequenceTime}>{active?(remaining<0?"+":"")+format(remaining):format(r.duration_seconds)}</span><span className={active?css.onAir:css.status}>{label[r.live_state]}</span>{control&&r.live_state==="en_attente"&&<button disabled={disabled||!r.presenter_ready||!["livre","diffuse"].includes(r.workflow_state)} onClick={()=>single(r,"pret")}>Prêt</button>}</article>})}</section>
+ </div>
+}
