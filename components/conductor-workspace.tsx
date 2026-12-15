@@ -521,7 +521,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}{canEdit&&<EditionQR key={studioId} id={studioId}/>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}{canEdit&&selectedConductor&&<EditionQR key={studioId} id={studioId}/>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -601,7 +601,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
         </section>
 
-        {aiOpen&&selectedConductor&&<AiConductorDialog separate={subjects.length>0} key={selectedConductor.id} edition={selectedConductor} target={aiTarget} onClose={()=>setAiOpen(false)} onApplied={async()=>{setAiOpen(false);await loadDetail(selectedId);setNotice("Conducteur IA enregistré en brouillon.");}}/>}
+        {aiOpen&&selectedConductor&&<AiConductorDialog separate={subjects.length>0} key={"ai-"+selectedConductor.id} edition={selectedConductor} target={aiTarget} onClose={()=>setAiOpen(false)} onApplied={async()=>{setAiOpen(false);await loadDetail(selectedId);setNotice("Conducteur IA enregistré en brouillon.");}}/>}
         {formOpen && (mode === "writing" || mode === "timeline") && canEdit && (
           <SequenceDialog onDismiss={dismissForm} busy={saving}>
           <section className="rounded-2xl bg-white p-5 md:p-6">
