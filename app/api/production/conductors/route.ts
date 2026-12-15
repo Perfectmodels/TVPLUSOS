@@ -34,7 +34,10 @@ export async function GET(request: Request) {
     hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
     hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
     hasBusinessRole(authorization.roleMetiers, "chef_edition");
-  if(canReviewAll && new URL(request.url).searchParams.get("archives")==="1") query=query.eq("workflow_state","archive");
+  if(new URL(request.url).searchParams.get("trash")==="1"){
+    if(!canReviewAll)return NextResponse.json({error:"Accès réservé aux responsables."},{status:403});
+    query=query.not("archived_at","is",null).neq("workflow_state","archive");
+  }else if(canReviewAll && new URL(request.url).searchParams.get("archives")==="1") query=query.eq("workflow_state","archive");
   else query=query.is("archived_at",null);
   if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll) {
     const { data: assignments, error: assignmentError } = await authorization.client
@@ -54,7 +57,7 @@ export async function GET(request: Request) {
   const { data, error } = await query;
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ conductors: data ?? [] });
+  return NextResponse.json({ conductors: data ?? [], canDelete:canReviewAll });
 }
 
 export async function POST(request: Request) {

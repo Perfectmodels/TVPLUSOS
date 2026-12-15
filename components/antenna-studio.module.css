@@ -28,3 +28,5 @@
 .library .secondary:hover,.commands summary:hover{background:#dfebfb}
 @media(min-width:1350px){.dayGroup .edition{grid-template-columns:minmax(210px,1fr) auto minmax(0,1.6fr)}.edition .commands{grid-column:auto;justify-content:flex-end}}
 @media(max-width:640px){.library .hero .primary,.commands>*{width:100%}.library .toolbar h2{width:100%}.dayGroup .edition{grid-template-columns:minmax(0,1fr)}.state{justify-self:start}.library .hero{padding:18px}}
+
+.commands .remove{min-height:44px;padding:9px 14px;border:1px solid #e7a3aa;border-radius:10px;color:#aa1429;background:#fff5f6;font-size:14px;font-weight:700}.commands .remove:hover{background:#a31328;color:white}

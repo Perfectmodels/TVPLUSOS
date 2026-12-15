@@ -1,3 +1,4 @@
+import {hasBusinessRole} from "@/lib/types";
 import {NextResponse} from "next/server";
 import {assignmentError} from "@/lib/sequence-assignments";
 import {authorizeProduction} from "@/lib/admin-api";
@@ -16,6 +17,22 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
  if(!uuid.test(id)||!b||typeof b.action!=="string")return fail("Requête invalide");
  const {data:current,error:read}=await client.from("production_conductors").select("show_id,workflow_state,archived_at,updated_at").eq("id",id).maybeSingle();
  if(read||!current)return fail("Édition introuvable",404);
+ if(b.action==="trash"||b.action==="recover"){
+  const allowed=auth.appRole === "admin" ||
+    hasBusinessRole(auth.roleMetiers, "president_directeur_general") ||
+    hasBusinessRole(auth.roleMetiers, "directeur_information") ||
+    hasBusinessRole(auth.roleMetiers, "redacteur_en_chef") ||
+    hasBusinessRole(auth.roleMetiers, "chef_edition");
+  if(!allowed)return fail("Suppression réservée aux responsables.",403);
+  const deleting=b.action==="trash";
+  if(!["brouillon","en_construction","modifie","a_valider","valide","clos"].includes(current.workflow_state)||deleting===Boolean(current.archived_at)||current.updated_at!==b.version)return fail("Statut incompatible ou conducteur modifié. Actualisez la liste.",409);
+  const now=new Date().toISOString();
+  let change=client.from("production_conductors").update({archived_at:deleting?now:null,updated_at:now}).eq("id",id).eq("updated_at",current.updated_at).eq("workflow_state",current.workflow_state);
+  change=deleting?change.is("archived_at",null):change.eq("archived_at",current.archived_at);
+  const result=await change.select("id").maybeSingle();
+  if(result.error||!result.data)return fail(result.error?.code==="23505"?"Une édition existe déjà à cette date.": "Modification impossible. Actualisez la liste.",409);
+  return NextResponse.json({conductor:result.data});
+ }
  if(current.archived_at && b.action!=="restore")return fail("Édition archivée",409);
  if(b.action==="copy"){
   if(!current.show_id||typeof b.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.date)||!Number.isFinite(Date.parse(b.date))||new Date(b.date).toISOString().slice(0,10)!==b.date)return fail("Date ou émission invalide.");
