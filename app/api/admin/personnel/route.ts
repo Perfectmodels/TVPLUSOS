@@ -4,6 +4,11 @@ import {isRoleKey,normalizeRoleMetiers} from "@/lib/types";
 export const dynamic="force-dynamic";
 const fields="id,nom,email,telephone,role,statut,created_at,matricule_source,pole,specialites,fonction_source,fonctions_metier,sujets_historiques,photo_url";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function isSavedMember(value:unknown):value is {id:string;nom:string;role:import("@/lib/types").RoleKey}{
+ if(typeof value!=="object"||value===null)return false;
+ const row=value as Record<string,unknown>;
+ return typeof row.id==="string"&&UUID.test(row.id)&&typeof row.nom==="string"&&isRoleKey(row.role);
+}
 function fail(error:string,status=400){return NextResponse.json({error},{status})}
 async function authorize(request:Request):Promise<Authorization>{const a=await authorizeUser(request);if("response" in a)return a;if(a.appRole!=="admin"&&a.appRole!=="rh")return {response:fail("Accès réservé à la gestion du personnel.",403)};return a}
 export async function GET(request:Request){
@@ -28,9 +33,11 @@ async function write(request:Request,create:boolean){
  if(b.sourceKey!==undefined&&(!create||typeof b.sourceKey!=="string"||!b.sourceKey||b.sourceKey.length>200))return fail("Référence d’import invalide.");
  const result=create&&b.sourceKey?await a.client.rpc("complete_personnel_import",{p_source_key:b.sourceKey,p_fiche:changes}).single():create?await a.client.from("membres").insert(changes).select(fields).single():await a.client.from("membres").update(changes).eq("id",b.id).select(fields).maybeSingle();
  if(result.error)return fail(result.error.code==="23505"?"Adresse e-mail déjà utilisée.":result.error.message,result.error.code==="23505"?409:500);
- if(!result.data)return fail("Membre introuvable.",404);
- const log=await a.client.from("activity_log").insert({actor_id:a.userId,role_key:result.data.role,entity_id:result.data.id,action:create?"create":"update",summary:(create?"Création de la fiche ":"Modification de la fiche ")+result.data.nom});
- return NextResponse.json({member:result.data,auditWarning:!!log.error},{status:create?201:200});
+ const member:unknown=result.data;
+ if(!member)return fail("Membre introuvable.",404);
+ if(!isSavedMember(member))return fail("Le serveur n’a pas retourné une fiche valide. Actualisez l’annuaire avant de réessayer.",502);
+ const log=await a.client.from("activity_log").insert({actor_id:a.userId,role_key:member.role,entity_id:member.id,action:create?"create":"update",summary:(create?"Création de la fiche ":"Modification de la fiche ")+member.nom});
+ return NextResponse.json({member,auditWarning:!!log.error},{status:create?201:200});
 }
 export async function POST(request:Request){return write(request,true)}
 export async function PATCH(request:Request){return write(request,false)}
