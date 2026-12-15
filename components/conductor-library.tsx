@@ -1,4 +1,5 @@
 "use client";
+import {EditionQR} from "./edition-qr";
 import Link from "next/link";
 import {useEffect,useState,useCallback} from "react";
 import {useRouter} from "next/navigation";
@@ -45,6 +46,7 @@ export function ConductorLibrary(){
  {loading?<p role="status">Chargement des éditions…</p>:dates.map(date=><section key={date} className={css.dayGroup}><h2>{date===today?"Aujourd’hui · ":""}{new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Libreville"})}</h2><div className={css.editions}>{filtered.filter(r=>r.air_date===date).map(r=><article key={r.id} className={css.edition}><div className={css.info}><span className={css.kicker}> {findShow(r.name)?.description??"Édition spéciale"}</span><h3>{r.name.split(" · ")[0]}</h3><p>{r.name.split(" · ").slice(1).join(" · ")||"Horaire non renseigné"}</p><p>{r.presenter_name||"Présentation à préciser"}</p></div><span className={css.state}>{r.workflow_state.replaceAll("_"," ")}</span><div className={css.commands}>
  {archived||trash?<button className={css.secondary} disabled={busy} onClick={()=>void act(r,trash?"recover":"restore")}>Restaurer</button>:<>
  <Link className={css.primary} href={"/production/conducteurs/"+r.id}>Ouvrir le conducteur</Link><Link className={css.secondary} href={"/production/regie?edition="+r.id}>Accéder à la régie</Link>
+ {canDelete&&<EditionQR id={r.id}/>}
  {r.show_id&&<details><summary className="cursor-pointer text-sm font-semibold text-blue-800">Dupliquer</summary>
  <form className="mt-2 flex flex-wrap gap-2" onSubmit={e=>{e.preventDefault();void act(r,"copy",String(new FormData(e.currentTarget).get("date")))}}>
  <input required type="date" name="date" aria-label="Nouvelle date de diffusion" className="rounded-lg border p-2"/><button className={css.secondary} disabled={busy}>Dupliquer</button></form>

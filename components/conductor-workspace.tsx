@@ -1,4 +1,5 @@
 "use client";
+import {EditionQR} from "./edition-qr";
 import {AiConductorDialog} from "./ai-conductor-dialog";
 import {AssignmentPicker} from "./assignment-picker";
 import {SequenceDialog} from "./sequence-dialog";
@@ -520,7 +521,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}{canEdit&&<EditionQR key={studioId} id={studioId}/>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={

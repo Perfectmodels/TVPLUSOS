@@ -1,3 +1,4 @@
+import {linkNewEdition} from "@/lib/edition-audience";
 import {hasBusinessRole} from "@/lib/types";
 import {NextResponse} from "next/server";
 import {assignmentError} from "@/lib/sequence-assignments";
@@ -42,7 +43,8 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
    if(existing)return NextResponse.json({conductor:existing,existing:true});
   }
   if(error)return fail("Duplication impossible. Vérifiez la date et l’édition existante.",409);
-  return NextResponse.json({conductor:data});
+  const audienceReady=await linkNewEdition(client,data);
+  return NextResponse.json({conductor:data,audienceReady});
  }
  if(b.version!==current.updated_at)return fail("Édition modifiée. Actualisez avant de continuer.",409);
  if(b.action==="order"){

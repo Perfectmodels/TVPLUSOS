@@ -1,3 +1,4 @@
+import {linkNewEdition} from "@/lib/edition-audience";
 import { category, storedTitle, validLine } from "@/lib/rundown";
 import {assignmentError} from "@/lib/sequence-assignments";
 import { SHOWS, editionName } from "@/lib/show-catalog";
@@ -105,5 +106,6 @@ export async function POST(request: Request) {
     if(existing)return NextResponse.json({conductor:existing,existing:true});
   }
   if(error)return NextResponse.json({error:error.code==="23505"?"Un conducteur existe déjà pour cette édition.":error.message},{status:error.code==="23505"?409:error.code==="23514"||error.code==="23503"?400:500});
-  return NextResponse.json({conductor:data,sequenceCount:rows.length},{status:201});
+  const audienceReady=await linkNewEdition(authorization.client,data);
+  return NextResponse.json({conductor:data,audienceReady,sequenceCount:rows.length},{status:201});
 }
