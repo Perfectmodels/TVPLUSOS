@@ -1,0 +1,53 @@
+import {NextResponse} from "next/server";
+import {authorizeProduction} from "@/lib/admin-api";
+const fail=(error:string,status=400)=>NextResponse.json({error},{status});
+const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
+const steps:Record<string,[string[],string]>={
+ submit:[["brouillon","en_construction","modifie"],"a_valider"],
+ approve:[["a_valider"],"valide"],returnDraft:[["a_valider","valide"],"modifie"],
+ close:[["valide","transfere_antenne"],"clos"],archive:[["clos"],"archive"],restore:[["archive"],"clos"]
+};
+export async function POST(request:Request,{params}:{params:{conductorId:string}}){
+ const auth=await authorizeProduction(request,"writing");
+ if("response" in auth)return auth.response;
+ const {client,userId}=auth,id=params.conductorId;
+ const b=await request.json().catch(()=>null);
+ if(!uuid.test(id)||!b||typeof b.action!=="string")return fail("Requête invalide");
+ const {data:current,error:read}=await client.from("production_conductors").select("show_id,workflow_state,archived_at,updated_at").eq("id",id).maybeSingle();
+ if(read||!current)return fail("Édition introuvable",404);
+ if(current.archived_at && b.action!=="restore")return fail("Édition archivée",409);
+ if(b.action==="copy"){
+  if(!current.show_id||typeof b.date!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(b.date)||!Number.isFinite(Date.parse(b.date))||new Date(b.date).toISOString().slice(0,10)!==b.date)return fail("Date ou émission invalide.");
+  const {data,error}=await client.rpc("copy_tv_edition",{src:id,airdate:b.date,actor:userId});
+  if(error?.code==="23505" && current.show_id!=="custom"){
+   const {data:existing}=await client.from("production_conductors").select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text").eq("show_id",current.show_id).eq("air_date",b.date).is("archived_at",null).maybeSingle();
+   if(existing)return NextResponse.json({conductor:existing,existing:true});
+  }
+  if(error)return fail("Duplication impossible. Vérifiez la date et l’édition existante.",409);
+  return NextResponse.json({conductor:data});
+ }
+ if(b.version!==current.updated_at)return fail("Édition modifiée. Actualisez avant de continuer.",409);
+ if(b.action==="order"){
+  if(!Array.isArray(b.ids)||!b.ids.length||b.ids.length>1000||!b.ids.every((x:unknown)=>typeof x==="string"&&uuid.test(x)))return fail("Ordre invalide.");
+  const {error}=await client.rpc("order_tv_sequences",{edition:id,ids:b.ids,actor:userId});
+  return error?fail("Classement impossible. Actualisez le conducteur.",409):NextResponse.json({ok:true});
+ }
+ const now=new Date().toISOString();
+ const patch:Record<string,unknown>={updated_at:now};
+ if(b.action==="header"){
+  if(!["brouillon","modifie","en_construction"].includes(current.workflow_state))return fail("En-tête verrouillé.",409);
+  if(typeof b.presenter!=="string"||b.presenter.length>200||typeof b.opening!=="string"||b.opening.length>5000||typeof b.closing!=="string"||b.closing.length>5000)return fail("En-tête invalide.");
+  Object.assign(patch,{presenter_name:b.presenter.trim(),opening_text:b.opening.trim(),closing_text:b.closing.trim()});
+ }else{
+  if(!Object.prototype.hasOwnProperty.call(steps,b.action))return fail("Action inconnue.");
+  const [from,to]=steps[b.action];
+  if(!from.includes(current.workflow_state))return fail("Transition impossible.",409);
+  patch.workflow_state=to;
+  if(to==="valide")Object.assign(patch,{approved_at:now,approved_by:userId});
+  if(to==="modifie")Object.assign(patch,{approved_at:null,approved_by:null});
+  if(to==="archive")patch.archived_at=now;
+  if(to==="clos")patch.archived_at=null;
+ }
+ const {data,error}=await client.from("production_conductors").update(patch).eq("id",id).eq("updated_at",current.updated_at).eq("workflow_state",current.workflow_state).select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text").maybeSingle();
+ return error||!data?fail("Modification impossible. Contrôlez le statut et la date d’édition.",409):NextResponse.json({conductor:data});
+}

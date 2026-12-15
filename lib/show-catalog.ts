@@ -12,6 +12,7 @@ export const SHOWS:readonly Show[]=[
   {id:"12-45",name:"Le 12’45",description:"Journal",start:"12:45",minutes:45,schedule:"sunday",aliases:["12’45","12h45","Le 12h45"]},
   {id:"empreinte",name:"Empreinte",description:"Magazine",start:"15:30",minutes:60,schedule:"sunday",aliases:[]},
   {id:"chez-vous",name:"On vient chez vous",description:"Proximité et terrain",start:"17:00",minutes:90,schedule:"sunday",aliases:[]},
+  {id:"sport-plus",name:"Sport+",description:"Sport",aliases:["Sport Plus"]},
   {id:"direct",name:"Le Direct de l’Info",description:"Direct",aliases:["Le Direct de l'Infos"]},
   {id:"week",name:"Info du Week",description:"Information",aliases:[],archive:true},
   {id:"coeur",name:"À cœur ouvert du samedi",description:"Entretien",aliases:[],archive:true},

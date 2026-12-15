@@ -26,6 +26,7 @@ import { useTeamStore } from "@/lib/store";
 import { hasBusinessRole } from "@/lib/types";
 
 type Conductor = {
+  presenter_name:string;opening_text:string;closing_text:string;workflow_state:string;show_id:string|null;
   id: string;
   name: string;
   air_date: string;
@@ -231,6 +232,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [liveEvents, setLiveEvents] = useState<LiveEvent[]>([]);
   const [loading, setLoading] = useState(true);
+  const [archives,setArchives]=useState<Conductor[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -306,6 +308,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
         throw new Error("Le conducteur reçu est invalide.");
       }
       if(studioId){const header=payload.conductor as Conductor;setConductors(old=>old.some(c=>c.id===header.id)?old:[header,...old]);}
+      const fresh=payload.conductor as Conductor;
+      setConductors(list=>list.map(c=>c.id===fresh.id?fresh:c));
       setSubjects(payload.subjects as Subject[]);
       setLiveEvents(payload.liveEvents as LiveEvent[]);
     } catch (loadError) {
@@ -337,6 +341,11 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       });
       if (!isRecord(payload) || !isConductor(payload.conductor)) {
         throw new Error("Le serveur n’a pas confirmé le conducteur.");
+      }
+      if(payload.existing){
+        const existing=payload.conductor;
+        setConductors(old=>[existing,...old.filter(c=>c.id!==existing.id)]);
+        setSelectedId(existing.id);setNotice("Édition déjà créée. Le brouillon n’a pas été ajouté.");return false;
       }
       setConductors((current) => [payload.conductor as Conductor, ...current]);
       setSelectedId((payload.conductor as Conductor).id);
@@ -465,16 +474,33 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
     }
   };
 
+  async function changeEdition(action:string, fields:Record<string,unknown>={},item=selectedConductor){
+    if(!item||saving)return;
+    setSaving(true);setError(null);setNotice(null);
+    try{
+      if(action==="archives"){
+        const res=await authenticatedRequest("/api/production/conductors?archives=1");
+        if(!isRecord(res)||!Array.isArray(res.conductors)||!res.conductors.every(isConductor))throw Error("Archives indisponibles");
+        setArchives(res.conductors);if(!res.conductors.length)setNotice("Aucune édition archivée.");return;
+      }
+      const result=await authenticatedRequest("/api/production/conductors/"+item.id+"/edition",{method:"POST",body:JSON.stringify({action,version:item.updated_at,...fields})});
+      if(action==="order"){await loadDetail(item.id);setNotice("Ordre des séquences enregistré.");return;}
+      if(!isRecord(result)||!isConductor(result.conductor))throw Error("Modification non confirmée");
+      const updated=result.conductor;
+      setArchives(a=>a.filter(x=>x.id!==updated.id));setFormOpen(false);
+      if(action==="archive"){setSubjects([]);await loadConductors();}
+      else {setConductors(old=>[updated,...old.filter(x=>x.id!==updated.id)]);setSelectedId(updated.id);}
+      setNotice(result.existing?"Édition existante ouverte sans modification.":action==="copy"?"Copie indépendante créée.":"Édition mise à jour.");
+    }catch(e){setError(e instanceof Error?e.message:"Modification impossible");}
+    finally{setSaving(false);}
+  }
   const moveSubject = async (subject: Subject, direction: -1 | 1) => {
     const ordered = [...subjects].sort((a, b) => a.position - b.position);
     const index = ordered.findIndex((entry) => entry.id === subject.id);
     const target = ordered[index + direction];
     if (!target) return;
-    setSaving(true);
-    const first = await patchSubject(subject.id, { position: target.position });
-    const second = first && (await patchSubject(target.id, { position: subject.position }));
-    if (first && second) setNotice("L’ordre du conducteur a été mis à jour.");
-    setSaving(false);
+    ordered[index]=target;ordered[index+direction]=subject;
+    await changeEdition("order",{ids:ordered.map(x=>x.id)});
   };
 
   const openNewSubject = (inBlock?:Subject) => {
@@ -564,7 +590,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
               Conducteur · Nom + date
               <select
                 value={selectedId}
-                onChange={(event) => setSelectedId(event.target.value)}
+                disabled={saving} onChange={(event) => {setFormOpen(false);setSubjects([]);setSelectedId(event.target.value)}}
                 className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
               >
                 {conductors.length === 0 && <option value="">Aucun conducteur</option>}
@@ -586,8 +612,14 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             )}
           </div>}
 
-          {!studioId&&mode==="writing" && canEdit && <ConductorCreator saving={saving} conductors={conductors} create={createConductor}
-            open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/>}
+          {mode==="writing"&&canEdit&&!studioId&&<div className="flex flex-wrap items-center gap-3 text-sm">
+            <button className="aos-chip" disabled={saving||!selectedConductor&&!archives.length&&conductors.length>0} onClick={()=>void changeEdition("archives",{},selectedConductor??({id:""} as Conductor))}>Archives</button>
+            {archives.map(a=><button key={a.id} disabled={saving} className="aos-chip" onClick={()=>void changeEdition("restore",{},a)}>Restaurer · {a.name} · {a.air_date}</button>)}
+            <datalist id="tv-presenters">{Array.from(new Set(conductors.map(a=>a.presenter_name).filter(Boolean))).map(n=><option key={n} value={n}/>)}</datalist>
+          </div>}
+          {selectedConductor&&<EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={mode==="writing"&&canEdit} studio={!!studioId} busy={saving} change={changeEdition}/>}
+          {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
+            open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
           {!studioId&&selectedConductor && subjects.some(s=>s.block_id)&&<div className="rounded-xl border bg-white p-4"><h3 className="font-bold text-navy">Blocs de l’édition</h3><div className="mt-2 flex flex-wrap gap-2">{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><span key={id} className="rounded-lg bg-slate-100 p-2 text-sm">{title} · {subjects.filter(s=>s.block_id===id).length} séquences</span>)}</div></div>}
           {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.name.split(" · ")[1]?.slice(0,5)??""} target={plannedSeconds(selectedConductor.name)} />}
           {!studioId&&mode!=="presenter"&&<BroadcastBoard />}
@@ -1391,4 +1423,34 @@ function SequenceTrack({subjects,target,start:clock}:{subjects:Subject[];target:
       {live && <button type="button" className="aos-chip" aria-pressed={!choice} onClick={()=>select("")}>Suivre l’antenne</button>}
     </div>
   </section>;
+}
+
+function EditionPanel({item,edit,busy,studio,change}:{item:Conductor;edit:boolean;busy:boolean;studio:boolean;change:(action:string,fields?:Record<string,unknown>)=>Promise<void>}){
+ const state=item.workflow_state;
+ const labels:Record<string,string>={brouillon:"Brouillon",en_construction:"En préparation",a_valider:"À valider",valide:"Validé",modifie:"Modifié",transfere_antenne:"Transféré à l’antenne",clos:"Clôturé",verrouille:"Verrouillé"};
+ const draft=["brouillon","modifie","en_construction"].includes(state);
+ const button=(action:string,label:string)=><button type="button" className="aos-chip" onClick={()=>{if(!["close","archive"].includes(action)||window.confirm(label+" cette édition ?"))void change(action)}}>{label}</button>;
+ return <section className="rounded-2xl border border-slate-200 bg-white p-5 text-navy shadow-sm">
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><small className="font-semibold text-blue-700">{item.air_date} · {labels[state]??state}</small><h2 className="text-xl font-bold">{item.name}</h2><p>{item.presenter_name||"Présentation à préciser"}</p></div>
+   {edit&&<fieldset disabled={busy} className="flex flex-wrap gap-2">
+   {draft&&button("submit","Soumettre à validation")}
+   {state==="a_valider"&&button("approve","Valider")}
+   {["valide","a_valider"].includes(state)&&button("returnDraft","Reprendre")}
+   {["valide","transfere_antenne"].includes(state)&&button("close","Clôturer")}
+   {state==="clos"&&!studio&&button("archive","Archiver")}
+   </fieldset>}</div>
+   {edit&&draft?<details className="mt-3"><summary className="cursor-pointer font-semibold text-blue-800">Présentation et textes d’antenne</summary>
+    <form onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void change("header",{presenter:f.get("presenter"),opening:f.get("opening"),closing:f.get("closing")})}}>
+    <fieldset disabled={busy} className="mt-3 grid gap-3 sm:grid-cols-2">
+    <label className="sm:col-span-2">Présentation<input name="presenter" list="tv-presenters" className="block w-full rounded-lg border p-2" maxLength={200} defaultValue={item.presenter_name}/></label>
+    <label>Ouverture<textarea className="block w-full rounded-lg border p-3" rows={4} name="opening" maxLength={5000} defaultValue={item.opening_text}/></label>
+    <label>Clôture<textarea className="block w-full rounded-lg border p-3" rows={4} name="closing" maxLength={5000} defaultValue={item.closing_text}/></label>
+    <button className="aos-chip">Enregistrer</button></fieldset></form></details>:<>
+    {item.opening_text&&<p className="mt-3 whitespace-pre-wrap"><b>Ouverture</b><br/>{item.opening_text}</p>}
+    {item.closing_text&&<p className="mt-3 whitespace-pre-wrap"><b>Clôture</b><br/>{item.closing_text}</p>}</>}
+   {edit&&!studio&&item.show_id&&<details className="mt-3"><summary className="cursor-pointer font-semibold text-blue-800">Dupliquer pour une autre date</summary>
+   <form className="mt-3 flex flex-wrap gap-3" onSubmit={e=>{e.preventDefault();void change("copy",{date:new FormData(e.currentTarget).get("date")})}}>
+   <input type="date" aria-label="Nouvelle date de diffusion" name="date" required className="rounded-lg border p-2"/><button disabled={busy} className="aos-chip">Dupliquer les séquences</button></form>
+   <p className="mt-2 text-sm">Les textes et les intervenants sont repris. Les affectations et le chronomètre repartent à zéro.</p></details>}
+ </section>
 }
