@@ -27,7 +27,8 @@ export async function POST(request:Request,{params}:{params:{guestId:string}}){
  const sent=await sendInvitationSms(config,number,message);
  const saved=await auth.client.from("production_guests").update({sms_invitation_status:sent.status,sms_invitation_uuid:sent.status==="accepted"?sent.uuid:null,sms_invitation_accepted_at:sent.status==="accepted"?new Date().toISOString():null}).eq("id",id).eq("sms_invitation_attempted_at",attempt).select("id").maybeSingle();
  if(saved.error||!saved.data)return fail("Résultat d’envoi à vérifier dans Vonage. Ne renvoyez pas automatiquement.",502);
- if(sent.status==="rejected")return fail("Vonage a refusé le SMS. Vérifiez le compte, le crédit et l’expéditeur.",502);
- if(sent.status==="unknown")return fail("Résultat incertain. Vérifiez le tableau de bord Vonage avant tout renvoi.",502);
+ if(sent.status!=="accepted"){
+  return sent.status==="rejected"?fail("Vonage a refusé le SMS. Vérifiez le compte, le crédit et l’expéditeur.",502):fail("Résultat incertain. Vérifiez le tableau de bord Vonage avant tout renvoi.",502);
+ }
  return NextResponse.json({accepted:true,messageUUID:sent.uuid},{headers:{"Cache-Control":"private,no-store"}});
 }
