@@ -23,7 +23,7 @@ update public.membres m set matricule_source=coalesce(m.matricule_source,r.fiche
 update public.membres set fonctions_metier=array[role] where cardinality(fonctions_metier)=0;
 -- A manager may explicitly finish an import from the new UI; one transaction links the new fiche.
 create or replace function public.complete_personnel_import(p_source_key text,p_fiche jsonb)
-returns public.membres language plpgsql security invoker set search_path='' as $
+returns public.membres language plpgsql security invoker set search_path='' as $personnel$
 declare r public.journalist_import_registry; m public.membres;
 begin
  select * into r from public.journalist_import_registry where source_key=p_source_key for update;
@@ -32,7 +32,7 @@ begin
  values(p_fiche->>'nom',nullif(p_fiche->>'email',''),p_fiche->>'telephone',p_fiche->>'role',p_fiche->>'statut',nullif(p_fiche->>'matricule_source',''),p_fiche->>'pole',p_fiche->>'specialites',p_fiche->>'fonction_source',array(select jsonb_array_elements_text(p_fiche->'fonctions_metier')),(r.fiche->>'sujets_attribues_source')::integer) returning * into m;
  update public.journalist_import_registry set member_id=m.id where source_key=p_source_key;
  return m;
-end $;
+end $personnel$;
 revoke all on function public.complete_personnel_import(text,jsonb) from public,anon,authenticated;
 grant execute on function public.complete_personnel_import(text,jsonb) to service_role;
 commit;
