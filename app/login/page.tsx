@@ -130,8 +130,8 @@ export default function LoginPage() {
       <main className="robot-login__layout">
         <section className="robot-login__signin" aria-labelledby="login-title">
 
-          <h1 id="login-title">Connexion</h1>
-          <p className="robot-lead">Accédez à votre espace TV+ Afrique.</p>
+          <h1 id="login-title" style={{display:"flex",alignItems:"center",gap:14}}><img src="/tvplus-aos-icon.png" alt="TV+ AOS" width={58} height={58} style={{borderRadius:12}}/>Connexion</h1>
+          <p className="robot-lead">Accédez à votre espace TV+ AOS.</p>
 
           {error && (
             <div className="robot-alert robot-alert-error mb-4" role="alert">
@@ -204,9 +204,9 @@ export default function LoginPage() {
         <section className="robot-login__guide" aria-labelledby="guide-title">
           <div className="robot-login__eye"><OpticalIris /></div>
           <h2 id="guide-title">Du sujet à l’antenne,<br />avancez ensemble.</h2>
-          <p className="robot-login__guide-intro">Découvrez les espaces de TV+A OS.<br />Chaque fonction retrouve ses outils et ses priorités.</p>
+          <p className="robot-login__guide-intro">Découvrez les espaces de TV+ AOS.<br />Chaque fonction retrouve ses outils et ses priorités.</p>
 
-          <div className="robot-login__topics" role="tablist" aria-label="Fonctionnalités TV+A OS">
+          <div className="robot-login__topics" role="tablist" aria-label="Fonctionnalités TV+ AOS">
             {guides.map((g) => (
               <button
                 type="button"
@@ -252,7 +252,7 @@ export default function LoginPage() {
         </section>
       </main>
 
-      <footer className="robot-login__footer">TV+ A OS · Système Opérationnel Éditorial</footer>
+      <footer className="robot-login__footer">TV+ AOS · Système Opérationnel Éditorial</footer>
     </div>
   );
 }

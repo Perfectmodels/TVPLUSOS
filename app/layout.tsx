@@ -8,37 +8,37 @@ import { ToastViewport } from "@/components/toast-viewport";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 export const metadata: Metadata = {
-  metadataBase: siteUrl ? new URL(siteUrl) : undefined,
-  title: "TV+A OS | Système éditorial de TV+ Afrique",
+  metadataBase: new URL(siteUrl || "https://v2.tvplusaos.com"),
+  title: "TV+ AOS | Système éditorial de TV+ Afrique",
   description:
-    "TV+A OS, le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
-  applicationName: "TV+A OS",
+    "TV+ AOS, le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
+  applicationName: "TV+ AOS",
   icons: {
-    icon: "/icon.png",
-    apple: "/icon.png",
+    icon: "/tvplus-aos-icon.png",
+    apple: "/tvplus-aos-icon.png",
   },
   openGraph: {
     type: "website",
     locale: "fr_FR",
-    siteName: "TV+A OS",
-    title: "TV+A OS | TV+ Afrique",
+    siteName: "TV+ AOS",
+    title: "TV+ AOS | Espace de travail",
     description:
       "Le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
     images: [
       {
-        url: "/opengraph-image.png",
+        url: "/TVplus-AOS-partage.png",
         width: 1200,
         height: 630,
-        alt: "TV+ Afrique — TV+A OS",
+        alt: "Logo TV+ AOS",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "TV+A OS | TV+ Afrique",
+    title: "TV+ AOS | Espace de travail",
     description:
       "Le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",
-    images: ["/opengraph-image.png"],
+    images: ["/TVplus-AOS-partage.png"],
   },
 };
 

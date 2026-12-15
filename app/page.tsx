@@ -6,7 +6,7 @@ import { OpticalIris } from "@/components/optical-iris";
 type Playback = "loading" | "playing" | "blocked" | "paused" | "error" | "complete";
 const messages: Record<Playback,string> = {
   loading:"L’introduction sonore démarre.",
-  playing:"Bienvenue dans TV+A OS. La connexion s’ouvrira à la fin de l’introduction.",
+  playing:"Bienvenue dans TV+ AOS. La connexion s’ouvrira à la fin de l’introduction.",
   blocked:"Touchez l’écran pour démarrer l’introduction sonore.",
   paused:"L’introduction est en pause. Reprenez-la pour accéder à la connexion.",
   error:"La voix n’a pas pu être chargée. Vérifiez votre connexion puis relancez l’introduction.",
@@ -65,7 +65,7 @@ export default function HomePage() {
     <div className="tvos-intro__scene">
       <div className="tvos-intro__eye"><OpticalIris speaking={state==="playing"}/></div>
       <div className="tvos-intro__content">
-        <h1 id="tvos-intro-title">Bienvenue dans<br/><span className="tvos-intro__luminous">TV+A OS.</span></h1>
+        <h1 id="tvos-intro-title">Bienvenue dans<br/><span className="tvos-intro__luminous">TV+ AOS.</span></h1>
         <p id="tvos-intro-description">L’espace partagé de TV+ Afrique,<br/>de la rédaction à l’antenne.</p>
         <div className="tvos-intro__actions">
           {actionable&&<button type="button" className="tvos-intro__button tvos-intro__button--primary" onClick={()=>play.current()}><span className="material-symbols-outlined" aria-hidden="true">{state==="blocked"?"volume_up":"play_arrow"}</span>{state==="blocked"?"Activer le son":state==="paused"?"Reprendre l’introduction":"Relancer l’introduction"}</button>}
