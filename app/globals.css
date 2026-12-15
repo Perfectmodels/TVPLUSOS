@@ -769,3 +769,14 @@ main, section, article, aside, form {
  .aos main :is(button,a,summary,input,select,textarea):focus-visible{outline:3px solid #1673df;outline-offset:3px;box-shadow:0 0 0 3px white}
  @media(max-width:640px){.aos .module-tools{justify-content:flex-start}.aos .module-tools>button,.aos .module-tools>a{flex:1 1 auto}}
 }
+
+/* TV+ AOS — décor de l’espace de travail */
+@media screen {
+ .aos #contenu-principal {
+   --eye-veil: 82%;
+   background:linear-gradient(rgb(243 247 253 / var(--eye-veil)),rgb(243 247 253 / var(--eye-veil))),url("/images/tvplus-eye.webp") center center / cover no-repeat fixed,#eff4fc;
+ }
+ @media(max-width:767px){
+   .aos #contenu-principal{--eye-veil:87%;background-attachment:scroll,scroll;background-size:100% 100%,auto 100svh;background-position:center,center top;background-repeat:no-repeat,repeat-y}
+ }
+}
