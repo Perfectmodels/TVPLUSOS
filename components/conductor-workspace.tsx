@@ -1,5 +1,7 @@
 "use client";
 import {SpeakerPicker} from "./speaker-picker";
+import {AssignmentPicker} from "./assignment-picker";
+import {SequenceDialog} from "./sequence-dialog";
 
 import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
@@ -7,7 +9,7 @@ import Link from "next/link";
 import studioCss from "./antenna-studio.module.css";
 import { PresenterDesk } from "./presenter-desk";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -55,6 +57,9 @@ type Subject = {
   subject_type: SubjectType;
   jri_id: string | null;
   jri_name: string | null;
+  responsible_member_id?:string|null;
+  responsible_name?:string;
+  booked_speaker_ids?:string[];
   editorial_event_id: string | null;
   editorial_event_title: string | null;
   workflow_state: SubjectWorkflow;
@@ -84,6 +89,8 @@ type SubjectForm = {
   subjectType: Kind;
   editorialEventId: string;
   jriId: string;
+  responsibleMemberId:string;
+  speakerIds:string[];
   durationSeconds: string;
   guestNames: string;
   script: string;
@@ -179,6 +186,7 @@ function emptySubject(): SubjectForm {
     subjectType: "Reportage",
     editorialEventId: "",
     jriId: "",
+    responsibleMemberId:"",speakerIds:[],
     durationSeconds: "180",
     guestNames: "",
     script: "",
@@ -240,6 +248,11 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [form, setForm] = useState<SubjectForm>(emptySubject);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
+  const initialForm=useRef("");
+  function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!window.confirm("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
+  useEffect(()=>{if(formOpen)initialForm.current=JSON.stringify(form);/* capture only at opening */
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  },[formOpen]);
   const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
 
@@ -364,7 +377,10 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   const saveSubject = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!selectedId) return;
+    if (!selectedId||saving) return;
+    if(!form.title.trim()||!Number.isInteger(Number(form.durationSeconds))||Number(form.durationSeconds)<1||Number(form.durationSeconds)>86400){setError("Renseignez un titre et une durée valide.");return;}
+    if(form.subjectType==="Reportage"&&!form.responsibleMemberId){setError("Sélectionnez le journaliste responsable.");return;}
+    if(form.subjectType==="Débat"&&(form.speakerIds.length<2||form.speakerIds.length>4)){setError("Sélectionnez deux à quatre intervenants.");return;}
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -376,6 +392,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       subjectType: category(form.subjectType),
       editorialEventId: form.editorialEventId || null,
       jriId: form.jriId || null,
+      responsibleMemberId:form.responsibleMemberId||null,
+      speakerIds:form.subjectType==="Débat"?form.speakerIds:[],
       durationSeconds: Number(form.durationSeconds),
       guestNames: form.guestNames.split(",").map((name) => name.trim()).filter(Boolean),
       script: form.script,
@@ -523,6 +541,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       subjectType: readKind(subject.title,subject.subject_type),
       editorialEventId: subject.editorial_event_id ?? "",
       jriId: subject.jri_id ?? "",
+      responsibleMemberId:subject.responsible_member_id??"",speakerIds:subject.booked_speaker_ids??[],
       durationSeconds: String(subject.duration_seconds),
       guestNames: subject.guest_names.join(", "),
       script: subject.script,
@@ -548,7 +567,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button><Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button><Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -628,19 +647,20 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
         </section>
 
         {formOpen && (mode === "writing" || mode === "timeline") && canEdit && (
-          <section className="rounded-card border border-blue-100 bg-white p-5 shadow-sm md:p-6">
-            <div className="mb-5 flex items-center justify-between gap-3">
+          <SequenceDialog onDismiss={dismissForm} busy={saving}>
+          <section className="rounded-2xl bg-white p-5 md:p-6">
+            <div className="sticky top-0 z-10 mb-5 flex items-center justify-between gap-3 border-b bg-white py-3">
               <div>
-                <h2 className="text-lg font-bold text-navy">
+                <h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">
                   {editingId ? "Modifier la séquence" : "Ajouter une séquence au conducteur"}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
-                  Le statut « Livré » enregistre automatiquement la date de livraison.
+                  {selectedConductor?.name} · {selectedConductor?.air_date}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setFormOpen(false)}
+                onClick={dismissForm}
                 className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100"
               >
                 Fermer
@@ -681,7 +701,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                   onChange={(event) => {
                     if (isKind(event.target.value)) {
                       const subjectType = event.target.value;
-                      setForm((current) => ({ ...current, subjectType }));
+                      setForm((current) => ({ ...current, subjectType, durationSeconds:editingId?current.durationSeconds:String(kinds.find(k=>k[0]===subjectType)?.[2]??60), speakerIds:subjectType==="Débat"?current.speakerIds:[], responsibleMemberId:subjectType==="Reportage"?current.responsibleMemberId:"" }));
                     }
                   }}
                   className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"
@@ -707,7 +727,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 </select>
                 {!editorialEvents.length && <span className="block text-xs font-normal text-slate-500">Aucun événement validé ou actif à rattacher.</span>}
               </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700">
+              {form.subjectType!=="Reportage"&&form.subjectType!=="Débat"&&<label className="space-y-1.5 text-sm font-medium text-slate-700">
                 JRI responsable
                 <select
                   value={form.jriId}
@@ -719,7 +739,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                     <option key={journalist.id} value={journalist.id}>{journalist.nom}</option>
                   ))}
                 </select>
-              </label>
+              </label>}
+              <AssignmentPicker kind={form.subjectType} staffId={form.responsibleMemberId} speakerIds={form.speakerIds} onStaff={id=>setForm(f=>({...f,responsibleMemberId:id,jriId:""}))} onSpeakers={speakerIds=>setForm(f=>({...f,speakerIds}))} eager/>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
                 Caméra / source vidéo
                 <input
@@ -731,19 +752,10 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 />
               </label>
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Durée (secondes)
-                <input
-                  type="number"
-                  min={0}
-                  max={86400}
-                  value={form.durationSeconds}
-                  onChange={(event) =>
-                    setForm((current) => ({ ...current, durationSeconds: event.target.value }))
-                  }
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal"
-                />
+                Durée (minutes : secondes)
+                <span className="flex items-center gap-2"><input aria-label="Minutes" type="number" min={0} max={1440} value={Math.floor(Number(form.durationSeconds)/60)} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.max(0,Number(e.target.value))*60+Number(f.durationSeconds)%60)}))} className="w-full rounded-lg border p-2.5"/><span>:</span><input aria-label="Secondes" type="number" min={0} max={59} value={Number(form.durationSeconds)%60} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.floor(Number(f.durationSeconds)/60)*60+Math.min(59,Math.max(0,Number(e.target.value))))}))} className="w-full rounded-lg border p-2.5"/></span>
               </label>
-              <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
+              {form.subjectType!=="Débat"&&<><label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
                 Invités / intervenants de la séquence
                 <input
                   value={form.guestNames}
@@ -752,7 +764,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                   placeholder="Séparez les noms par une virgule"
                 />
               </label>
-              <SpeakerPicker value={form.guestNames} onChange={guestNames=>setForm(old=>({...old,guestNames}))}/>
+              <SpeakerPicker value={form.guestNames} onChange={guestNames=>setForm(old=>({...old,guestNames}))}/></>}
               <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
                 Script présentateur
                 <textarea
@@ -775,24 +787,25 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                   placeholder="Consignes de réalisation, relances et points de vigilance"
                 />
               </label>
-              <div className="flex justify-end gap-3 md:col-span-2 xl:col-span-3">
+              {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800 md:col-span-2 xl:col-span-3">{error}</p>}
+              <div className="sticky bottom-0 flex justify-end gap-3 border-t bg-white py-3 md:col-span-2 xl:col-span-3">
                 <button
                   type="button"
-                  onClick={() => setFormOpen(false)}
+                  onClick={dismissForm}
                   className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700"
                 >
                   Annuler
                 </button>
                 <button
                   type="submit"
-                  disabled={saving}
+                  disabled={saving||form.subjectType==="Reportage"&&!form.responsibleMemberId||form.subjectType==="Débat"&&form.speakerIds.length<2}
                   className="rounded-lg bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50"
                 >
                   {saving ? "Enregistrement…" : editingId ? "Enregistrer" : "Ajouter au conducteur"}
                 </button>
               </div>
             </form>
-          </section>
+          </section></SequenceDialog>
         )}
 
         {studioId&&selectedConductor&&<PresenterDesk key={studioId} conductorId={studioId} sequences={subjects}/>}

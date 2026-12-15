@@ -4,6 +4,7 @@ import {SpeakerPicker} from "./speaker-picker";
 import {useState} from "react";
 import {at,elapsed,isKind,kinds,line,template,type Line} from "@/lib/rundown";
 import css from "./sequence-composer.module.css";
+import {AssignmentPicker} from "./assignment-picker";
 
 export function SequenceComposer({rows,update,start,target,offset=0}:{
   rows:Line[];update:(next:Line[])=>void;start:string;target:number;offset?:number
@@ -48,7 +49,7 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
           <div className={css.time}>{at(start,offset+begin)}<small>{at(start,offset+elapsedTime)}</small></div>
           <select aria-label={"Type de séquence "+(i+1)} value={r.kind} onChange={e=>{
             const kind=e.target.value;
-            if(isKind(kind))change(i,{kind,seconds:r.seconds===line(r.kind).seconds?line(kind).seconds:r.seconds,title:r.title===r.kind?kind:r.title});
+            if(isKind(kind))change(i,{kind,responsibleMemberId:kind==="Reportage"?r.responsibleMemberId:undefined,speakerIds:kind==="Débat"?r.speakerIds:[],seconds:r.seconds===line(r.kind).seconds?line(kind).seconds:r.seconds,title:r.title===r.kind?kind:r.title});
           }}>{kinds.map(([k])=><option key={k}>{k}</option>)}</select>
           <input required aria-label={"Titre de séquence "+(i+1)} maxLength={158} value={r.title} placeholder="Titre de la séquence" onChange={e=>change(i,{title:e.target.value})}/>
           <div className={css.duration}>
@@ -64,9 +65,10 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
           </div>
         </div>
         {(!r.seconds||r.seconds>86400)&&<small className={css.over}>Durée attendue entre 1 seconde et 24 heures.</small>}
+        {(r.kind==="Reportage"||r.kind==="Débat")&&<AssignmentPicker key={i+"-"+r.kind} kind={r.kind} staffId={r.responsibleMemberId??""} speakerIds={r.speakerIds??[]} onStaff={responsibleMemberId=>change(i,{responsibleMemberId})} onSpeakers={speakerIds=>change(i,{speakerIds})}/>}
         {expanded===i&&<div className={css.details}>
           <SpeakerPicker value={r.guests} onChange={guests=>change(i,{guests})}/>
-          <label>Intervenants séparés par des virgules<input maxLength={500} value={r.guests} onChange={e=>change(i,{guests:e.target.value})}/></label>
+          {r.kind!=="Débat"&&<label>Intervenants séparés par des virgules<input maxLength={500} value={r.guests} onChange={e=>change(i,{guests:e.target.value})}/></label>}
           <label>Résumé ou angle<input maxLength={1000} value={r.summary} onChange={e=>change(i,{summary:e.target.value})}/></label>
           <label>Texte antenne<textarea maxLength={12000} value={r.script} onChange={e=>change(i,{script:e.target.value})}/></label>
           <label>Consignes régie<textarea maxLength={4000} value={r.notes} onChange={e=>change(i,{notes:e.target.value})}/></label>
