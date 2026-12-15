@@ -1,5 +1,6 @@
 "use client";
 
+import {authenticatedRequest} from "@/lib/api-client";
 import {BlockComposer} from "./block-composer";
 import {validLine,requiresResponsible,type Line} from "@/lib/rundown";
 import {useState} from "react";
@@ -13,6 +14,7 @@ type Existing={show_id?:string|null;id:string;name:string;air_date:string};
 export function ConductorCreator({saving,conductors,create,open,metadataOnly=false}:{
   metadataOnly?:boolean; saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
 }){
+  const [brief,setBrief]=useState(""),[generating,setGenerating]=useState(false),[aiError,setAiError]=useState("");
   const [rows,update]=useState<Line[]>([]);
   const [resetKey,setResetKey]=useState(0);
   const [name,setName]=useState("");
@@ -43,7 +45,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
     const ok=await create({presenter,opening,closing,sequences:rows,name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
     if(ok){setPresenter("");setOpening("");setClosing("");setSubtitle("");update([]);setResetKey(k=>k+1)}
   }}>
-    <fieldset disabled={saving}>
+    <fieldset disabled={saving||generating}>
       <div className={styles.intro}>
         <div><small>TV+ Afrique · Antenne</small><h2>Nouveau conducteur</h2></div>
         <button type="button" aria-pressed={special} onClick={()=>{select("");setSpecial(!special)}}>{special?"Retour à la grille":"+ Édition spéciale"}</button>
@@ -63,7 +65,17 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
       </div>}
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
-      {!metadataOnly&&!existing&&<><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>requiresResponsible(r.kind)&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage et duplex doit avoir un JRI responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
+      {!metadataOnly&&!existing&&<><div className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+ <label>Sujets à traiter avec l’IA<textarea className="w-full rounded-lg border p-3" rows={3} maxLength={3000} value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Décrivez les thèmes et les angles de l’émission…"/></label>
+ <button type="button" className="rounded-lg bg-blue-700 p-3 font-bold text-white" onClick={async()=>{
+ if(!slot||!name.trim()||!date||brief.trim().length<8){setAiError("Choisissez une émission, une date et un créneau, puis saisissez au moins 8 caractères.");return}
+ if(rows.length&&!confirm("Remplacer les séquences non enregistrées par la proposition IA si la génération réussit ?"))return;
+ setGenerating(true);setAiError("");
+ try{const draft=await authenticatedRequest("/api/production/conductors/preview/ai",{method:"POST",timeoutMs:45000,body:JSON.stringify({action:"generate",brief,name:title,date,start,minutes})}) as {rows:Line[]};
+ if(!draft.rows?.length)throw Error("Aucune séquence générée.");update(draft.rows);setResetKey(k=>k+1)}
+ catch(e){setAiError(e instanceof Error?e.message:"Génération impossible.")}finally{setGenerating(false)}
+ }}>{generating?"Génération en cours…":"Générer avec l’IA"}</button>
+ {aiError&&<p role="alert" className="text-red-800">{aiError}</p>}</div><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>requiresResponsible(r.kind)&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage et duplex doit avoir un JRI responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
       {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez la date pour créer une autre édition.</p>}
       <div className={styles.preview}>
         <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>

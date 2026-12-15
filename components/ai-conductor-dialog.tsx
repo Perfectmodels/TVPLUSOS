@@ -1,4 +1,5 @@
 "use client";
+import {editionName} from "@/lib/show-catalog";
 import {useEffect,useState} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
 import {at,elapsed,isKind,kinds,line,requiresResponsible,sequenceFields,validLine,type Line} from "@/lib/rundown";
@@ -10,7 +11,7 @@ type Edition={id:string;name:string;air_date:string;planned_start?:string|null;e
 type Draft={rows:Line[];version:string;model:string;target:number};
 const button="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy disabled:opacity-40";
 const field="w-full rounded-lg border border-slate-300 bg-white p-2.5 text-sm text-slate-900";
-export function AiConductorDialog({edition,target,onClose,onApplied}:{edition:Edition;target:number;onClose:()=>void;onApplied:()=>void|Promise<void>}){
+export function AiConductorDialog({edition,target,onClose,onApplied,separate}:{separate:boolean;edition:Edition;target:number;onClose:()=>void;onApplied:()=>void|Promise<void>}){
  const [brief,setBrief]=useState(edition.edition_theme??""),[rows,setRows]=useState<Line[]>([]),[version,setVersion]=useState(""),[model,setModel]=useState(""),[busy,setBusy]=useState<"generate"|"apply"|null>(null),[error,setError]=useState(""),[directoryError,setDirectoryError]=useState(""),[directoryLoading,setDirectoryLoading]=useState(true),[retry,setRetry]=useState(0),[staff,setStaff]=useState<Staff[]>([]),[speakers,setSpeakers]=useState<Speaker[]>([]);
  const endpoint="/api/production/conductors/"+encodeURIComponent(edition.id)+"/ai";
  const total=rows.reduce((sum,r)=>sum+r.seconds,0),pending=pendingAssignments(rows);
@@ -21,10 +22,15 @@ export function AiConductorDialog({edition,target,onClose,onApplied}:{edition:Ed
  function update(i:number,patch:Partial<Line>){setRows(old=>old.map((r,n)=>n===i?{...r,...patch}:r))}
  function move(i:number,d:number){setRows(old=>{if(i+d<0||i+d>=old.length)return old;const next=[...old];[next[i],next[i+d]]=[next[i+d],next[i]];return next})}
  async function generate(){if(busy||brief.trim().length<8)return;if(rows.length&&!window.confirm("Remplacer uniquement ce brouillon IA non enregistré ?"))return;setBusy("generate");setError("");try{const data=await authenticatedRequest(endpoint,{method:"POST",timeoutMs:45000,body:JSON.stringify({action:"generate",brief})}) as Draft;if(!Array.isArray(data.rows)||typeof data.version!=="string"||data.target!==target)throw Error("Le créneau a changé. Fermez puis actualisez le conducteur.");setRows(data.rows);setVersion(data.version);setModel(data.model)}catch(e){setError(e instanceof Error?e.message:"Génération impossible.")}finally{setBusy(null)}}
- async function apply(){if(!ready||busy)return;setBusy("apply");setError("");try{const r=await authenticatedRequest(endpoint,{method:"POST",body:JSON.stringify({action:"apply",rows,version})}) as {inserted:number};if(r.inserted!==rows.length)throw Error("Enregistrement non confirmé.");await onApplied()}catch(e){setError(e instanceof Error?e.message:"Enregistrement impossible.")}finally{setBusy(null)}}
+ async function apply(){if(!ready||busy)return;setBusy("apply");setError("");try{if(separate){
+ const subtitle="Variante IA "+new Date().toISOString().slice(11,19);
+ const name=editionName(edition.name.split(" · ")[0],start,target/60,subtitle);
+ const result=await authenticatedRequest("/api/production/conductors",{method:"POST",body:JSON.stringify({name,airDate:edition.air_date,start,minutes:target/60,showId:"custom",subtitle,sequences:rows})}) as {conductor:{id:string}};
+ window.location.assign("/production/conducteurs/"+encodeURIComponent(result.conductor.id));return;
+ }const r=await authenticatedRequest(endpoint,{method:"POST",body:JSON.stringify({action:"apply",rows,version})}) as {inserted:number};if(r.inserted!==rows.length)throw Error("Enregistrement non confirmé.");await onApplied()}catch(e){setError(e instanceof Error?e.message:"Enregistrement impossible.")}finally{setBusy(null)}}
  let offset=0;
  return <SequenceDialog onDismiss={dismiss} busy={!!busy}><section className="space-y-4 p-5">
- <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-white pb-3"><div><p className="text-xs font-semibold text-blue-700">TV+ Afrique · Assistant IA</p><h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">Générer le conducteur</h2><p className="mt-1 text-sm text-slate-600">{edition.name} · {edition.air_date}</p><p className="text-sm font-semibold">{elapsed(target)} min de programme</p></div><button type="button" disabled={!!busy} onClick={dismiss} className={button}>Fermer</button></header>
+ <header className="sticky top-0 z-10 flex items-start justify-between gap-3 border-b bg-white pb-3"><div><p className="text-xs font-semibold text-blue-700">TV+ Afrique · Assistant IA</p><h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">Générer le conducteur</h2><p className="mt-1 text-sm text-slate-600">{edition.name} · {edition.air_date}</p><p className="text-sm font-semibold">{elapsed(target)} min de programme</p></div><button type="button" disabled={!!busy} onClick={dismiss} className={button}>Fermer</button></header>{separate&&<p className="rounded-lg bg-blue-50 p-3 text-blue-900">Une édition spéciale distincte sera créée à la même date. Les séquences existantes resteront intactes.</p>}
  <label className="block space-y-1 text-sm font-semibold">Sujets et thèmes de l’émission<textarea className={field} rows={5} maxLength={3000} value={brief} onChange={e=>setBrief(e.target.value)} disabled={!!busy} placeholder="Collez les sujets, les faits vérifiés, les angles, les débats à prévoir et vos indications d’antenne…"/></label>
  <p className="text-xs text-slate-600">Groq · GPT-OSS 120B. Le brouillon est modifiable ; aucune affectation ni réservation n’est inventée. Les faits restent à vérifier avant diffusion.</p>
  <button type="button" className="w-full rounded-lg bg-navy px-4 py-3 font-bold text-white disabled:opacity-50" disabled={!!busy||brief.trim().length<8} onClick={()=>void generate()}>{busy==="generate"?"Génération en cours…":rows.length?"Régénérer le brouillon":"Générer le conducteur complet"}</button>
@@ -44,7 +50,7 @@ export function AiConductorDialog({edition,target,onClose,onApplied}:{edition:Ed
  </article>})}
  <button type="button" className={button} disabled={rows.length>=100} onClick={()=>setRows(old=>[...old,line("Reportage")])}>+ Ajouter une séquence</button>
  </fieldset>
- <footer className="sticky bottom-0 border-t bg-white py-3"><button type="button" disabled={!ready||!!busy} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void apply()}>{busy==="apply"?"Enregistrement…":"Enregistrer les "+rows.length+" séquences"}</button><small className="block text-center text-slate-600">Enregistrement en brouillon, jamais de diffusion automatique.</small></footer>
+ <footer className="sticky bottom-0 border-t bg-white py-3"><button type="button" disabled={!ready||!!busy} className="w-full rounded-lg bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void apply()}>{busy==="apply"?"Enregistrement…":separate?"Créer une variante IA":"Enregistrer les "+rows.length+" séquences"}</button><small className="block text-center text-slate-600">Enregistrement en brouillon, jamais de diffusion automatique.</small></footer>
  </>}
  </section></SequenceDialog>
 }

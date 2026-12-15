@@ -235,8 +235,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
   const fields=sequenceFields(form.subjectType);
-  const aiTarget=selectedConductor?.planned_duration_seconds??0;
-  const canGenerate=canEdit&&mode==="writing"&&!loading&&!saving&&!!selectedConductor&&["brouillon","en_construction","modifie"].includes(selectedConductor.workflow_state)&&subjects.length===0&&aiTarget>=60;
+  const aiTarget=selectedConductor?.planned_duration_seconds||plannedSeconds(selectedConductor?.name??"")||0;
+  const canGenerate=canEdit&&mode==="writing"&&!loading&&!saving&&!!selectedConductor&&["brouillon","en_construction","modifie"].includes(selectedConductor.workflow_state)&&aiTarget>=60;
 
   const loadConductors = useCallback(async () => {
     setError(null);
@@ -520,7 +520,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Génération intégrale réservée à un conducteur vide.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -590,7 +590,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             {archives.map(a=><button key={a.id} disabled={saving} className="aos-chip" onClick={()=>void changeEdition("restore",{},a)}>Restaurer · {a.name} · {a.air_date}</button>)}
             <datalist id="tv-presenters">{Array.from(new Set(conductors.map(a=>a.presenter_name).filter(Boolean))).map(n=><option key={n} value={n}/>)}</datalist>
           </div>}
-          {!studioId&&canEdit&&mode==="writing"&&selectedConductor&&<div><button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer un conducteur avec l’IA</button>{subjects.length>0&&<small className="ml-2 text-slate-500">Réservé aux conducteurs vides.</small>}</div>}
+          {!studioId&&canEdit&&mode==="writing"&&selectedConductor&&<div><button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer un conducteur avec l’IA</button>{subjects.length>0&&<small className="ml-2 text-slate-500">La proposition sera enregistrée séparément.</small>}</div>}
           {selectedConductor&&<EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={mode==="writing"&&canEdit} studio={!!studioId} busy={saving} change={changeEdition}/>}
           {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
@@ -600,7 +600,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
         </section>
 
-        {aiOpen&&selectedConductor&&<AiConductorDialog key={selectedConductor.id} edition={selectedConductor} target={aiTarget} onClose={()=>setAiOpen(false)} onApplied={async()=>{setAiOpen(false);await loadDetail(selectedId);setNotice("Conducteur IA enregistré en brouillon.");}}/>}
+        {aiOpen&&selectedConductor&&<AiConductorDialog separate={subjects.length>0} key={selectedConductor.id} edition={selectedConductor} target={aiTarget} onClose={()=>setAiOpen(false)} onApplied={async()=>{setAiOpen(false);await loadDetail(selectedId);setNotice("Conducteur IA enregistré en brouillon.");}}/>}
         {formOpen && (mode === "writing" || mode === "timeline") && canEdit && (
           <SequenceDialog onDismiss={dismissForm} busy={saving}>
           <section className="rounded-2xl bg-white p-5 md:p-6">
