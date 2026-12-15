@@ -4,6 +4,7 @@ import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,type Kind } fr
 import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
 import studioCss from "./antenna-studio.module.css";
+import { PresenterDesk } from "./presenter-desk";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
@@ -758,6 +759,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
           </section>
         )}
 
+        {studioId&&selectedConductor&&<PresenterDesk key={studioId} conductorId={studioId} sequences={subjects}/>}
         {studioId&&mode==="writing"&&<StudioRundown subjects={subjects} clock={selectedConductor?.name.split(" · ")[1]?.slice(0,5)??""} canEdit={canEdit&&!subjects.some(s=>s.live_state==="antenne")} saving={saving} onEdit={openEditSubject} onNew={openNewSubject} onArchive={setSubjectToArchive} onMove={moveSubject}/>}
         {mode === "writing" && (
           <details open={!studioId} className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer p-4 font-semibold text-navy">Suivi de production et validation des séquences</summary><WritingTable
