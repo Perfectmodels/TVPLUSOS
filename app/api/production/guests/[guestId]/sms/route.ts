@@ -19,7 +19,10 @@ export async function POST(request:Request,{params}:{params:{guestId:string}}){
  if(g.stage!=="invite_sent")return fail("Le parcours a déjà avancé.",409);
  if(!["not_sent","rejected"].includes(g.sms_invitation_status))return fail("SMS déjà accepté, en cours ou à vérifier auprès de TextBee. Aucun renvoi automatique.",409);
  const number=internationalSmsNumber(g.phone??"");if(!number)return fail("Renseignez un numéro international valide dans la fiche invité.");
- const message=("TV+ Afrique : Bonjour "+g.name+", vous etes invite(e) a "+(g.show_name||"notre emission")+" le "+g.air_date+". Merci de confirmer votre disponibilite aupres de notre equipe.").normalize("NFC");
+ const link=await auth.client.rpc("create_guest_confirmation_link",{p_guest:id,p_actor:auth.userId});
+ if(link.error||!link.data||typeof link.data.token!=="string"||link.data.response!=="pending")return fail("Lien de confirmation indisponible.",409);
+ const confirmation="https://v2.tvplusaos.com/invitation/"+link.data.token;
+ const message=("TV+ Afrique : Bonjour "+g.name+", vous etes invite(e) a "+(g.show_name||"notre emission")+" le "+g.air_date+". Confirmez : "+confirmation).normalize("NFC");
  if(message.length>320)return fail("Invitation trop longue : raccourcissez le nom ou l’intitulé de l’émission.");
  const attempt=new Date().toISOString();
  const claim=await auth.client.from("production_guests").update({sms_invitation_status:"sending",sms_invitation_attempted_at:attempt,sms_invitation_actor:auth.userId}).eq("id",id).eq("stage","invite_sent").eq("sms_invitation_status",g.sms_invitation_status).is("archived_at",null).select("id").maybeSingle();

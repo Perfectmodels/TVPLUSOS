@@ -35,7 +35,11 @@ export async function GET(request: Request) {
   }
   const { data, error } = await query.limit(200);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ guests: data ?? [] });
+  const ids=(data??[]).map(g=>g.id);
+  const links=ids.length?await authorization.client.from("production_guest_invitation_links").select("guest_id,response").in("guest_id",ids):{data:[],error:null};
+  if(links.error)return NextResponse.json({error:"Suivi des confirmations indisponible."},{status:503});
+  const responses=new Map((links.data??[]).map(l=>[l.guest_id,l.response]));
+  return NextResponse.json({ guests:(data??[]).map(g=>({...g,invitation_response:responses.get(g.id)??null})) });
 }
 
 export async function POST(request: Request) {

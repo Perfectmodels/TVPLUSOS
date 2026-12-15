@@ -1,9 +1,9 @@
 import {NextResponse} from "next/server";
-import {authorizeProduction} from "@/lib/admin-api";
+import {authorizeProduction,type AdminContext} from "@/lib/admin-api";
 import {canAccessProductionModule} from "@/lib/production";
 import {responsibleMemberFor,assignmentFilter} from "@/lib/staff-account";
 const fail=(error:string,status=400)=>NextResponse.json({error},{status,headers:{"Cache-Control":"private,no-store"}});
-async function access(request:Request,id:string){
+async function access(request:Request,id:string):Promise<{response:NextResponse}|{a:AdminContext;closed:boolean}>{
  const a=await authorizeProduction(request,["writing","timeline","presenter"]);if("response" in a)return a;
  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return {response:fail("Édition introuvable.",404)};
  const c=await a.client.from("production_conductors").select("id,workflow_state").eq("id",id).is("archived_at",null).maybeSingle();

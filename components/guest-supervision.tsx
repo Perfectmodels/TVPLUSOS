@@ -27,6 +27,7 @@ type Guest = {
   confirmed_at: string | null;
   qr_issued_at: string | null;
   created_at: string;
+  invitation_response?:string|null;
   sms_invitation_status?: "not_sent"|"sending"|"accepted"|"rejected"|"unknown";
   sms_invitation_accepted_at?:string|null;
 };
@@ -170,6 +171,12 @@ export function GuestSupervision() {
     }
   };
 
+  const [confirmationLink,setConfirmationLink]=useState("");
+  async function copyInvitation(guest:Guest){
+    if(savingId)return;setSavingId(guest.id);setError(null);setNotice(null);
+    try{const r=await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/invitation",{method:"POST"}) as {path:string};const link=window.location.origin+r.path;setConfirmationLink(link);try{await navigator.clipboard.writeText(link);setNotice("Lien personnel de confirmation copié.")}catch{setNotice("Copiez le lien de confirmation affiché.");}}
+    catch(e){setError(e instanceof Error?e.message:"Lien indisponible.")}finally{setSavingId(null)}
+  }
   const sendSms = async (guest: Guest) => {
     if(savingId||!window.confirm("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais peuvent s’appliquer selon le forfait SMS."))return;
     setSavingId(guest.id);setError(null);setNotice(null);
@@ -265,6 +272,7 @@ export function GuestSupervision() {
           </div>
         )}
 
+        {confirmationLink&&<div className="flex flex-wrap gap-2 rounded-xl border bg-white p-3"><input aria-label="Lien de confirmation" readOnly value={confirmationLink} className="min-w-0 flex-1 rounded-lg border p-2"/><button type="button" onClick={()=>setConfirmationLink("")}>Masquer</button></div>}
         {canManage && (
           <section id="invitation-tv" className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4">
@@ -342,6 +350,8 @@ export function GuestSupervision() {
                           {GUEST_STAGES[currentIndex]?.label}
                         </span>
                         {guest.sms_invitation_status&&guest.sms_invitation_status!=="not_sent"&&<span className="text-xs text-slate-600">{({sending:"SMS en cours / à vérifier",accepted:"SMS accepté",rejected:"SMS refusé",unknown:"SMS à vérifier"})[guest.sms_invitation_status]}</span>}
+                        {guest.invitation_response==="declined"&&<span className="text-xs font-semibold text-red-700">Indisponible (réponse de l’invité)</span>}
+                        {canManage&&guest.stage==="invite_sent"&&guest.invitation_response!=="declined"&&<button type="button" className="aos-chip" disabled={!!savingId} onClick={()=>void copyInvitation(guest)}>Copier le lien d’invitation</button>}
                         {canManage&&guest.stage==="invite_sent"&&guest.phone&&(!guest.sms_invitation_status||["not_sent","rejected"].includes(guest.sms_invitation_status))&&<button type="button" className="rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" disabled={!!savingId} onClick={()=>void sendSms(guest)}>Envoyer l’invitation par SMS</button>}
                         {canManage && guest.stage === "confirmed" && (
                           <button
