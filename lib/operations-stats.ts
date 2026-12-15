@@ -3,7 +3,7 @@ import { cleanTitle, readKind } from "./rundown";
 import type { SubjectType } from "./production";
 
 export type Edition = {id:string;name:string;air_date:string;show_id?:string|null};
-export type Sequence = {id:string;conductor_id:string;title:string;angle:string;subject_type:SubjectType;jri_id:string|null;workflow_state:string;broadcast_at:string|null;duration_seconds:number;actual_started_at:string|null;actual_ended_at:string|null;actual_duration_seconds:number|null;position:number;block_id?:string|null;block_title?:string};
+export type Sequence = {id:string;conductor_id:string;title:string;angle:string;subject_type:SubjectType;jri_id:string|null;responsible_member_id?:string|null;responsible_name?:string;workflow_state:string;broadcast_at:string|null;duration_seconds:number;actual_started_at:string|null;actual_ended_at:string|null;actual_duration_seconds:number|null;position:number;block_id?:string|null;block_title?:string};
 export type GuestVisit = {id:string;name:string;show_name:string;air_date:string;stage:string};
 export type Reporter = {id:string;nom:string;role_metier:string|null;role_metiers:string[]|null};
 export type WorkItem = {id:string;title:string;assigned_to:string|null;conductor_id:string|null;stage:string;work_date:string;published_at:string|null};
@@ -12,6 +12,7 @@ export type OperationsData = {personnel?:{id:string;nom:string;role:string;fonct
 export const showKey=(name:string)=>findShow(name)?.id ?? "custom-"+normalizeShow(name.split(" · ")[0]);
 export const showLabel=(name:string)=>findShow(name)?.name ?? name.split(" · ")[0];
 export function isReport(s:Sequence){return s.subject_type==="reportage"&&readKind(s.title,s.subject_type)==="Reportage";}
+export const responsibleId=(s:Sequence)=>s.responsible_member_id||s.jri_id;
 export function reportTitle(s:Sequence){return cleanTitle(s.title,s.subject_type);}
 export function isReporter(p:Reporter){return [p.role_metier,...(p.role_metiers??[])].some(r=>r==="journaliste"||r==="correspondant");}
 export function durationBetween(events:StageEvent[],start:string,end:string){
@@ -36,13 +37,14 @@ export function groupOperations(data:OperationsData){
 }
 export function reporterRows(data:OperationsData){
   const profiles=new Map(data.reporters.map(p=>[p.id,p]));
-  const ids=new Set(data.reporters.filter(isReporter).map(p=>p.id));
-  for(const s of data.sequences)if(isReport(s)&&s.jri_id)ids.add(s.jri_id);
+  const staff=new Map((data.personnel??[]).map(p=>[p.id,p.nom]));
+  const ids=new Set([...data.reporters.filter(isReporter).map(p=>p.id),...(data.personnel??[]).filter(p=>[p.role,...p.fonctions_metier].some(r=>r==="journaliste"||r==="correspondant")).map(p=>p.id)]);
+  for(const s of data.sequences){const id=responsibleId(s);if(isReport(s)&&id)ids.add(id);}
   for(const w of data.work)if(w.assigned_to)ids.add(w.assigned_to);
   return [...ids].map(id=>{
-    const reports=data.sequences.filter(s=>isReport(s)&&s.jri_id===id);
+    const reports=data.sequences.filter(s=>isReport(s)&&responsibleId(s)===id);
     const work=data.work.filter(w=>w.assigned_to===id).map(w=>({...w,minutes:durationBetween(data.events.filter(e=>e.item_id===w.id),"terrain","publication")}));
     const times=work.flatMap(w=>w.minutes===null?[]:[w.minutes]);
-    return {id,name:profiles.get(id)?.nom??"Collaborateur non identifié",reports,work,average:times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):null};
+    return {id,name:staff.get(id)??profiles.get(id)?.nom??reports.find(s=>s.responsible_name)?.responsible_name??"Collaborateur non identifié",reports,work,average:times.length?Math.round(times.reduce((a,b)=>a+b,0)/times.length):null};
   }).sort((a,b)=>b.reports.length-a.reports.length||a.name.localeCompare(b.name,"fr"));
 }

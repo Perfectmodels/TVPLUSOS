@@ -56,7 +56,7 @@ export async function GET(request: Request) {
     ? await authorization.client
         .from("production_subjects")
         .select(
-          "id, conductor_id, title, show_name, subject_type, workflow_state, broadcast_at, duration_seconds, jri_id, position",
+          "id, conductor_id, title, show_name, subject_type, workflow_state, broadcast_at, duration_seconds, jri_id, responsible_member_id, responsible_name, position",
         )
         .in("conductor_id", conductorIds)
         .is("archived_at", null)
@@ -103,7 +103,7 @@ export async function GET(request: Request) {
     schedule: subjects.map((subject) => ({
       ...subject,
       conductor_name: conductorNames.get(subject.conductor_id) ?? "",
-      jri_name: subject.jri_id ? jriNames.get(subject.jri_id) ?? null : null,
+      jri_name: subject.responsible_name || (subject.jri_id ? jriNames.get(subject.jri_id) ?? null : null),
     })),
     guests,
   });

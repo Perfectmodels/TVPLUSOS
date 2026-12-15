@@ -250,9 +250,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [formOpen, setFormOpen] = useState(false);
   const initialForm=useRef("");
   function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!window.confirm("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
-  useEffect(()=>{if(formOpen)initialForm.current=JSON.stringify(form);/* capture only at opening */
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  },[formOpen]);
+
   const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
 
@@ -525,7 +523,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const openNewSubject = (inBlock?:Subject) => {
     setEditingId(null);
     const title=selectedConductor?.name??"";
-    setForm({...emptySubject(),blockId:inBlock?.block_id??null,blockTitle:inBlock?.block_title??"",showName:findShow(title)?.name??(plannedSeconds(title)?title.split(" · ")[0]:"")});
+    const draft={...emptySubject(),blockId:inBlock?.block_id??null,blockTitle:inBlock?.block_title??"",showName:findShow(title)?.name??(plannedSeconds(title)?title.split(" · ")[0]:"")};
+    initialForm.current=JSON.stringify(draft);setForm(draft);
     setFormOpen(true);
     setError(null);
     setNotice(null);
@@ -533,7 +532,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   const openEditSubject = (subject: Subject) => {
     setEditingId(subject.id);
-    setForm({
+    const draft:SubjectForm={
       title: cleanTitle(subject.title,subject.subject_type),
       blockId:subject.block_id??null,blockTitle:subject.block_title??"",
       angle: subject.angle,
@@ -547,7 +546,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       script: subject.script,
       studioNotes: subject.studio_notes,
       cameraSource: subject.camera_source,
-    });
+    };
+    initialForm.current=JSON.stringify(draft);setForm(draft);
     setFormOpen(true);
     setError(null);
     setNotice(null);

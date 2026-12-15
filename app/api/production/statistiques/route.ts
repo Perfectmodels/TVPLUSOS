@@ -30,7 +30,7 @@ export async function GET(request:Request){
       collect<{id:string;nom:string;role:string;fonctions_metier:string[];sujets_historiques:number|null}>((a,b)=>db.from("membres").select("id,nom,role,fonctions_metier,sujets_historiques").eq("statut","actif").order("id").range(a,b)),
     ]);
     const ids=editions.map(e=>e.id);
-    const sequences=(await Promise.all(Array.from({length:Math.ceil(ids.length/100)},(_,i)=>collect<Sequence>((a,b)=>db.from("production_subjects").select("id,conductor_id,title,angle,subject_type,jri_id,workflow_state,broadcast_at,duration_seconds,actual_started_at,actual_ended_at,actual_duration_seconds,position,block_id,block_title").in("conductor_id",ids.slice(i*100,i*100+100)).is("archived_at",null).order("position").order("id").range(a,b))))).flat();
+    const sequences=(await Promise.all(Array.from({length:Math.ceil(ids.length/100)},(_,i)=>collect<Sequence>((a,b)=>db.from("production_subjects").select("id,conductor_id,title,angle,subject_type,jri_id,responsible_member_id,responsible_name,workflow_state,broadcast_at,duration_seconds,actual_started_at,actual_ended_at,actual_duration_seconds,position,block_id,block_title").in("conductor_id",ids.slice(i*100,i*100+100)).is("archived_at",null).order("position").order("id").range(a,b))))).flat();
     const newsroom=await (async()=>{
       const work=await collect<WorkItem>((a,b)=>db.from("newsroom_items").select("id,title,assigned_to,conductor_id,stage,work_date,published_at").eq("kind","reportage").eq("channel","antenne").gte("work_date",from).lte("work_date",to).order("id").range(a,b));
       const ids=work.map(w=>w.id);
