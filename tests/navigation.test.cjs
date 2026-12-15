@@ -17,9 +17,9 @@ function load(file, overrides = {}, env = process.env) {
   return module.exports;
 }
 
-function authorization(role, roles = []) {
+function authorization(role, roles = [], denied = []) {
   const client = { auth: { getUser: async () => ({ data: { user: { id: "test-user" } }, error: null }) },
-    from: () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: { role, role_metiers: roles }, error: null }) }) };
+    from: (table) => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: table==="account_module_restrictions"?{denied_modules:denied}:{ role, role_metiers: roles }, error: null }) }) };
   return load("lib/admin-api.ts", { "@supabase/supabase-js": { createClient: () => client } }, {
     NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-key", SUPABASE_SERVICE_ROLE_KEY: "test-server-key",
   });
@@ -129,4 +129,15 @@ test("Les widgets partagent le canal temps réel jusqu'au dernier démontage", a
   assert.equal(channels, 1); assert.equal(authSubscriptions, 1);
   cleanups[0](); assert.equal(removals, 0);
   cleanups[1](); assert.equal(removals, 1);
+});
+
+test("Les restrictions ne donnent jamais de nouveaux droits et s'appliquent aux routes partagées", async () => {
+ const limited=authorization("pointeur",["journaliste"],["cms"]);
+ assert.equal((await limited.authorizeProduction(request(),"cms")).response.status,403);
+ assert.equal((await limited.authorizeProduction(request(),["editorial","cms"])).response.status,403);
+ assert.equal((await limited.authorizeProduction(request(),"editorial",["cms"])).response.status,403);
+ assert.equal("response" in await limited.authorizeProduction(request(),"editorial"),false);
+ assert.equal((await limited.authorizeProduction(request(),"writing")).response.status,403);
+ assert.equal("response" in await authorization("admin",[],["cms"]).authorizeProduction(request(),"cms"),false);
+ assert.equal((await authorization("pointeur",["secretariat"],["guests"]).authorizeGuestStation(request(),"accueil")).response.status,403);
 });

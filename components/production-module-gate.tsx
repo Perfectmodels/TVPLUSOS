@@ -22,11 +22,12 @@ export function ProductionModuleGate({
 }) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
+  const denied=useTeamStore(s=>s.deniedModules);
   const loaded = useTeamStore((state) => state.loaded);
   const allowed =
     station !== undefined
-      ? canAccessGuestStation(appRole, roleMetiers, station)
-      : module !== undefined && canAccessProductionModule(appRole, roleMetiers, module);
+      ? canAccessGuestStation(appRole, roleMetiers, station,denied)
+      : module !== undefined && canAccessProductionModule(appRole, roleMetiers, module,denied);
 
   if (!loaded) return <BrandLoader />;
   if (!allowed) return <AccessDenied />;

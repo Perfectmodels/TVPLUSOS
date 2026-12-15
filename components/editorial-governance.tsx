@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { ConferenceProposals } from "@/components/conference-proposals";
 import { PageHeader } from "@/components/page-header";
@@ -17,6 +18,8 @@ import {
 } from "@/lib/governance";
 import { useTeamStore } from "@/lib/store";
 
+type EditionOption={id:string;name:string;air_date:string};
+type SubjectOption={id:string;title:string;angle:string;responsible_name:string;accountId:string|null;editorial_event_id:string|null};
 type UserOption = { id: string; nom: string; roleMetier: string | null; roleMetiers: string[]; role: string };
 type EventOption = { id: string; title: string; country: string; priority: string; status: string };
 type WatchOption = { id: string; title: string; country: string; status: string; urgency: string };
@@ -36,6 +39,7 @@ type Mission = {
   title: string; description: string; location: string; priority: string; status: string;
   assigned_to: string | null; assignee_name: string | null; starts_at: string | null; due_at: string | null;
   event_title: string | null;
+  subject_title?:string|null;conductor_id?:string|null;archive_count?:number;
 };
 type EditorialTask = {
   id: string; mission_id: string; title: string; description: string; status: string;
@@ -88,6 +92,10 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
   const [conferenceFormOpen, setConferenceFormOpen] = useState(false);
   const [decisionFormOpen, setDecisionFormOpen] = useState(false);
   const [missionFormOpen, setMissionFormOpen] = useState(false);
+  const [editions,setEditions]=useState<EditionOption[]>([]),[editionId,setEditionId]=useState(""),[subjects,setSubjects]=useState<SubjectOption[]>([]),[subjectId,setSubjectId]=useState("");
+  const [optionsLoading,setOptionsLoading]=useState(false);
+  useEffect(()=>{if(!missionFormOpen||!canManage)return;let live=true;void authenticatedRequest("/api/editorial/mission-options").then(v=>{if(live)setEditions((v as {editions:EditionOption[]}).editions)}).catch(e=>{if(live)setError(e instanceof Error?e.message:"Éditions indisponibles.")});return()=>{live=false}},[missionFormOpen,canManage]);
+  useEffect(()=>{setSubjectId("");setSubjects([]);if(!editionId){setOptionsLoading(false);return;}let live=true;setOptionsLoading(true);void authenticatedRequest("/api/editorial/mission-options?edition="+encodeURIComponent(editionId)).then(v=>{if(live)setSubjects((v as {subjects:SubjectOption[]}).subjects)}).catch(e=>{if(live)setError(e instanceof Error?e.message:"Séquences indisponibles.")}).finally(()=>{if(live)setOptionsLoading(false)});return()=>{live=false}},[editionId]);
   const [taskMissionId, setTaskMissionId] = useState<string | null>(null);
   const [taskForm, setTaskForm] = useState({ title: "", description: "", assignedTo: "", dueAt: "" });
   const [conferenceForm, setConferenceForm] = useState({
@@ -190,6 +198,7 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
   }, "La décision a été mise à jour.");
 
   const startMissionFromDecision = (decision: Decision) => {
+    setEditionId("");setSubjectId("");
     setMissionForm({
       decisionId: decision.id,
       eventId: decision.event_id ?? "",
@@ -207,10 +216,12 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
 
   const createMission = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if(editionId&&(!subjectId||!subjects.some(s=>s.id===subjectId))){setError("Choisissez une séquence de cette édition.");return;}
     await runAction(async () => {
       await authenticatedRequest("/api/editorial/missions", {
         method: "POST",
         body: JSON.stringify({
+          subjectId: subjectId || null,
           decisionId: missionForm.decisionId || null,
           eventId: missionForm.eventId || null,
           title: missionForm.title,
@@ -222,7 +233,7 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
           dueAt: missionForm.dueAt ? new Date(missionForm.dueAt).toISOString() : null,
         }),
       });
-      setMissionFormOpen(false);
+      setMissionFormOpen(false);setEditionId("");setSubjectId("");
       setMissionForm({ decisionId: "", eventId: "", title: "", description: "", location: "", priority: "normale", assignedTo: "", startsAt: "", dueAt: "" });
     }, "La mission a été créée.");
   };
@@ -359,8 +370,10 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
 
         {tab === "missions" && (
           <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="text-lg font-bold text-navy">Missions de rédaction</h2><p className="mt-1 text-sm text-slate-500">Responsable, priorité, échéance et résultat attendu.</p></div>{canManage && <button type="button" onClick={() => { setMissionForm({ decisionId: "", eventId: "", title: "", description: "", location: "", priority: "normale", assignedTo: "", startsAt: "", dueAt: "" }); setMissionFormOpen((open) => !open); }} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">{missionFormOpen ? "Fermer" : "+ Nouvelle mission"}</button>}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="text-lg font-bold text-navy">Missions de rédaction</h2><p className="mt-1 text-sm text-slate-500">Responsable, priorité, échéance et résultat attendu.</p></div>{canManage && <button type="button" onClick={() => { setEditionId("");setSubjectId("");setMissionForm({ decisionId: "", eventId: "", title: "", description: "", location: "", priority: "normale", assignedTo: "", startsAt: "", dueAt: "" }); setMissionFormOpen((open) => !open); }} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">{missionFormOpen ? "Fermer" : "+ Nouvelle mission"}</button>}</div>
             {missionFormOpen && canManage && <form onSubmit={createMission} className="grid gap-4 border-b border-slate-100 bg-slate-50/60 p-5 md:grid-cols-2">
+              <label className={labelClass}>Édition liée (facultative)<select className={fieldClass} value={editionId} onChange={e=>setEditionId(e.target.value)}><option value="">Mission indépendante</option>{editions.map(e=><option key={e.id} value={e.id}>{e.air_date} · {e.name}</option>)}</select></label>
+              {editionId&&<label className={labelClass}>Reportage ou duplex<select required className={fieldClass} value={subjectId} disabled={optionsLoading} onChange={e=>{const id=e.target.value;setSubjectId(id);const s=subjects.find(v=>v.id===id);if(s)setMissionForm(f=>({...f,title:f.title||s.title.slice(0,180),description:f.description||s.angle,assignedTo:s.accountId&&data.users.some(u=>u.id===s.accountId)?s.accountId:f.assignedTo,eventId:f.eventId||s.editorial_event_id||""}))}}><option value="">{optionsLoading?"Chargement…":"Choisir une séquence"}</option>{subjects.map(s=><option key={s.id} value={s.id}>{s.title} · {s.responsible_name||"Sans responsable"}</option>)}</select>{subjectId&&subjects.find(s=>s.id===subjectId)?.responsible_name&&!subjects.find(s=>s.id===subjectId)?.accountId&&<small className="block text-amber-700">Le responsable de la séquence n’a pas encore de compte associé. Affectez la mission après liaison du compte.</small>}</label>}
               <label className={`${labelClass} md:col-span-2`}>Mission
                 <input required maxLength={180} value={missionForm.title} onChange={(e) => setMissionForm({ ...missionForm, title: e.target.value })} className={fieldClass} placeholder="Réaliser un reportage…" />
               </label>
@@ -391,7 +404,7 @@ export function EditorialGovernance({ initialTab = "conferences" }: { initialTab
               const missionTasks = data.tasks.filter((task) => task.mission_id === mission.id);
               return <li key={mission.id} className="p-5 sm:p-6">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                  <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-navy">{mission.title}</h3><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">{label(MISSION_STATUSES, mission.status)}</span><span className="text-xs text-slate-500">Priorité {label(MISSION_PRIORITIES, mission.priority)}</span></div>{mission.description && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{mission.description}</p>}<p className="mt-1 text-xs text-slate-400">{mission.event_title ? `Événement : ${mission.event_title} · ` : ""}Responsable : {mission.assignee_name ?? "À affecter"} · Échéance : {formatDate(mission.due_at)}{mission.location ? ` · ${mission.location}` : ""}</p></div>
+                  <div><div className="flex flex-wrap items-center gap-2"><h3 className="font-bold text-navy">{mission.title}</h3><span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-700">{label(MISSION_STATUSES, mission.status)}</span><span className="text-xs text-slate-500">Priorité {label(MISSION_PRIORITIES, mission.priority)}</span></div>{mission.subject_title&&mission.conductor_id&&<Link href={"/production/conducteurs/"+encodeURIComponent(mission.conductor_id)} className="text-sm font-semibold text-blue-700 underline">Séquence : {mission.subject_title}</Link>}{typeof mission.archive_count==="number"&&mission.archive_count>0&&<p className="text-xs text-slate-500">{mission.archive_count} archive(s) liée(s) à la séquence</p>}{mission.description && <p className="mt-1 whitespace-pre-wrap text-sm text-slate-600">{mission.description}</p>}<p className="mt-1 text-xs text-slate-400">{mission.event_title ? `Événement : ${mission.event_title} · ` : ""}Responsable : {mission.assignee_name ?? "À affecter"} · Échéance : {formatDate(mission.due_at)}{mission.location ? ` · ${mission.location}` : ""}</p></div>
                   <div className="flex gap-2">{canManage && <button type="button" onClick={() => { setTaskMissionId(mission.id); setTaskForm({ title: "", description: "", assignedTo: mission.assigned_to ?? "", dueAt: "" }); }} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">+ Tâche</button>}{(canManage || mission.assigned_to === currentUserId) && <select aria-label={`Statut de ${mission.title}`} disabled={saving} value={mission.status} onChange={(e) => { if (isEnumValue(MISSION_STATUSES, e.target.value)) void updateMission(mission, e.target.value); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs">{MISSION_STATUSES.map((status) => <option key={status.value} value={status.value}>{label(MISSION_STATUSES, status.value)}</option>)}</select>}</div>
                 </div>
                 {(taskMissionId === mission.id && canManage) && <form onSubmit={createTask} className="mt-4 grid gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 md:grid-cols-2">

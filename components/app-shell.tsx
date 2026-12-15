@@ -18,13 +18,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   const appRole = useTeamStore((s) => s.appRole);
   const loaded = useTeamStore((s) => s.loaded);
   const roles=useTeamStore(s=>s.roleMetiers);
+  const denied=useTeamStore(s=>s.deniedModules);
   const userId=useTeamStore(s=>s.userId);
   const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
   const [initializationError, setInitializationError] = useState<string | null>(null);
-  const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"));
+  const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/inscription" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"));
 
   useEffect(() => {
-    if (!supabase || pathname === "/auth/callback" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"))) return;
+    if (!supabase || pathname === "/inscription" || pathname === "/auth/callback" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"))) return;
     const client = supabase;
     let isMounted = true;
     let channel: ReturnType<typeof client.channel> | null = null;
@@ -128,7 +129,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     <div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
       <Sidebar />
-      {userId&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(appRole,roles,m))&&<BreakingAlert key={userId} userId={userId}/> }
+      {userId&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(appRole,roles,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
       <video aria-hidden="true" className="aos-motion-eye" autoPlay muted loop playsInline preload="auto" poster="/images/tvplus-eye.webp" src="/media/tvplus-eye.mp4" />
       <main id="contenu-principal" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 overflow-x-clip md:min-h-screen">
         {(initializationError || error) && (

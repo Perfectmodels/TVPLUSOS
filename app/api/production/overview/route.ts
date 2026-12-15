@@ -10,7 +10,7 @@ function isIsoDate(value: string) {
 }
 
 export async function GET(request: Request) {
-  const authorization = await authorizeProduction(request, "overview");
+  const authorization = await authorizeProduction(request, "overview",["writing","timeline","guests","presenter"]);
   if ("response" in authorization) return authorization.response;
 
   const url = new URL(request.url);

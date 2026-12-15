@@ -1,1 +1,7 @@
-{}
+{
+  "git": {
+    "deploymentEnabled": {
+      "maintenance-batch-20261215": false
+    }
+  }
+}

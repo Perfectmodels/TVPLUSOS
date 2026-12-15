@@ -11,7 +11,7 @@ const fields="id,title,proposal_angle,proposal_examples,proposed_by,proposed_at,
 type Context={params:{conferenceId:string}};
 type ConferenceContext = {response:NextResponse}|{auth:AdminContext;conference:{id:string;starts_at:string;status:string};manager:boolean};
 async function context(request:Request,id:string):Promise<ConferenceContext>{
-  const auth=await authorizeProduction(request,"editorial");
+  const auth=await authorizeProduction(request,"editorial",["tasks"]);
   if("response" in auth)return auth;
   if(!uuid.test(id))return {response:fail("Conférence introuvable.",404)};
   const {data:conference,error}=await auth.client.from("editorial_conferences").select("id,starts_at,status").eq("id",id).is("archived_at",null).maybeSingle();

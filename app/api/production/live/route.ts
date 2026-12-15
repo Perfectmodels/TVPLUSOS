@@ -11,7 +11,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export async function POST(request: Request) {
-  const authorization = await authorizeProduction(request, "timeline");
+  const authorization = await authorizeProduction(request, "timeline",["presenter"]);
   if ("response" in authorization) return authorization.response;
   if (!canControlLive(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "Le contrôle du direct est réservé à la direction éditoriale et à la réalisation." }, { status: 403 });

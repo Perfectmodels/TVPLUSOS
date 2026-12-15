@@ -3,6 +3,7 @@
 import {authenticatedRequest} from "@/lib/api-client";
 import {BlockComposer} from "./block-composer";
 import {validLine,requiresResponsible,type Line} from "@/lib/rundown";
+import {useShowCatalog} from "@/lib/use-show-catalog";
 import {useState} from "react";
 import {workDay} from "@/lib/newsroom";
 import {editionName,findShow,timeSlot} from "@/lib/show-catalog";
@@ -26,21 +27,22 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
   const [presenter,setPresenter]=useState("");
   const [opening,setOpening]=useState("");
   const [closing,setClosing]=useState("");
-  const show=special?undefined:findShow(name);
+  const catalog=useShowCatalog();
+  const show=special?undefined:findShow(name,catalog.shows);
   const minutes=Number(duration);
   const slot=timeSlot(start,minutes);
   const title=editionName(name.replaceAll(" · "," — "),start,minutes,subtitle);
-  const existing=conductors.find(c=>c.air_date===date&&(show?c.show_id===show.id||(!c.show_id&&findShow(c.name)?.id===show.id):c.name.toLowerCase()===title.toLowerCase()));
+  const existing=conductors.find(c=>c.air_date===date&&(show?c.show_id===show.id||(!c.show_id&&findShow(c.name,catalog.shows)?.id===show.id):c.name.toLowerCase()===title.toLowerCase()));
   const sunday=new Date(date+"T12:00:00Z").getUTCDay()===0;
   const offGrid=Boolean(date&&show?.schedule&&sunday!==(show.schedule==="sunday"));
   function select(value:string){
-    const next=findShow(value);
-    setName(value);setSpecial(!value);setStart(next?.start??"");setDuration(next?.minutes?.toString()??"");
+    const next=findShow(value,catalog.shows);
+    setName(value);setSpecial(false);setStart(next?.start??"");setDuration(next?.minutes?.toString()??"");
   }
   return <form className={styles.creator} onSubmit={async event=>{
     event.preventDefault();
     if(existing){open(existing.id);return;}
-    if(saving||!slot||!name.trim()||title.length>120||!date)return;
+    if(saving||!slot||!name.trim()||title.length>120||!date||!special&&(!show||show.archive||catalog.loading||!!catalog.error))return;
     if((rows.length>100||!rows.every(validLine)))return;
     const ok=await create({presenter,opening,closing,sequences:rows,name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
     if(ok){setPresenter("");setOpening("");setClosing("");setSubtitle("");update([]);setResetKey(k=>k+1)}
@@ -51,7 +53,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
         <button type="button" aria-pressed={special} onClick={()=>{select("");setSpecial(!special)}}>{special?"Retour à la grille":"+ Édition spéciale"}</button>
       </div>
       {special?<label>Nom de l’émission<input required maxLength={70} value={name} placeholder="Nom du programme" onChange={e=>setName(e.target.value)}/></label>:
-        <ShowPicker value={name} onChange={select}/>}
+        <>{catalog.loading?<p>Chargement des émissions…</p>:catalog.error?<p role="alert">{catalog.error} <button type="button" onClick={()=>void catalog.load()}>Réessayer</button></p>:<ShowPicker value={name} onChange={select} catalog={catalog.shows}/>}</>}
       <div className={styles.fields}>
         <label>Date de diffusion<input type="date" required value={date} onChange={e=>setDate(e.target.value)}/></label>
         <label>Heure de Libreville<input type="time" required value={start} onChange={e=>setStart(e.target.value)}/></label>
@@ -82,7 +84,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
           <strong>{name.trim()?(title||name):"Sélectionnez une émission"}</strong>
           {existing&&<p>Ce conducteur existe déjà pour cette date.</p>}
         </div>
-        <button type="submit" formNoValidate={!!existing} disabled={saving||(!existing&&(!rows.every(validLine)||!date||!name.trim()||!slot||title.length>120))}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer l’édition →"}</button>
+        <button type="submit" formNoValidate={!!existing} disabled={saving||(!existing&&(!rows.every(validLine)||!date||!name.trim()||!slot||title.length>120||!special&&(!show||!!show.archive||catalog.loading||!!catalog.error)))}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer l’édition →"}</button>
       </div>
     </fieldset>
   </form>

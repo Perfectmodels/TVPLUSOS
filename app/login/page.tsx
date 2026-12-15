@@ -188,7 +188,7 @@ export default function LoginPage() {
           </form>
 
           <p className="robot-help">
-            <Link href="/mot-de-passe-oublie" className="text-cyan-200 underline">Mot de passe oublié ?</Link> Pour créer un compte, contactez l’administrateur TV+.
+            <Link href="/mot-de-passe-oublie" className="text-cyan-200 underline">Mot de passe oublié ?</Link> <Link href="/inscription" className="text-cyan-200 underline">Demander une inscription</Link>.
           </p>
 
           <details className="robot-first">

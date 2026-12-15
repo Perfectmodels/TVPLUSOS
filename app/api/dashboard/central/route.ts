@@ -27,7 +27,9 @@ export async function GET(request: Request) {
     { key: "taches", table: "editorial_tasks" },
   ] as const;
 
+  const modules={veille:["editorial"],sujets:["timeline","writing"],conducteurs:["writing","presenter"],contenus:["cms"],publications:["digital"],missions:["tasks"],taches:["tasks"]} as const;
   const results = await Promise.all(sources.map(async ({ key, table }) => {
+    if(auth.appRole!=="admin"&&modules[key].some(m=>auth.deniedModules?.includes(m)))return [key,null,null] as const;
     let query = auth.client.from(table).select("id", { count: "exact", head: true }).is("archived_at", null);
     // Non-management staff only receive counts for their own assigned work
     // where the schema supports an assignment column.

@@ -4,7 +4,7 @@ import type { AppRole, RoleKey } from "@/lib/types";
 
 export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation };
 export type NavigationSection = { key: string; label: string; items: NavigationItem[] };
-export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[]): NavigationSection[] {
+export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],denied:readonly ProductionModule[]=[]): NavigationSection[] {
   if (!appRole || appRole === "en_attente") return [];
   const sections: NavigationSection[] = [
     { key: "overview", label: "Vue générale", items: [
@@ -41,6 +41,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     { key: "mediatheque", label: "Médiathèque", items: [{ href: "/archives", label: "Archives et droits", module: "archives" }] },
     { key: "collaborateurs", label: "Collaborateurs", items: [
       { href: "/collaborateurs", label: "Gestion du personnel", personnel: true },
+      { href: "/administration/inscriptions", label: "Demandes d’inscription", adminOnly: true },
       { href: "/equipes", label: "Annuaire des équipes", team: true },
       { href: "/pointage", label: "Présences et disponibilités", team: true },
 
@@ -49,12 +50,17 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[])
     { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
     { key: "systeme", label: "Administration système", items: [
       { href: "/administration/systeme", label: "Configuration et services", adminOnly: true },
+      { href: "/administration/emissions", label: "Catalogue des émissions", adminOnly: true },
+      { href: "/administration/permissions", label: "Permissions personnalisées", adminOnly: true },
+      { href: "/administration/roles", label: "Rôles personnalisés", adminOnly: true },
+      { href: "/administration/organisations", label: "Organisations et médias", adminOnly: true },
+      { href: "/administration/gateway", label: "TV+A Gateway", adminOnly: true },
       { href: "/administration/recherche", label: "Recherche globale", adminOnly: true },
     ] },
   ];
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module) :
-      item.station ? canAccessGuestStation(appRole, roles, item.station) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
+    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
+      item.station ? canAccessGuestStation(appRole, roles, item.station,denied) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
   ) })).filter((section) => section.items.length > 0);
 }
 

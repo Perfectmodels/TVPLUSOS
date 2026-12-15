@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { authorizeUser } from "@/lib/admin-api";
+import { authorizeProduction } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
 import { hasBusinessRole } from "@/lib/types";
 
 export async function GET(request: Request) {
-  const authorization = await authorizeUser(request);
+  const authorization = await authorizeProduction(request,"tasks",["editorial","writing","timeline","archives"]);
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente" || (authorization.appRole !== "admin" && !authorization.roleMetiers.length)) {
     return NextResponse.json({ error: "Aucun métier actif n’est associé à ce compte." }, { status: 403 });
@@ -138,6 +138,14 @@ export async function GET(request: Request) {
   const visibleDecisions = canViewAll
     ? decisions
     : decisions.filter((decision) => decision.assigned_to === authorization.userId);
+  const subjectIds=[...new Set(visibleMissions.flatMap(m=>m.subject_id?[m.subject_id]:[]))];
+  const [subjectRows,archiveRows]=subjectIds.length?await Promise.all([
+    authorization.client.from("production_subjects").select("id,title,conductor_id").in("id",subjectIds),
+    authorization.client.from("editorial_archives").select("subject_id").in("subject_id",subjectIds).is("archived_at",null).limit(1000)
+  ]):[{data:[],error:null},{data:[],error:null}];
+  if(subjectRows.error||archiveRows.error)return NextResponse.json({error:"Liens de production indisponibles."},{status:503});
+  const subjectMap=new Map<string,{id:string;title:string;conductor_id:string}>((subjectRows.data??[]).map(s=>[s.id,s]));
+  const archiveCounts=new Map<string,number>();for(const a of archiveRows.data??[])if(a.subject_id)archiveCounts.set(a.subject_id,(archiveCounts.get(a.subject_id)??0)+1);
   const visibleEventIds = new Set([
     ...visibleDecisions.flatMap((decision) => decision.event_id ? [decision.event_id] : []),
     ...visibleMissions.flatMap((mission) => mission.event_id ? [mission.event_id] : []),
@@ -159,6 +167,9 @@ export async function GET(request: Request) {
     })),
     missions: visibleMissions.map((mission) => ({
       ...mission,
+      subject_title:mission.subject_id?subjectMap.get(mission.subject_id)?.title??null:null,
+      conductor_id:mission.subject_id?subjectMap.get(mission.subject_id)?.conductor_id??null:null,
+      archive_count:mission.subject_id?archiveCounts.get(mission.subject_id)??0:0,
       assignee_name: mission.assigned_to ? namesById.get(mission.assigned_to) ?? null : null,
       event_title: mission.event_id ? eventMap.get(mission.event_id)?.title ?? null : null,
     })),

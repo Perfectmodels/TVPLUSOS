@@ -2,7 +2,7 @@
 // Grille indicative : https://www.tvplusafrique.com/programme-tv et /replay-emissions
 export type Show = {
   id:string; name:string; description:string; aliases:string[];
-  start?:string; minutes?:number; schedule?:"week"|"sunday"; archive?:boolean;
+  start?:string; minutes?:number; schedule?:"week"|"sunday"; archive?:boolean; version?:string;
 };
 export const SHOWS:readonly Show[]=[
   {id:"mid-info",name:"Mid’Info",description:"Information",start:"12:00",minutes:180,schedule:"week",aliases:["Mid'Info de la semaine","Mid Infos"]},
@@ -24,9 +24,9 @@ export function period(show:Show){
     show.archive?"Catalogue historique · horaire à confirmer":"Horaire à définir";
 }
 export const normalizeShow=(text:string)=>text.toLowerCase().replace(/œ/g,"oe").normalize("NFD").replace(/[^a-z0-9]/g,"");
-export function findShow(name:string){
+export function findShow(name:string,catalog:readonly Show[]=SHOWS){
   const key=normalizeShow(name.split(" · ")[0]);
-  return SHOWS.find(s=>[s.name,...s.aliases].some(alias=>normalizeShow(alias)===key));
+  return catalog.find(s=>[s.name,...s.aliases].some(alias=>normalizeShow(alias)===key));
 }
 export function timeSlot(start:string,minutes:number){
   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(start)||!Number.isInteger(minutes)||minutes<1||minutes>1440)return null;

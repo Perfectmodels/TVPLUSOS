@@ -24,7 +24,7 @@ function validUrl(value: string) {
 }
 
 export async function GET(request: Request) {
-  const authorization = await authorizeProduction(request, "archives");
+  const authorization = await authorizeProduction(request, "archives",["editorial","writing","timeline","digital"]);
   if ("response" in authorization) return authorization.response;
   const params = new URL(request.url).searchParams;
   const query = (params.get("q") ?? "").trim().slice(0, 100);
@@ -62,7 +62,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const authorization = await authorizeProduction(request, "archives");
+  const authorization = await authorizeProduction(request, "archives",["editorial","writing","timeline","digital"]);
   if ("response" in authorization) return authorization.response;
   if (!canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "L’indexation des archives est réservée aux responsables éditoriaux." }, { status: 403 });
@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   ]);
   const referenceError = referenceChecks.find((result) => result.error)?.error;
   if (referenceError) return NextResponse.json({ error: referenceError.message }, { status: 500 });
-  if (referenceChecks.some((result) => !result.data)) {
+  if (referenceChecks.some((result,index) => [body.eventId,body.subjectId,body.publicationId][index] && !result.data)) {
     return NextResponse.json({ error: "Un contenu associé à cette archive est introuvable." }, { status: 404 });
   }
 
