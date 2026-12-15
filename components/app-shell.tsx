@@ -21,10 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const userId=useTeamStore(s=>s.userId);
   const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
   const [initializationError, setInitializationError] = useState<string | null>(null);
-  const isPublicPage = pathname === "/" || pathname === "/login";
+  const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie";
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || pathname === "/auth/callback") return;
     const client = supabase;
     let isMounted = true;
     let channel: ReturnType<typeof client.channel> | null = null;
@@ -85,7 +85,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       if (authTimer) clearTimeout(authTimer);
       if (channel) client.removeChannel(channel);
     };
-  }, [isPublicPage, load, router]);
+  }, [isPublicPage, load, router, pathname]);
 
   if (isPublicPage) return <main className="min-w-0 w-full flex-1">{children}</main>;
   if (isInitializing && !loaded) return <BrandLoader />;
