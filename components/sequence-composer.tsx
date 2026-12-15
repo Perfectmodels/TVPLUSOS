@@ -42,7 +42,7 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
       const fields=sequenceFields(r.kind);
       const begin=elapsedTime;
       elapsedTime+=r.seconds;
-      return <div className={css.row} key={i} onDragOver={e=>{if(drag>=0)e.preventDefault()}}
+      return <div data-sequence-editor="" className={css.row} key={i} onDragOver={e=>{if(drag>=0)e.preventDefault()}}
         onDrop={e=>{if(drag>=0){e.preventDefault();move(drag,i);grab(-1)}}}>
         <div className={css.line}>
           <span draggable onDragStart={e=>{e.dataTransfer.setData("text/plain",String(i));grab(i)}} onDragEnd={()=>grab(-1)} title="Déplacer la séquence">⠿ {i+1}</span>

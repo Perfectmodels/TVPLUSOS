@@ -4,7 +4,7 @@ import {authenticatedRequest} from "@/lib/api-client";
 import {BlockComposer} from "./block-composer";
 import {validLine,requiresResponsible,type Line} from "@/lib/rundown";
 import {useShowCatalog} from "@/lib/use-show-catalog";
-import {useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import {workDay} from "@/lib/newsroom";
 import {editionName,findShow,timeSlot} from "@/lib/show-catalog";
 import {ShowPicker} from "./show-picker";
@@ -15,6 +15,7 @@ type Existing={show_id?:string|null;id:string;name:string;air_date:string};
 export function ConductorCreator({saving,conductors,create,open,metadataOnly=false}:{
   metadataOnly?:boolean; saving:boolean; conductors:Existing[]; create:(draft:EditionDraft)=>Promise<boolean>; open:(id:string)=>void
 }){
+  const [generated,setGenerated]=useState(false);
   const [brief,setBrief]=useState(""),[generating,setGenerating]=useState(false),[aiError,setAiError]=useState("");
   const [rows,update]=useState<Line[]>([]);
   const [resetKey,setResetKey]=useState(0);
@@ -28,6 +29,13 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
   const [opening,setOpening]=useState("");
   const [closing,setClosing]=useState("");
   const catalog=useShowCatalog();
+  const prepared=useRef(false);
+  useEffect(()=>{
+    if(prepared.current||catalog.loading||catalog.error)return;
+    const pick=findShow(new URLSearchParams(window.location.search).get("prepare")||"",catalog.shows);
+    if(!pick||pick.archive)return;
+    prepared.current=true;setName(pick.name);setStart(pick.start??"");setDuration(String(pick.minutes));
+  },[catalog.shows,catalog.loading,catalog.error]);
   const show=special?undefined:findShow(name,catalog.shows);
   const minutes=Number(duration);
   const slot=timeSlot(start,minutes);
@@ -45,7 +53,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
     if(saving||!slot||!name.trim()||title.length>120||!date||!special&&(!show||show.archive||catalog.loading||!!catalog.error))return;
     if((rows.length>100||!rows.every(validLine)))return;
     const ok=await create({presenter,opening,closing,sequences:rows,name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
-    if(ok){setPresenter("");setOpening("");setClosing("");setSubtitle("");update([]);setResetKey(k=>k+1)}
+    if(ok){setGenerated(false);setPresenter("");setOpening("");setClosing("");setSubtitle("");update([]);setResetKey(k=>k+1)}
   }}>
     <fieldset disabled={saving||generating}>
       <div className={styles.intro}>
@@ -70,13 +78,37 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
       {!metadataOnly&&!existing&&<><div className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
  <label>Sujets à traiter avec l’IA<textarea className="w-full rounded-lg border p-3" rows={3} maxLength={3000} value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Décrivez les thèmes et les angles de l’émission…"/></label>
  <button type="button" className="rounded-lg bg-blue-700 p-3 font-bold text-white" onClick={async()=>{
- if(!slot||!name.trim()||!date||brief.trim().length<8){setAiError("Choisissez une émission, une date et un créneau, puis saisissez au moins 8 caractères.");return}
+ if(!slot||!name.trim()||!date||!brief.trim()){setAiError("Choisissez une émission, une date et un créneau, puis saisissez un sujet.");return}
  if(rows.length&&!confirm("Remplacer les séquences non enregistrées par la proposition IA si la génération réussit ?"))return;
  setGenerating(true);setAiError("");
  try{const draft=await authenticatedRequest("/api/production/conductors/preview/ai",{method:"POST",timeoutMs:45000,body:JSON.stringify({action:"generate",brief,name:title,date,start,minutes})}) as {rows:Line[]};
- if(!draft.rows?.length)throw Error("Aucune séquence générée.");update(draft.rows);setResetKey(k=>k+1)}
+ if(!draft.rows?.length)throw Error("Aucune séquence générée.");setGenerated(true);update(draft.rows);setResetKey(k=>k+1)}
  catch(e){setAiError(e instanceof Error?e.message:"Génération impossible.")}finally{setGenerating(false)}
  }}>{generating?"Génération en cours…":"Générer avec l’IA"}</button>
+ {generated&&rows.length>0&&<div role="status" className="space-y-2 rounded-lg bg-white p-3 text-sm text-slate-800">
+ <strong>{rows.length} séquences · {Math.floor(rows.reduce((n,r)=>n+r.seconds,0)/60)} min · Brouillon non enregistré</strong>
+ <p>{rows.every(validLine)?"Vous pouvez créer l’édition.":"Complétez les séquences suivantes avant de créer l’édition. Sélectionnez une ligne pour la retrouver."}</p>
+ {rows.map((r,i)=>validLine({...r})?null:<button key={i} type="button" className="block rounded-lg border px-3 py-2 text-left text-blue-900" onClick={e=>{
+ const el=e.currentTarget.closest("form")?.querySelectorAll<HTMLElement>("[data-sequence-editor]")[i];
+ el?.scrollIntoView({block:"center"});el?.querySelector<HTMLElement>("input")?.focus({preventScroll:true})
+ }}>{i+1}. {r.title} — {requiresResponsible(r.kind)&&!r.responsibleMemberId?"Choisir le JRI":r.kind==="Débat"?"Choisir les intervenants":"Vérifier les champs"}</button>)}
+ <button type="button" className="rounded-lg border px-3 py-2 font-semibold" onClick={()=>{
+ const url=URL.createObjectURL(new Blob([JSON.stringify({format:"tvplus-rundown-1",title,date,brief,rows},null,2)],{type:"application/json"}));
+ const link=document.createElement("a");link.href=url;link.download="conducteur-"+date+".json";link.click();setTimeout(()=>URL.revokeObjectURL(url),5000)
+ }}>Télécharger le brouillon</button>
+ </div>}
+ <details><summary className="cursor-pointer text-sm font-semibold">Reprendre un brouillon téléchargé</summary>
+ <input type="file" accept=".json" onChange={async e=>{
+ const file=e.target.files?.[0];e.target.value="";if(!file)return;
+ try{
+ if(file.size>1500000)throw Error();
+ const data=JSON.parse(await file.text());
+ if(data?.format!=="tvplus-rundown-1"||typeof data.brief!=="string"||data.brief.length>3000||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>100||!data.rows.every((r:Line)=>r&&validLine({...r,responsibleMemberId:"pending",speakerIds:["a","b"]})&&(r.responsibleMemberId===undefined||typeof r.responsibleMemberId==="string")&&(r.speakerIds===undefined||Array.isArray(r.speakerIds)&&r.speakerIds.every(x=>typeof x==="string"))))throw Error();
+ if(!slot||!name.trim()||data.title!==title||data.date!==date){setAiError("Sélectionnez la même émission, le même créneau et la même date que le brouillon.");return}
+ if(rows.length&&!confirm("Remplacer les séquences affichées par le brouillon téléchargé ?"))return;
+ setBrief(data.brief);update(data.rows);setGenerated(true);setResetKey(k=>k+1);setAiError("")
+ }catch{setAiError("Ce fichier de brouillon est invalide.")}
+ }}/></details>
  {aiError&&<p role="alert" className="text-red-800">{aiError}</p>}</div><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>requiresResponsible(r.kind)&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage et duplex doit avoir un JRI responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
       {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez la date pour créer une autre édition.</p>}
       <div className={styles.preview}>

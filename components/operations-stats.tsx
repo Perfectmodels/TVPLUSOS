@@ -38,7 +38,7 @@ export function OperationsStats({mode,showId,initialFrom,initialTo}:{mode:"shows
   const filtered=search.toLocaleLowerCase("fr").trim();
   const query=new URLSearchParams({from,to});
   return <section className="min-w-0 space-y-6 p-5 sm:p-8">
-    <header className="rounded-2xl bg-navy p-6 text-white"><p className="text-xs uppercase tracking-widest text-blue-200">TV+ Afrique · Pilotage opérationnel</p><h1 className="mt-2 text-3xl font-bold">{mode==="reporters"?"Statistiques des journalistes":showId?show?.name??"Fiche émission":"Répertoire des émissions"}</h1><p className="mt-2 text-sm text-blue-100">Données réelles des conducteurs, signatures, reportages et invitations.</p></header>
+    <header className="rounded-2xl bg-navy p-6 text-white"><p className="text-xs uppercase tracking-widest text-blue-200">TV+ Afrique · Pilotage opérationnel</p><h1 className="mt-2 text-3xl font-bold">{mode==="reporters"?"Statistiques des journalistes":showId?show?.name??"Fiche émission":"Répertoire des émissions"}</h1><p className="mt-2 text-sm text-blue-100">Données réelles des conducteurs, signatures, reportages et invitations.</p>{showId&&show&&<Link className="mt-4 inline-flex rounded-lg bg-white px-4 py-3 font-bold text-blue-900" href={"/production/conducteurs?prepare="+encodeURIComponent(show.name)}>Préparer un conducteur avec l’IA</Link>}</header>
     <div className="flex flex-wrap items-end gap-3">
       <label className="grid gap-1 text-xs font-semibold text-slate-600">Du<input className={input} type="date" value={from} max={to} onChange={e=>setFrom(e.target.value)}/></label>
       <label className="grid gap-1 text-xs font-semibold text-slate-600">Au<input className={input} type="date" value={to} min={from} onChange={e=>setTo(e.target.value)}/></label>

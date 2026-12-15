@@ -4,10 +4,13 @@ const record=(v:unknown):v is Record<string,unknown>=>Boolean(v&&typeof v==="obj
 const text=(v:unknown,max:number)=>typeof v==="string"?v.trim().slice(0,max):"";
 export function readAiDraft(value:unknown,target:number):Line[]{
  if(!record(value)||!Array.isArray(value.sequences)||value.sequences.length<3||value.sequences.length>40||!Number.isInteger(target)||target<60||target>86400)throw Error("Le modèle n’a pas retourné un conducteur exploitable.");
+ let lastBlock="",blockId="";
  const rows=value.sequences.map((v:unknown):Line=>{
   if(!record(v)||!isKind(v.kind)||typeof v.seconds!=="number"||!Number.isInteger(v.seconds)||v.seconds<1||v.seconds>86400||!text(v.title,158))throw Error("Une séquence générée est invalide.");
+  const blockTitle=text(v.block,120)||"Déroulé général";
+  if(lastBlock!==blockTitle){blockId=crypto.randomUUID();lastBlock=blockTitle}
   const fields=sequenceFields(v.kind);
-  return {kind:v.kind,title:text(v.title,158),seconds:v.seconds,summary:fields.summaryLabel?text(v.summary,1000):"",script:fields.scriptLabel?text(v.script,12000):"",guests:"",notes:"",speakerIds:[]};
+  return {blockId,blockTitle,kind:v.kind,title:text(v.title,158),seconds:v.seconds,summary:fields.summaryLabel?text(v.summary,1000):"",script:fields.scriptLabel?text(v.script,12000):"",guests:"",notes:"",speakerIds:[]};
  });
  if(!rows.some(r=>r.kind==="Ouverture")||!rows.some(r=>r.kind==="Conclusion")||!rows.some(r=>!["Générique","Ouverture","Conclusion","Publicité","Annonce"].includes(r.kind)))throw Error("Le brouillon ne contient pas toutes les parties d’une émission.");
  // Preserve short transition slots, scale content slots proportionally, distribute the remainder.
