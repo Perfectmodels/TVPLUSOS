@@ -7,7 +7,7 @@ export type Show = {
 export const SHOWS:readonly Show[]=[
   {id:"mid-info",name:"Mid’Info",description:"Information",start:"12:00",minutes:180,schedule:"week",aliases:["Mid'Info de la semaine","Mid Infos"]},
   {id:"parlons-en",name:"Parlons-en",description:"Débat citoyen",start:"17:00",minutes:120,schedule:"week",aliases:[]},
-  {id:"120-minutes",name:"120 Minutes d’infos",description:"Actualité",start:"19:50",minutes:120,schedule:"week",aliases:["Cent Vingt Minutes d'Infos","120 Minutes"]},
+  {id:"120-minutes",name:"120 Minutes d’infos",description:"Actualité",start:"19:50",minutes:120,schedule:"week",aliases:["Cent Vingt Minutes d'Infos","120 Minutes","120"]},
   {id:"actu",name:"Restez avec l’actu",description:"Actualité du soir",start:"22:00",minutes:120,schedule:"week",aliases:["Restez avec l'Actu du Soir","Restons avec l’actu"]},
   {id:"12-45",name:"Le 12’45",description:"Journal",start:"12:45",minutes:45,schedule:"sunday",aliases:["12’45","12h45","Le 12h45"]},
   {id:"empreinte",name:"Empreinte",description:"Magazine",start:"15:30",minutes:60,schedule:"sunday",aliases:[]},

@@ -23,11 +23,13 @@ export async function GET(request: Request) {
 
   let query = authorization.client
     .from("production_conductors")
-    .select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text")
+    .select("id, name, air_date, created_at, updated_at, show_id, workflow_state, planned_start, planned_duration_seconds, edition_theme, presenter_name, opening_text, closing_text")
     
     .order("air_date", { ascending: false })
+    .order("created_at",{ascending:false})
     .limit(1000);
   const canReviewAll = authorization.appRole === "admin" ||
+    hasBusinessRole(authorization.roleMetiers, "president_directeur_general") ||
     hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
     hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
     hasBusinessRole(authorization.roleMetiers, "chef_edition");

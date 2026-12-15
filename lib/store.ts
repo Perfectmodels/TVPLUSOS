@@ -14,7 +14,7 @@ import {
   type Statut,
 } from "./types";
 
-export type NewMember = Omit<Member, "id">;
+export type NewMember = Omit<Member, "id" | "matricule" | "fonctionsMetier">;
 
 type TeamState = {
   members: Member[];
@@ -36,6 +36,8 @@ type TeamState = {
 
 type MembreRow = {
   id: string;
+  matricule?:string;
+  fonctions_metier?:RoleKey[];
   nom: string;
   email: string | null;
   telephone: string;
@@ -51,6 +53,8 @@ type PointageRow = {
 
 const toMember = (r: MembreRow): Member => ({
   id: r.id,
+  matricule:r.matricule,
+  fonctionsMetier:normalizeRoleMetiers(r.fonctions_metier,r.role),
   nom: r.nom,
   email: r.email??"",
   telephone: r.telephone,
@@ -62,7 +66,7 @@ export const canManage = (role: AppRole | null) => role === "admin" || role === 
 
 const hhmm = (t: string | null | undefined) => (t ? t.slice(0, 5) : undefined);
 
-const aujourdhui = () => new Date().toLocaleDateString("en-CA");
+const aujourdhui = () => new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Libreville",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -133,7 +137,7 @@ export const useTeamStore = create<TeamState>((set) => ({
     if (role === "en_attente") return;
 
     const [membres, pointages] = await withTimeout(Promise.all([
-      client.from("membres").select("*").order("nom"),
+      client.from("membres").select("id,nom,email,telephone,role,statut,matricule,fonctions_metier").order("nom"),
       client
         .from("pointages")
         .select("membre_id, arrivee, depart")
@@ -194,7 +198,7 @@ export const useTeamStore = create<TeamState>((set) => ({
       });
       const row = isRecord(payload) ? payload.member : null;
       if (!isMembreRow(row)) throw new Error("Le serveur n’a pas confirmé la modification du membre.");
-      set((s) => ({ members: s.members.map((member) => member.id === id ? toMember(row) : member) }));
+      set((s) => ({ members: s.members.map((member) => member.id === id ? {...member,...toMember({...row,matricule:row.matricule??member.matricule,fonctions_metier:row.fonctions_metier??member.fonctionsMetier})} : member) }));
     } catch (error) {
       set({ error: errorMessage(error) });
     }

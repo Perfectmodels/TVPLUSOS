@@ -13,6 +13,8 @@ export default function EquipesPage() {
   const members = useTeamStore((s) => s.members);
   const appRole = useTeamStore((s) => s.appRole);
   const gerer = canManage(appRole);
+  const load=useTeamStore(s=>s.load);
+  const syncError=useTeamStore(s=>s.error);
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState<RoleKey | "all">("all");
   const [showForm, setShowForm] = useState(false);
@@ -20,8 +22,8 @@ export default function EquipesPage() {
   const q = search.trim().toLowerCase();
   const filtered = members.filter(
     (m) =>
-      (roleFilter === "all" || m.role === roleFilter) &&
-      (!q || m.nom.toLowerCase().includes(q) || m.email.toLowerCase().includes(q)),
+      (roleFilter === "all" || (m.fonctionsMetier??[m.role]).includes(roleFilter)) &&
+      (!q || m.nom.toLowerCase().includes(q) || m.email.toLowerCase().includes(q) || (m.matricule??"").toLowerCase().includes(q)),
   );
 
   return (
@@ -43,6 +45,8 @@ export default function EquipesPage() {
       />
 
       <div className="mobile-content space-y-6 p-8">
+        {syncError&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-red-800">{syncError} <button onClick={()=>void load()}>Réessayer</button></p>}
+        <button className="rounded-lg border bg-white px-4 py-2" onClick={()=>void load()}>Actualiser l’annuaire</button>
         {gerer&&<Link href="/collaborateurs" className="inline-flex rounded-xl bg-navy px-4 py-3 text-sm font-semibold text-white">Ouvrir la gestion complète du personnel →</Link>}
         <div className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           {gerer && showForm && <AddMemberForm onDone={() => setShowForm(false)} />}

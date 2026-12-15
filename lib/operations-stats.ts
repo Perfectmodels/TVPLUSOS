@@ -2,13 +2,13 @@ import { findShow, normalizeShow, SHOWS } from "./show-catalog";
 import { cleanTitle, readKind } from "./rundown";
 import type { SubjectType } from "./production";
 
-export type Edition = {id:string;name:string;air_date:string};
+export type Edition = {id:string;name:string;air_date:string;show_id?:string|null};
 export type Sequence = {id:string;conductor_id:string;title:string;angle:string;subject_type:SubjectType;jri_id:string|null;workflow_state:string;broadcast_at:string|null;duration_seconds:number;actual_started_at:string|null;actual_ended_at:string|null;actual_duration_seconds:number|null;position:number;block_id?:string|null;block_title?:string};
 export type GuestVisit = {id:string;name:string;show_name:string;air_date:string;stage:string};
 export type Reporter = {id:string;nom:string;role_metier:string|null;role_metiers:string[]|null};
 export type WorkItem = {id:string;title:string;assigned_to:string|null;conductor_id:string|null;stage:string;work_date:string;published_at:string|null};
 export type StageEvent = {item_id:string;stage:string;occurred_at:string};
-export type OperationsData = {editions:Edition[];sequences:Sequence[];guests:GuestVisit[];reporters:Reporter[];work:WorkItem[];events:StageEvent[];workUnavailable:boolean};
+export type OperationsData = {personnel?:{id:string;nom:string;role:string;fonctions_metier:string[];sujets_historiques:number|null}[];editions:Edition[];sequences:Sequence[];guests:GuestVisit[];reporters:Reporter[];work:WorkItem[];events:StageEvent[];workUnavailable:boolean};
 export const showKey=(name:string)=>findShow(name)?.id ?? "custom-"+normalizeShow(name.split(" · ")[0]);
 export const showLabel=(name:string)=>findShow(name)?.name ?? name.split(" · ")[0];
 export function isReport(s:Sequence){return s.subject_type==="reportage"&&readKind(s.title,s.subject_type)==="Reportage";}
@@ -28,8 +28,9 @@ export function groupOperations(data:OperationsData){
     return groups.get(id)!;
   };
   const editions=new Map(data.editions.map(e=>[e.id,e]));
-  for(const e of data.editions)ensure(e.name).editions.push(e);
-  for(const s of data.sequences){const e=editions.get(s.conductor_id);if(e)ensure(e.name).sequences.push(s);}
+  const editionGroup=(e:Edition)=>e.show_id&&groups.has(e.show_id)?groups.get(e.show_id)!:ensure(e.name);
+  for(const e of data.editions)editionGroup(e).editions.push(e);
+  for(const s of data.sequences){const e=editions.get(s.conductor_id);if(e)editionGroup(e).sequences.push(s);}
   for(const g of data.guests){if(g.show_name.trim())ensure(g.show_name).guests.push(g);}
   return [...groups.values()];
 }

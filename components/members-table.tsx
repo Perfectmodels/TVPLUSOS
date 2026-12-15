@@ -58,9 +58,9 @@ export function MembersTable({
             return (
               <tr key={m.id} className="hover:bg-slate-50">
                 <td className="px-5 py-3">
-                  <div className="font-semibold text-navy">{m.nom}</div>
+                  <div className="font-semibold text-navy">{m.nom}</div>{m.matricule&&<div className="text-xs text-slate-500">{m.matricule}</div>}
                 </td>
-                <td className="px-5 py-3 text-slate-600">{ROLE_BY_KEY[m.role].label}</td>
+                <td className="px-5 py-3 text-slate-600">{(m.fonctionsMetier??[m.role]).map(r=>ROLE_BY_KEY[r].label).join(" · ")}</td>
                 <td className="px-5 py-3">
                   <div className="text-slate-700">{m.email}</div>
                   <div className="font-mono text-xs text-slate-500">{m.telephone}</div>

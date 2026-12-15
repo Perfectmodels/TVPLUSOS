@@ -47,6 +47,8 @@ export function isAppRole(value: unknown): value is AppRole {
 
 export type Member = {
   id: string;
+  matricule?: string;
+  fonctionsMetier?: RoleKey[];
   nom: string;
   email: string;
   telephone: string;

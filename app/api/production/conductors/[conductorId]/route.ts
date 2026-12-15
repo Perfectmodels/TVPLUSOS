@@ -30,7 +30,7 @@ export async function GET(
 
   const { data: conductor, error: conductorError } = await authorization.client
     .from("production_conductors")
-    .select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text")
+    .select("id, name, air_date, created_at, updated_at, show_id, workflow_state, planned_start, planned_duration_seconds, edition_theme, presenter_name, opening_text, closing_text")
     .eq("id", params.conductorId)
     .is("archived_at", null)
     .maybeSingle();
@@ -162,7 +162,7 @@ export async function PATCH(
     .update(changes)
     .eq("id", params.conductorId)
     .is("archived_at", null)
-    .select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text")
+    .select("id, name, air_date, created_at, updated_at, show_id, workflow_state, planned_start, planned_duration_seconds, edition_theme, presenter_name, opening_text, closing_text")
     .maybeSingle();
   if (error) {
     return NextResponse.json(

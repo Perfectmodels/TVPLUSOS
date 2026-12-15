@@ -14,7 +14,7 @@ function Metric({label,value}:{label:string;value:string|number}){
   return <div className={box}><p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-navy">{value}</p></div>;
 }
 export function OperationsStats({mode,showId,initialFrom,initialTo}:{mode:"shows"|"reporters";showId?:string;initialFrom?:string;initialTo?:string}){
-  const [from,setFrom]=useState(()=>initialFrom||workDay());
+  const [from,setFrom]=useState(()=>initialFrom||new Date(Date.parse(workDay()+"T12:00:00Z")-29*86400000).toISOString().slice(0,10));
   const [to,setTo]=useState(()=>initialTo||initialFrom||workDay());
   const [data,setData]=useState<OperationsData|null>(null);
   const [error,setError]=useState("");
@@ -31,6 +31,7 @@ export function OperationsStats({mode,showId,initialFrom,initialTo}:{mode:"shows
   useEffect(()=>{const c=new AbortController();void load(c.signal);return()=>c.abort();},[load]);
   const groups=useMemo(()=>data?groupOperations(data):[],[data]);
   const reporters=useMemo(()=>data?reporterRows(data):[],[data]);
+  const staffReporters=(data?.personnel??[]).filter(p=>[p.role,...p.fonctions_metier].some(r=>r==="journaliste"||r==="correspondant"));
   const show=groups.find(s=>s.id===showId);
   const names=new Map((data?.reporters??[]).map(p=>[p.id,p.nom]));
   const editions=new Map((data?.editions??[]).map(e=>[e.id,e.name]));
@@ -50,14 +51,15 @@ export function OperationsStats({mode,showId,initialFrom,initialTo}:{mode:"shows
     {data&&<>
       {mode==="reporters"?<>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Metric label="Journalistes / correspondants actifs" value={data.reporters.filter(isReporter).length}/>
+          <Metric label="Journalistes / correspondants actifs" value={data.personnel?staffReporters.length:data.reporters.filter(isReporter).length}/>
           <Metric label="Reportages dans les conducteurs" value={data.sequences.filter(isReport).length}/>
           <Metric label="Reportages signés" value={data.sequences.filter(s=>isReport(s)&&s.jri_id).length}/>
           <Metric label="Reportages diffusés" value={data.sequences.filter(s=>isReport(s)&&s.workflow_state==="diffuse").length}/>
         </div>
         {data.workUnavailable&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Le suivi des étapes de rédaction est indisponible. Les durées de production ne sont pas calculées.</p>}
         <input className={input} aria-label="Rechercher un journaliste" placeholder="Rechercher un journaliste" value={search} onChange={e=>setSearch(e.target.value)}/>
-        <div className="space-y-3">{reporters.filter(p=>p.name.toLocaleLowerCase("fr").includes(filtered)).map(p=><details key={p.id} className={box}><summary className="cursor-pointer font-bold text-navy">{p.name} — {p.reports.length} reportage(s) signé(s) · Temps moyen terrain → prêt à diffuser : {p.average===null?"non mesuré":p.average+" min"}</summary>
+        {data.personnel&&<section className={box}><h2 className="font-bold text-navy">Annuaire des journalistes · historique importé</h2><p className="my-2 text-sm text-slate-500">Les volumes historiques ne sont pas des signatures vérifiées sur la période sélectionnée.</p><div className="grid gap-2 sm:grid-cols-2">{staffReporters.filter(p=>p.nom.toLocaleLowerCase("fr").includes(filtered)).sort((a,b)=>a.nom.localeCompare(b.nom,"fr")).map(p=><div key={p.id} className="rounded-lg border p-3 text-sm"><b>{p.nom}</b><p>{p.sujets_historiques??"—"} sujet(s) historiques</p></div>)}</div></section>}
+        <h2 className="font-semibold text-navy">Signatures et affectations liées aux comptes</h2><div className="space-y-3">{reporters.filter(p=>p.name.toLocaleLowerCase("fr").includes(filtered)).map(p=><details key={p.id} className={box}><summary className="cursor-pointer font-bold text-navy">{p.name} — {p.reports.length} reportage(s) signé(s) · Temps moyen terrain → prêt à diffuser : {p.average===null?"non mesuré":p.average+" min"}</summary>
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
             <div><h3 className="font-semibold text-navy">Reportages dans les conducteurs</h3>{p.reports.length===0&&<p className="text-sm text-slate-500">Aucun reportage signé sur la période.</p>}{p.reports.map(s=><div key={s.id} className="border-b border-slate-100 py-2 text-sm"><p className="font-semibold">{reportTitle(s)}</p><p className="text-slate-500">{editions.get(s.conductor_id)} · {SUBJECT_WORKFLOW.find(x=>x.value===s.workflow_state)?.label??s.workflow_state} · {time(s.broadcast_at)}</p></div>)}</div>
             <div><h3 className="font-semibold text-navy">Suivi de production (registre distinct)</h3>{p.work.length===0&&<p className="text-sm text-slate-500">Aucun suivi horodaté disponible.</p>}{p.work.map(w=><div key={w.id} className="border-b border-slate-100 py-2 text-sm"><p className="font-semibold">{w.title}</p><p className="text-slate-500">{w.work_date} · {w.minutes===null?"Durée non mesurée":w.minutes+" min"}</p></div>)}</div>

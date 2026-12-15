@@ -152,7 +152,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     }
   }, [appRole, config.key, loadWorkspace, roleMetiers, router]);
 
-  const team = members.filter((member) => member.role === config.key);
+  const team = members.filter((member) => (member.fonctionsMetier??[member.role]).includes(config.key));
   const activeTeam = team.filter((member) => member.statut === "actif");
   const presentCount = activeTeam.filter(
     (member) => presenceOf(member, pointages[member.id]) === "present",

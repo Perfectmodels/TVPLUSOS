@@ -61,7 +61,7 @@ export async function GET(request: Request) {
     { key: "incidents", label: "Alertes opérationnelles actives", filter: "incidents", table: "production_alerts", title: "title", status: "severity", date: "created_at", href: "/production/supervision" },
   ];
   const searchSources: Source[] = [
-    { key: "recherche_comptes", label: "Collaborateurs", filter: "collaborateurs", table: "profiles", title: "nom", status: "role", date: "created_at", href: "/admin" },
+    { key: "recherche_comptes", label: "Collaborateurs", filter: "collaborateurs", table: "membres", title: "nom", status: "role", date: "created_at", href: "/collaborateurs" },
     { key: "recherche_cms", label: "Contenus CMS", filter: "validations", table: "cms_contents", title: "title", status: "status", date: "updated_at", href: "/cms", archived: true },
     { key: "recherche_emissions", label: "Émissions", filter: "emissions", table: "production_conductors", title: "name", status: "air_date", date: "air_date", href: "/production/conducteurs", archived: true },
     { key: "recherche_sujets", label: "Sujets de production", filter: "sujets", table: "production_subjects", title: "title", status: "workflow_state", date: "updated_at", href: "/production/edition", archived: true },
@@ -94,12 +94,16 @@ export async function GET(request: Request) {
     };
   }));
   if (view !== "overview") return NextResponse.json({ groups, page, pageSize: limit, generatedAt: now, date }, { headers });
-  const [profiles, pipeline] = await Promise.all([
+  const [members, accounts, editions, sequences, messages, pipeline] = await Promise.all([
+    auth.client.from("membres").select("id", { count: "exact", head: true }),
     auth.client.from("profiles").select("id", { count: "exact", head: true }),
+    auth.client.from("production_conductors").select("id",{count:"exact",head:true}).is("archived_at",null),
+    auth.client.from("production_subjects").select("id",{count:"exact",head:true}).is("archived_at",null),
+    auth.client.from("production_public_messages").select("id",{count:"exact",head:true}),
     Promise.all(SUBJECT_WORKFLOW.map(async (stage) => {
       const { count, error } = await auth.client.from("production_subjects").select("id", { count: "exact", head: true }).eq("workflow_state", stage.value).is("archived_at", null);
       return { label: stage.label, value: error ? null : count ?? 0 };
     })),
   ]);
-  return NextResponse.json({ generatedAt: now, date, groups, collaborators: profiles.error ? null : profiles.count, pipeline }, { headers });
+  return NextResponse.json({ generatedAt: now, date, groups, collaborators: members.error ? null : members.count, inventory: { accounts: accounts.error ? null : accounts.count, editions: editions.error ? null : editions.count, sequences: sequences.error ? null : sequences.count, messages: messages.error ? null : messages.count }, pipeline }, { headers });
 }

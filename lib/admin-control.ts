@@ -3,6 +3,7 @@ export type ControlRecord = { id: string; title: string; status: string; date: s
 export type ControlGroup = { key: string; label: string; filter: ControlFilter; total: number | null; items: ControlRecord[]; error?: string };
 export type ControlSnapshot = {
   generatedAt: string; date: string; groups: ControlGroup[]; collaborators: number | null;
+  inventory?: { accounts:number|null; editions:number|null; sequences:number|null; messages:number|null };
   pipeline: { label: string; value: number | null }[];
 };
 export const CONTROL_FILTERS: { value: ControlFilter; label: string }[] = [

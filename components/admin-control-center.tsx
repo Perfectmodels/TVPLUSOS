@@ -40,9 +40,9 @@ export function AdminControlCenter() {
   const groups = data?.groups ?? [];
   const metrics = [
     { filter: "sujets" as const, label: "Sujets actifs", hint: "Conducteurs et suivi rédactionnel", href: "/administration/dossiers?filter=sujets", value: groupTotal(groups, "sujets") },
-    { filter: "emissions" as const, label: "Émissions", hint: "Conducteurs de la journée", href: `/administration/dossiers?group=emissions&date=${date}`, value: groupTotal(groups, "emissions") },
+    { filter: "emissions" as const, label: "Émissions du jour", hint: "Conducteurs de la journée", href: `/administration/dossiers?group=emissions&date=${date}`, value: groupTotal(groups, "emissions") },
     { filter: "validations" as const, label: "Validations", hint: "Production, articles et digital", href: "/administration/actions?filter=validations", value: groupTotal(groups, "validations") },
-    { filter: "collaborateurs" as const, label: "Collaborateurs", hint: `${groupTotal(groups, "collaborateurs") ?? "—"} compte(s) en attente`, href: "/admin", value: data?.collaborators ?? null },
+    { filter: "collaborateurs" as const, label: "Collaborateurs", hint: `${groupTotal(groups, "collaborateurs") ?? "—"} compte(s) en attente`, href: "/collaborateurs", value: data?.collaborators ?? null },
     { filter: "retards" as const, label: "Retards", hint: "Missions et tâches hors délai", href: "/administration/actions?filter=retards", value: groupTotal(groups, "retards") },
     { filter: "incidents" as const, label: "Incidents", hint: "Alertes opérationnelles actives", href: "/administration/actions?filter=incidents", value: groupTotal(groups, "incidents") },
   ];
@@ -78,6 +78,9 @@ export function AdminControlCenter() {
     </div>
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error} <button onClick={() => void load()} className="ml-2 font-bold underline">Réessayer</button></div>}
       {!!warnings.length && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Sources indisponibles : {warnings.map((group) => group.label).join(", ")}. Les autres informations restent consultables.</p>}
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Inventaire de la base, toutes dates">
+      {([{label:"Conducteurs enregistrés",value:data?.inventory?.editions,href:"/production/conducteurs"},{label:"Séquences enregistrées",value:data?.inventory?.sequences,href:"/production/edition"},{label:"Messages du public",value:data?.inventory?.messages,href:"/production/public"},{label:"Comptes de connexion",value:data?.inventory?.accounts,href:"/collaborateurs"}]).map(m=><Link key={m.label} href={m.href} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{m.label} · Toutes dates</p><strong className="mt-2 block text-3xl text-navy">{m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}
+    </section>
     <div className="desk-middle">
         <section className="desk-actions"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-blue-600">À traiter</p><h2 className="mt-1 text-lg font-bold text-navy">Centre d’actions</h2></div><Link href="/administration/actions" className="text-sm font-semibold text-blue-700">Tout voir →</Link></div>
           {loading ? <p className="mt-5 text-sm text-slate-500">Chargement des priorités…</p> : !data ? <p className="mt-5 text-sm text-slate-500">Les priorités sont indisponibles.</p> : !priorities.length ? <p className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Aucune demande en attente dans les sources disponibles.</p> : <ul className="mt-4 divide-y divide-slate-100">{priorities.map((group) => <li key={group.key}><Link href={`/administration/dossiers?group=${group.key}`} className="flex items-center justify-between gap-3 py-3"><span className="text-sm font-semibold text-slate-700">{group.label}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{group.total}</span></Link></li>)}</ul>}

@@ -33,12 +33,13 @@ export function BroadcastBoard(){
     async function read(){
       if(!document.hidden){
         request=new AbortController();
-        const timeout=window.setTimeout(()=>request?.abort(),12000);
+        const timeout=window.setTimeout(()=>request?.abort(),25000);
         try{
           const list=await authenticatedRequest("/api/production/conductors",{signal:request.signal}) as {conductors:{id:string;name:string;air_date:string}[]};
           const selected=list.conductors.find(c=>c.id===edition)??list.conductors[0];
           const detail=selected?await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(selected.id),{signal:request.signal}) as {subjects:{id:string;title:string;duration_seconds:number;live_state:string}[]}:null;
-          const result:Schedule={editions:list.conductors.map(c=>({id:c.id,label:c.air_date+" · "+c.name})),selected:selected?.id??null,count:null,target:selected?plannedSeconds(selected.name)??0:0,sequences:detail?.subjects.map(s=>({id:s.id,title:s.title,seconds:s.duration_seconds,live:s.live_state==="antenne"}))??[],alerts:[]};
+          const publicData=await authenticatedRequest("/api/production/public"+(selected?"?edition="+encodeURIComponent(selected.id):""),{signal:request.signal}).then(r=>r as {messageCount:number|null;alerts:{id:string;title:string;severity:string}[]}).catch(()=>null);
+          const result:Schedule={editions:list.conductors.map(c=>({id:c.id,label:c.air_date+" · "+c.name})),selected:selected?.id??null,count:publicData?.messageCount??null,target:selected?plannedSeconds(selected.name)??0:0,sequences:detail?.subjects.map(s=>({id:s.id,title:s.title,seconds:s.duration_seconds,live:s.live_state==="antenne"}))??[],alerts:publicData?.alerts.map(a=>({id:a.id,title:a.title,level:a.severity}))??[]};
           if(!Array.isArray(result.sequences)||!Array.isArray(result.alerts)||!Array.isArray(result.editions)) throw Error();
           if(active){
             setData(result);
@@ -94,6 +95,6 @@ export function BroadcastBoard(){
       </>}
       <Link className="inline-block text-cyan-300 underline" href={"/production/conducteurs?edition="+encodeURIComponent(data.selected)}>Ouvrir le conducteur</Link>
     </> : <p>Aucune émission accessible pour ce compte.</p>}
-    {data.alerts.map(a=><Link className="block p-3 rounded-lg" key={a.id} data-priority={a.level==="urgence"?"urgent":a.level} href="/production/public">Alerte info · {a.title}</Link>)}
+    {data.alerts.map(a=><Link className="block p-3 rounded-lg" key={a.id} data-priority={a.level==="urgent"?"urgent":a.level} href="/production/public">Alerte info · {a.title}</Link>)}
   </section>;
 }
