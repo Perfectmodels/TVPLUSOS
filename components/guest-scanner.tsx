@@ -27,7 +27,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export function GuestScanner({ station }: { station: GuestStation }) {
+export function GuestScanner({ station,onScanned }: { station: GuestStation;onScanned?:()=>void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const scanningRef = useRef(false);
   const [cameraOn, setCameraOn] = useState(false);
@@ -61,7 +61,7 @@ export function GuestScanner({ station }: { station: GuestStation }) {
           throw new Error("Le serveur n’a pas confirmé le scan.");
         }
         setResult({ id: guest.id, name: guest.name, stage: guest.stage, alreadyScanned });
-        setManualToken("");
+        onScanned?.();setManualToken("");
         setCameraOn(false);
       } catch (scanError) {
         setError(scanError instanceof Error ? scanError.message : "Impossible de valider le QR Code.");
@@ -70,7 +70,7 @@ export function GuestScanner({ station }: { station: GuestStation }) {
         setScanning(false);
       }
     },
-    [station],
+    [station,onScanned],
   );
 
   useEffect(() => {

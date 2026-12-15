@@ -113,7 +113,7 @@ export function isSubjectWorkflow(value: unknown): value is SubjectWorkflow {
 }
 
 export const GUEST_STAGES = [
-  { value: "invite_sent", label: "Invitation envoyée" },
+  { value: "invite_sent", label: "Invitation enregistrée" },
   { value: "confirmed", label: "Confirmé" },
   { value: "qr_issued", label: "QR généré" },
   { value: "en_route", label: "En chemin" },

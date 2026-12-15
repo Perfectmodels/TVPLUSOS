@@ -1,4 +1,5 @@
 "use client";
+import {SpeakerPicker} from "./speaker-picker";
 
 import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
@@ -751,6 +752,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                   placeholder="Séparez les noms par une virgule"
                 />
               </label>
+              <SpeakerPicker value={form.guestNames} onChange={guestNames=>setForm(old=>({...old,guestNames}))}/>
               <label className="space-y-1.5 text-sm font-medium text-slate-700 md:col-span-2 xl:col-span-3">
                 Script présentateur
                 <textarea

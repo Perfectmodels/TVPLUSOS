@@ -1,4 +1,5 @@
 "use client";
+import {SpeakerPicker} from "./speaker-picker";
 
 import {useState} from "react";
 import {at,elapsed,isKind,kinds,line,template,type Line} from "@/lib/rundown";
@@ -64,6 +65,7 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
         </div>
         {(!r.seconds||r.seconds>86400)&&<small className={css.over}>Durée attendue entre 1 seconde et 24 heures.</small>}
         {expanded===i&&<div className={css.details}>
+          <SpeakerPicker value={r.guests} onChange={guests=>change(i,{guests})}/>
           <label>Intervenants séparés par des virgules<input maxLength={500} value={r.guests} onChange={e=>change(i,{guests:e.target.value})}/></label>
           <label>Résumé ou angle<input maxLength={1000} value={r.summary} onChange={e=>change(i,{summary:e.target.value})}/></label>
           <label>Texte antenne<textarea maxLength={12000} value={r.script} onChange={e=>change(i,{script:e.target.value})}/></label>

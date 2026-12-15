@@ -1,5 +1,9 @@
 "use client";
 
+import {GuestScanner} from "./guest-scanner";
+import {SpeakerDirectory,type Directory,type Person} from "./speaker-directory";
+import {canAccessGuestStation,isGuestStation,type GuestStation} from "@/lib/production";
+import {workDay} from "@/lib/newsroom";
 import QRCode from "qrcode";
 import Image from "next/image";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
@@ -65,7 +69,7 @@ export function GuestSupervision() {
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const canManage = canManageGuests(appRole, roleMetiers);
   const [guests, setGuests] = useState<Guest[]>([]);
-  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [date, setDate] = useState(() => workDay());
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +81,22 @@ export function GuestSupervision() {
   const [guestToArchive, setGuestToArchive] = useState<Guest | null>(null);
   const [qr, setQr] = useState<{ guestName: string; image: string; expiresAt: string } | null>(null);
 
+  const [directory,setDirectory]=useState<Directory|null>(null);
+  const [speakerId,speaker]=useState("");
+  const [conductorId,edition]=useState("");
+  const [station,scan]=useState<GuestStation|null>(null);
+  const stations=(["accueil","maquillage","plateau"] as const).filter(s=>canAccessGuestStation(appRole,roleMetiers,s));
+  useEffect(()=>{const s=new URLSearchParams(location.search).get("poste");if(isGuestStation(s)&&canAccessGuestStation(appRole,roleMetiers,s))scan(s)},[appRole,roleMetiers]);
+  function choose(p?:Person){
+    speaker(p?.id??"");setName(p?.name??"");setPhone(p?.phone??"");setEmail(p?.email??"");
+    document.getElementById("invitation-tv")?.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+  function day(d:string){if(!d)return;setDate(d);edition("");setShowName("");setGuests([]);setQr(null)}
+  const refreshDirectory=useCallback(async()=>{
+   try{const result=await authenticatedRequest("/api/production/speakers") as Directory;setDirectory(result)}
+   catch{setError("Le répertoire des intervenants est indisponible.")}
+  },[]);
+  useEffect(()=>{void refreshDirectory()},[refreshDirectory]);
   const loadGuests = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -97,7 +117,8 @@ export function GuestSupervision() {
     void loadGuests();
   }, [loadGuests]);
 
-  useNewsroomRealtime(loadGuests);
+  const afterScan=useCallback(()=>{void loadGuests();void refreshDirectory()},[loadGuests,refreshDirectory]);
+  useNewsroomRealtime(()=>{void loadGuests();void refreshDirectory()},["production_guests"]);
 
   const createGuest = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -107,11 +128,12 @@ export function GuestSupervision() {
     try {
       const payload = await authenticatedRequest("/api/production/guests", {
         method: "POST",
-        body: JSON.stringify({ name, email, phone, showName, airDate: date }),
+        body: JSON.stringify({ name, email, phone, showName, airDate: date,speakerId,conductorId }),
       });
       const guest = isRecord(payload) ? payload.guest : null;
       if (!isGuest(guest)) throw new Error("Le serveur n’a pas confirmé l’invitation.");
       setGuests((current) => [...current, guest].sort((a, b) => a.name.localeCompare(b.name, "fr")));
+      speaker("");edition("");void refreshDirectory();
       setName("");
       setEmail("");
       setPhone("");
@@ -136,7 +158,7 @@ export function GuestSupervision() {
       });
       const updated = isRecord(payload) ? payload.guest : null;
       if (!isGuest(updated)) throw new Error("Le serveur n’a pas confirmé le changement d’étape.");
-      setGuests((current) => current.map((entry) => (entry.id === guest.id ? updated : entry)));
+      void refreshDirectory();setGuests((current) => current.map((entry) => (entry.id === guest.id ? updated : entry)));
       setNotice(`${guest.name} · ${GUEST_STAGES.find((stage) => stage.value === updated.stage)?.label}.`);
       notify({ kind: "success", title: "Étape validée", description: `${guest.name} : ${GUEST_STAGES.find((stage) => stage.value === updated.stage)?.label}.` });
     } catch (updateError) {
@@ -168,7 +190,7 @@ export function GuestSupervision() {
       });
       setQr({ guestName: `${guest.name} · ${guest.guest_reference}`, image, expiresAt: payload.expiresAt });
       notify({ kind: "success", title: "QR invité généré", description: `Identifiant ${guest.guest_reference}.` });
-      await loadGuests();
+      await loadGuests();void refreshDirectory();
     } catch (qrError) {
       setError(qrError instanceof Error ? qrError.message : "Impossible de générer le QR Code.");
     } finally {
@@ -186,7 +208,7 @@ export function GuestSupervision() {
       setGuests((current) => current.filter((entry) => entry.id !== guest.id));
       setNotice("L’invitation a été archivée.");
       notify({ kind: "success", title: "Invitation archivée", description: "L’invité a été retiré du parcours actif." });
-      setGuestToArchive(null);
+      setGuestToArchive(null);void refreshDirectory();
     } catch (archiveError) {
       setError(archiveError instanceof Error ? archiveError.message : "Impossible d’archiver l’invité.");
     } finally {
@@ -206,13 +228,17 @@ export function GuestSupervision() {
             <input
               type="date"
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => day(event.target.value)}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2"
             />
           </label>
         }
       />
       <div className="space-y-6 p-5 md:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-navy">Parcours des intervenants</h1>
+        <div className="flex flex-wrap gap-2">{stations.map(s=><button className="aos-chip" key={s} aria-pressed={station===s} onClick={()=>scan(station===s?null:s)}>{station===s?"Fermer":"Scanner"} · {s}</button>)}</div></div>
+        {station&&stations.includes(station)&&<GuestScanner key={station} station={station} onScanned={afterScan}/>}
+        {directory&&<SpeakerDirectory data={directory} manage={canManage} select={choose} changeDate={d=>{day(d);document.getElementById("tv-progress")?.scrollIntoView({behavior:"smooth"})}}/>}
         {(error || notice) && (
           <div
             role={error ? "alert" : "status"}
@@ -227,21 +253,25 @@ export function GuestSupervision() {
         )}
 
         {canManage && (
-          <section className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
+          <section id="invitation-tv" className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4">
               <h2 className="text-lg font-bold text-navy">Enregistrer une invitation</h2>
               <p className="mt-1 text-sm text-slate-500">
                 Après l’envoi de l’invitation par votre canal habituel, confirmez-la dans la liste.
               </p>
             </div>
+            <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+             <label>Édition du {date} <select className="max-w-full rounded-lg border p-2" value={conductorId} onChange={e=>{edition(e.target.value);setShowName(directory?.editions.find(x=>x.id===e.target.value)?.name??"")}}><option value="">Saisie libre</option>{directory?.editions.filter(x=>x.air_date===date).map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+             {speakerId&&<button className="aos-chip" onClick={()=>choose()}>Changer de fiche</button>}
+            </div>
             <form onSubmit={createGuest} className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               <label className="space-y-1 text-sm font-medium text-slate-700">
                 Nom
-                <input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
+                <input required maxLength={120} readOnly={!!speakerId} value={name} onChange={(event) => setName(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
               </label>
               <label className="space-y-1 text-sm font-medium text-slate-700">
-                E-mail
-                <input required type="email" maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
+                E-mail · facultatif
+                <input type="email" maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
               </label>
               <label className="space-y-1 text-sm font-medium text-slate-700">
                 Téléphone
@@ -249,7 +279,7 @@ export function GuestSupervision() {
               </label>
               <label className="space-y-1 text-sm font-medium text-slate-700">
                 Émission
-                <input maxLength={120} value={showName} onChange={(event) => setShowName(event.target.value)} placeholder="Journal de 19 h 30" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
+                <input maxLength={120} readOnly={!!conductorId} value={showName} onChange={(event) => setShowName(event.target.value)} placeholder="Journal de 19 h 30" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
               </label>
               <button
                 type="submit"
@@ -262,15 +292,15 @@ export function GuestSupervision() {
           </section>
         )}
 
-        <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+        <section id="tv-progress" className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
             <div>
-              <h2 className="font-bold text-navy">Invités et progression</h2>
+              <h2 className="font-bold text-navy">Invités et progression · {date}</h2>
               <p className="mt-1 text-xs text-slate-500">
                 Invitation · confirmation · QR · trajet · accueil · maquillage ×2 · plateau · terminé
               </p>
             </div>
-            <button type="button" onClick={() => void loadGuests()} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50">
+            <button type="button" onClick={() => {void loadGuests();void refreshDirectory()}} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50">
               Actualiser
             </button>
           </div>
@@ -340,7 +370,7 @@ export function GuestSupervision() {
                         return (
                           <li
                             key={stage.value}
-                            className={`rounded-lg px-2 py-2 text-center text-[10px] font-semibold ${
+                            className={`rounded-lg px-2 py-2 text-center text-xs font-semibold ${
                               done ? "bg-emerald-50 text-emerald-800" : "bg-slate-50 text-slate-400"
                             }`}
                           >
