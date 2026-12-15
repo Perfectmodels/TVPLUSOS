@@ -15,10 +15,10 @@ export async function GET(request: Request) {
       .limit(200),
     authorization.client
       .from("editorial_watch_items")
-      .select("id, title, content, summary, source_url, country, urgency, reliability, status, detected_at, created_by, created_at, updated_at")
+      .select("id, title, content, summary, source_url, source_label, published_at, country, urgency, reliability, status, detected_at, created_by, created_at, updated_at")
       .is("archived_at", null)
       .order("detected_at", { ascending: false })
-      .limit(100),
+      .limit(500),
     authorization.client
       .from("editorial_events")
       .select("id, title, description, country, location, priority, status, created_at, updated_at")

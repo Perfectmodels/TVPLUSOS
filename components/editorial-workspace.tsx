@@ -5,11 +5,14 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
 
+type Collection={last_finished_at:string|null;last_result:{success?:boolean;found?:number;inserted?:number;sources?:{name:string;count:number;ok:boolean}[]}};
 type Watch = {
   id: string;
   title: string;
   summary: string;
   source_url: string;
+  source_label?:string;
+  published_at?:string|null;
   country: string;
   urgency: string;
   status: string;
@@ -24,7 +27,7 @@ const formatDate = (value: string) => {
 };
 
 export function EditorialWorkspace() {
-  const [collecting,setCollecting]=useState(false),[canCollect,setCanCollect]=useState(false),[collection,setCollection]=useState<{last_finished_at:string|null;last_result:{success?:boolean;found?:number;inserted?:number;sources?:{name:string;count:number;ok:boolean}[]}}|null>(null);
+  const [collecting,setCollecting]=useState(false),[canCollect,setCanCollect]=useState(false),[collection,setCollection]=useState<Collection|null>(null);
   const [items, setItems] = useState<Watch[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("en_attente");
@@ -38,7 +41,7 @@ export function EditorialWorkspace() {
       const response = await authenticatedRequest("/api/editorial/overview") as Overview;
       if (!response || !Array.isArray(response.watchItems)) throw new Error("Les actualités sont indisponibles.");
       setItems(response.watchItems);
-      try{const s=await authenticatedRequest("/api/cron/editorial-watch") as {state:typeof collection;canCollect:boolean};setCollection(s.state);setCanCollect(s.canCollect);}catch{setCollection(null);setCanCollect(false);}
+      try{const s=await authenticatedRequest("/api/cron/editorial-watch") as {state:Collection|null;canCollect:boolean};setCollection(s.state);setCanCollect(s.canCollect);}catch{setCollection(null);setCanCollect(false);}
       setLastRefresh(new Date());
       setError(null);
     } catch (cause) {
@@ -117,9 +120,9 @@ export function EditorialWorkspace() {
                     <div className="min-w-0 flex-1 space-y-2">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
                         <span className={`rounded-full px-2.5 py-1 font-semibold ${pending(item.status) ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-600"}`}>{pending(item.status) ? "En attente" : item.status.replace(/_/g, " ")}</span>
-                        {item.country && <span className="text-slate-500">{item.country}</span>}
+                        {item.source_label&&<span>{item.source_label}</span>}{item.country && <span className="text-slate-500">{item.country}</span>}
                         {item.urgency === "urgente" && <span className="font-semibold text-red-700">Urgent</span>}
-                        <time className="text-slate-400">{formatDate(item.detected_at)}</time>
+                        <time className="text-slate-400">{formatDate(item.published_at||item.detected_at)}</time>
                       </div>
                       <h3 className="text-base font-bold leading-snug text-navy group-hover:text-blue-800">{item.title}</h3>
                       {item.summary && <p className="line-clamp-2 text-sm leading-6 text-slate-600">{item.summary}</p>}

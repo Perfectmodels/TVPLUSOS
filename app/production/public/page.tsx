@@ -1,17 +1,19 @@
 "use client";
 import Link from "next/link";
+import {useTeamStore} from "@/lib/store";
 import { useEffect,useState,useCallback } from "react";
 import { authenticatedRequest } from "@/lib/api-client";
 import { PageHeader } from "@/components/page-header";
 type Data={editions:{id:string;name:string;air_date:string}[];alerts:{id:string;title:string;detail:string;severity:string}[];messages:{id:string;name:string;recipient:string;body:string;created_at:string}[];messagesUnavailable:boolean};
 export default function AudiencePage(){
+ const admin=useTeamStore(s=>s.appRole)==="admin";
  const [data,setData]=useState<Data|null>(null),[edition,setEdition]=useState(""),[error,setError]=useState(""),[search,setSearch]=useState(""),[saved,setSaved]=useState<string[]>([]);
  const [share,setShare]=useState(""),[sharing,setSharing]=useState(false),[shareNotice,setShareNotice]=useState("");
  async function manageLink(action:"open"|"close"){if(!edition||sharing)return;setSharing(true);setShareNotice("");try{const result=await authenticatedRequest("/api/production/audience-link",{method:"POST",body:JSON.stringify({edition,action})}) as {path?:string;closed?:boolean};setShare(result.path?window.location.origin+result.path:"");setShareNotice(result.closed?"Participation fermée.":"Lien valable 48 heures.");}catch(e){setShareNotice(e instanceof Error?e.message:"Lien indisponible.");}finally{setSharing(false)}}
  const load=useCallback(async()=>{try{const d=await authenticatedRequest("/api/production/public?edition="+encodeURIComponent(edition)) as Data;setData(d);setError("");}catch(e){setError(e instanceof Error?e.message:"Chargement impossible.");}},[edition]);
  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("edition");if(id)setEdition(id);},[]);
  useEffect(()=>{void load();},[load]);
- return <><PageHeader eyebrow="Antenne · TV+ Afrique" title="Messages du public et alertes info" description="Supervision native des éditions et des messages reçus." actions={<button className="aos-chip" onClick={()=>void load()}>Actualiser</button>}/><div className="space-y-4 p-5">
+ return <><PageHeader eyebrow="Antenne · TV+ Afrique" title="Messages du public et alertes info" description="Supervision native des éditions et des messages reçus." actions={<div className="flex gap-2"><button className="aos-chip" onClick={()=>void load()}>Actualiser</button>{admin&&<Link className="aos-chip" href="/production/public/contacts">Contacts WhatsApp</Link>}</div>}/><div className="space-y-4 p-5">
  {error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
  {data&&<><div className="flex flex-wrap gap-3"><select className="rounded-lg border p-2" value={edition} onChange={e=>{setEdition(e.target.value);setSaved([]);setShare("");setShareNotice("");}}><option value="">Toutes les éditions</option>{data.editions.map(e=><option key={e.id} value={e.id}>{e.air_date} · {e.name}</option>)}</select><Link className="aos-chip" href={"/production/conducteurs"+(edition?"?edition="+encodeURIComponent(edition):"")}>Conducteur</Link></div>
  {edition&&<section className="rounded-xl border bg-white p-4 space-y-3"><h2 className="font-bold text-navy">Participation du public</h2><p className="text-sm text-slate-600">Ouvrir un lien public de participation pour l’édition sélectionnée, valable 48 heures.</p><div className="flex flex-wrap gap-2"><button className="aos-chip" disabled={sharing} onClick={()=>void manageLink("open")}>Ouvrir le formulaire</button><button className="aos-chip" disabled={sharing} onClick={()=>void manageLink("close")}>Fermer la participation</button></div>{share&&<div className="flex flex-wrap gap-2"><input readOnly className="min-w-0 flex-1 rounded-lg border p-2 text-sm" aria-label="Lien public" value={share}/><button className="aos-chip" onClick={()=>void navigator.clipboard.writeText(share).then(()=>setShareNotice("Lien copié.")).catch(()=>setShareNotice("Copiez le lien affiché."))}>Copier</button><a className="aos-chip" href={share} target="_blank" rel="noreferrer">Ouvrir</a></div>}{shareNotice&&<p role="status" className="text-sm">{shareNotice}</p>}</section>}

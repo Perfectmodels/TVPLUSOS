@@ -1,5 +1,6 @@
 "use client";
 import {EditionQR} from "./edition-qr";
+import {EditionTools} from "./edition-tools";
 import {AiConductorDialog} from "./ai-conductor-dialog";
 import {AssignmentPicker} from "./assignment-picker";
 import {SequenceDialog} from "./sequence-dialog";
@@ -214,7 +215,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
     hasBusinessRole(roleMetiers, "directeur_information") ||
     hasBusinessRole(roleMetiers, "redacteur_en_chef") ||
     hasBusinessRole(roleMetiers, "chef_edition");
-  const isJournalist = hasBusinessRole(roleMetiers, "journaliste") && appRole !== "admin";
+  const isJournalist = (hasBusinessRole(roleMetiers, "journaliste")||hasBusinessRole(roleMetiers, "correspondant")) && appRole !== "admin";
   const isRealisator = hasBusinessRole(roleMetiers, "realisateur") && appRole !== "admin";
   const isLiveController = canControlLive(appRole, roleMetiers);
   const [conductors, setConductors] = useState<Conductor[]>([]);
@@ -521,7 +522,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}{canEdit&&selectedConductor&&<EditionQR key={studioId} id={studioId}/>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}{selectedConductor&&<EditionTools key={studioId} id={studioId}/>}{canEdit&&selectedConductor&&<EditionQR key={studioId} id={studioId}/>}<Link className="aos-studio-live" href={"/production/regie?edition="+encodeURIComponent(studioId)}>Ouvrir la régie →</Link></div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -592,6 +593,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             <datalist id="tv-presenters">{Array.from(new Set(conductors.map(a=>a.presenter_name).filter(Boolean))).map(n=><option key={n} value={n}/>)}</datalist>
           </div>}
           {!studioId&&canEdit&&mode==="writing"&&selectedConductor&&<div><button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer un conducteur avec l’IA</button>{subjects.length>0&&<small className="ml-2 text-slate-500">La proposition sera enregistrée séparément.</small>}</div>}
+          {!studioId&&selectedConductor&&<div className="flex flex-wrap gap-2"><EditionTools key={selectedConductor.id} id={selectedConductor.id}/></div>}
           {selectedConductor&&<EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={mode==="writing"&&canEdit} studio={!!studioId} busy={saving} change={changeEdition}/>}
           {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
