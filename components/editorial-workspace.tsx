@@ -17,8 +17,10 @@ type Watch = {
   urgency: string;
   status: string;
   detected_at: string;
+  verifications?: {id:string;method:string;outcome:string;notes:string;evidence_url:string}[];
 };
-type Overview = { watchItems: Watch[] };
+type EditorialEvent={id:string;title:string;status:string;watchItemIds:string[]};
+type Overview = { watchItems: Watch[]; events?:EditorialEvent[] };
 
 const pending = (status: string) => status === "nouveau" || status === "a_examiner";
 const formatDate = (value: string) => {
@@ -29,6 +31,10 @@ const formatDate = (value: string) => {
 export function EditorialWorkspace() {
   const [collecting,setCollecting]=useState(false),[canCollect,setCanCollect]=useState(false),[collection,setCollection]=useState<Collection|null>(null);
   const [items, setItems] = useState<Watch[]>([]);
+  const [events,setEvents]=useState<EditorialEvent[]>([]);
+  const [review,setReview]=useState<string|null>(null);
+  const [method,setMethod]=useState(""),[outcome,setOutcome]=useState("partielle"),[notes,setNotes]=useState(""),[evidence,setEvidence]=useState("");
+  const [busy,setBusy]=useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("en_attente");
   const [loading, setLoading] = useState(true);
@@ -41,6 +47,7 @@ export function EditorialWorkspace() {
       const response = await authenticatedRequest("/api/editorial/overview") as Overview;
       if (!response || !Array.isArray(response.watchItems)) throw new Error("Les actualités sont indisponibles.");
       setItems(response.watchItems);
+      setEvents(response.events??[]);
       try{const s=await authenticatedRequest("/api/cron/editorial-watch") as {state:Collection|null;canCollect:boolean};setCollection(s.state);setCanCollect(s.canCollect);}catch{setCollection(null);setCanCollect(false);}
       setLastRefresh(new Date());
       setError(null);
@@ -63,6 +70,12 @@ export function EditorialWorkspace() {
     try{await authenticatedRequest("/api/cron/editorial-watch",{method:"POST",timeoutMs:40000});await load(true)}
     catch(e){setError(e instanceof Error?e.message:"Collecte impossible.")}
     finally{setCollecting(false)}
+  }
+  async function act(path:string,method:string,body:Record<string,unknown>){
+    if(busy)return;setBusy(true);setError(null);
+    try{await authenticatedRequest(path,{method,body:JSON.stringify(body)});await load();}
+    catch(e){setError(e instanceof Error?e.message:"Action impossible.");}
+    finally{setBusy(false);}
   }
   const awaiting = items.filter(item => pending(item.status)).length;
   const filtered = useMemo(() => {
@@ -107,7 +120,8 @@ export function EditorialWorkspace() {
                 <option value="tous">Tous les sujets</option>
                 <option value="en_verification">En vérification</option>
                 <option value="retenu">Retenus</option>
-                <option value="archive">Archivés</option>
+                <option value="transforme">Transformés en événements</option>
+                <option value="rejete">Rejetés</option>
               </select>
             </div>
           </div>
@@ -129,6 +143,27 @@ export function EditorialWorkspace() {
                     </div>
                     <span className="shrink-0 self-start rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white sm:self-center">Rédiger →</span>
                   </Link>
+                  {canCollect&&<div className="px-5 pb-4">
+                    <button type="button" className="aos-chip" onClick={()=>{setReview(review===item.id?null:item.id);setMethod("");setOutcome("partielle");setNotes("");setEvidence("");}}>Vérification et décision</button>
+                    {review===item.id&&<div className="mt-3 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm">
+                      {item.source_url&&<a href={item.source_url} target="_blank" rel="noreferrer" className="text-blue-700 underline">Consulter la source originale</a>}
+                      {(item.verifications??[]).map(v=><div key={v.id} className="rounded-lg bg-white p-3"><strong>{v.outcome.replace(/_/g," ")}</strong> · {v.method}<p>{v.notes}</p></div>)}
+                      {!["transforme","rejete","archive","fusionne"].includes(item.status)&&<>
+                        <label className="block">Méthode de vérification<input value={method} maxLength={100} onChange={e=>setMethod(e.target.value)} className="mt-1 w-full rounded-lg border p-2" placeholder="Recoupement, appel, document officiel…" /></label>
+                        <label className="block">Conclusion<select value={outcome} onChange={e=>setOutcome(e.target.value)} className="mt-1 w-full rounded-lg border p-2"><option value="partielle">Partielle</option><option value="confirmee">Confirmée</option><option value="contradictoire">Contradictoire</option><option value="fausse">Fausse</option><option value="non_verifiable">Non vérifiable</option></select></label>
+                        <label className="block">Éléments de preuve<textarea value={notes} onChange={e=>setNotes(e.target.value)} maxLength={4000} className="mt-1 w-full rounded-lg border p-2"/></label>
+                        <label className="block">URL de preuve (facultative)<input value={evidence} maxLength={2048} onChange={e=>setEvidence(e.target.value)} className="mt-1 w-full rounded-lg border p-2"/></label>
+                        <button className="aos-chip" disabled={busy||!method.trim()||(!notes.trim()&&!evidence.trim())} onClick={()=>void act("/api/editorial/watch/"+item.id+"/verifications","POST",{method,outcome,notes,evidenceUrl:evidence})}>Enregistrer la vérification</button>
+                        <div className="flex flex-wrap gap-2">
+                        {item.status!=="retenu"&&item.verifications?.[0]?.outcome==="confirmee"&&<button className="aos-chip" disabled={busy} onClick={()=>void act("/api/editorial/watch/"+item.id,"PATCH",{status:"retenu"})}>Retenir le sujet</button>}
+                        <button className="aos-chip" disabled={busy} onClick={()=>void act("/api/editorial/watch/"+item.id,"PATCH",{status:"rejete"})}>Rejeter</button>
+                        {item.status==="retenu"&&item.verifications?.[0]?.outcome==="confirmee"&&<button className="aos-chip" disabled={busy} onClick={()=>void act("/api/editorial/events","POST",{title:item.title.slice(0,200),description:item.summary.slice(0,4000),country:item.country,priority:"normale",watchItemIds:[item.id]})}>Créer un événement à valider</button>}
+                        </div>
+                      </>}
+                      {events.filter(e=>e.watchItemIds.includes(item.id)).map(e=><div key={e.id} className="rounded-lg border bg-white p-3"><p>{e.title} · {e.status}</p>{e.status==="a_valider"&&<button className="aos-chip" disabled={busy} onClick={()=>void act("/api/editorial/events","PATCH",{eventId:e.id,status:"valide"})}>Valider l’événement</button>}</div>)}
+                      <Link className="text-blue-700 underline" href="/redaction?tab=conferences">Conférences de rédaction</Link>
+                    </div>}
+                  </div>}
                 </li>
               ))}
             </ul>
