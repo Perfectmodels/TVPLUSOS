@@ -2,7 +2,7 @@ import {NextResponse} from "next/server";
 import {authorizeUser,type Authorization} from "@/lib/admin-api";
 import {isRoleKey,normalizeRoleMetiers} from "@/lib/types";
 export const dynamic="force-dynamic";
-const fields="id,nom,email,telephone,role,statut,created_at,matricule_source,pole,specialites,fonction_source,fonctions_metier,sujets_historiques,photo_url";
+const fields="id,nom,email,telephone,role,statut,created_at,matricule,matricule_source,pole,specialites,fonction_source,fonctions_metier,sujets_historiques,photo_url";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function isSavedMember(value:unknown):value is {id:string;nom:string;role:import("@/lib/types").RoleKey}{
  if(typeof value!=="object"||value===null)return false;
