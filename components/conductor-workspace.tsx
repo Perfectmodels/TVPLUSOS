@@ -7,6 +7,7 @@ import {SequenceDialog} from "./sequence-dialog";
 
 import { at,category,cleanTitle,isKind,kinds,readKind,storedTitle,sequenceFields,requiresResponsible,type Kind } from "@/lib/rundown";
 import { BroadcastBoard } from "./broadcast-board";
+import {BroadcastGuide} from "./broadcast-guide";
 import Link from "next/link";
 import studioCss from "./antenna-studio.module.css";
 import { PresenterDesk } from "./presenter-desk";
@@ -598,7 +599,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
           {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
           {!studioId&&selectedConductor && subjects.some(s=>s.block_id)&&<div className="rounded-xl border bg-white p-4"><h3 className="font-bold text-navy">Blocs de l’édition</h3><div className="mt-2 flex flex-wrap gap-2">{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><span key={id} className="rounded-lg bg-slate-100 p-2 text-sm">{title} · {subjects.filter(s=>s.block_id===id).length} séquences</span>)}</div></div>}
-          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.name.split(" · ")[1]?.slice(0,5)??""} target={plannedSeconds(selectedConductor.name)} />}
+          {selectedConductor&&<BroadcastGuide mode={mode} id={selectedConductor.id} state={selectedConductor.workflow_state} rows={subjects}/>}
+          {selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.match(/^\d\d:\d\d/)?.[0]||""} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} />}
           {!studioId&&mode!=="presenter"&&<BroadcastBoard />}
 
         </section>
@@ -1277,39 +1279,35 @@ function PresenterBoard({
 }
 
 function SequenceTrack({subjects,target,start:clock}:{subjects:Subject[];target:number|null;start:string}) {
-  const [choice,select]=useState("");
-  const ordered=[...subjects].sort((a,b)=>a.position-b.position);
-  const live=ordered.find(s=>s.live_state==="antenne");
-  const active=ordered.find(s=>s.id===choice)??live??ordered[0];
-  if(!active) return null;
-  const total=ordered.reduce((n,s)=>n+s.duration_seconds,0);
-  const index=ordered.indexOf(active);
-  const start=ordered.slice(0,index).reduce((n,s)=>n+s.duration_seconds,0);
-  const completed=ordered.filter(s=>s.live_state==="termine").reduce((n,s)=>n+s.duration_seconds,0);
-  return <section className="aos-track rounded-xl border bg-white p-5">
-    <div className="flex flex-wrap justify-between gap-3">
-      <h2 className="font-bold">Déroulé de l’émission</h2>
-      <span>{formatTime(completed)} / {formatTime(total)} · durée prévue des séquences terminées</span>
-    </div>
-    {target!==null&&<div className="mt-4">
-      <div className="flex justify-between gap-2 text-sm"><span>Durée cible · {formatTime(target)}</span>
-        <b className={total>target?"text-red-400":"text-cyan-300"}>{total>target?"Dépassement":"Temps disponible"} · {formatTime(Math.abs(target-total))}</b></div>
-      <progress aria-label="Temps programmé" className="w-full accent-cyan-400" max={target} value={Math.min(total,target)}/>
-    </div>}
-    <div className="my-4 flex gap-1 overflow-x-auto pb-2">
-      {ordered.map((s,i)=><button key={s.id} type="button" style={{flex:Math.max(1,s.duration_seconds)+" 0 0px"}}
-        data-state={s.live_state} aria-pressed={s===active} title={s.title+" · "+formatTime(s.duration_seconds)}
-        aria-label={(i+1)+" "+s.title+" "+formatTime(s.duration_seconds)} onClick={()=>select(s.id)}>{i+1}</button>)}
-    </div>
-    <div className="flex flex-wrap items-center gap-3">
-      <button type="button" className="aos-chip" disabled={!index} onClick={()=>select(ordered[index-1].id)} aria-label="Sujet précédent">←</button>
-      <div aria-live="polite" className="flex-1 min-w-0 break-words">
-        <b>{active.title}</b><p className="text-sm text-slate-500">{clock ? at(clock,start)+" → "+at(clock,start+active.duration_seconds) : "Début prévu +"+formatTime(start)} · Durée {formatTime(active.duration_seconds)} · {active.live_state.replaceAll("_"," ")}</p>
-      </div>
-      <button type="button" className="aos-chip" disabled={index===ordered.length-1} onClick={()=>select(ordered[index+1].id)} aria-label="Sujet suivant">→</button>
-      {live && <button type="button" className="aos-chip" aria-pressed={!choice} onClick={()=>select("")}>Suivre l’antenne</button>}
-    </div>
-  </section>;
+ const ordered=[...subjects].sort((a,b)=>a.position-b.position);
+ const total=ordered.reduce((n,s)=>n+s.duration_seconds,0);
+ const done=ordered.filter(s=>s.live_state==="termine").length;
+ const skipped=ordered.filter(s=>s.live_state==="saute").length;
+ const live=ordered.find(s=>s.live_state==="antenne");
+ const labels={en_attente:"En attente",pret:"Prête",antenne:"En direct",termine:"Diffusée",saute:"Sautée"};
+ const duration=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":");
+ let offset=0;
+ return <section className="rounded-2xl border bg-white p-4 text-slate-900">
+ <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-xl font-bold">Déroulé de l’émission</h2><b>{done} / {ordered.length} diffusées · {skipped} sautées</b></div>
+ <div className="my-3 flex flex-wrap gap-4 text-sm"><span>Programmé · {duration(total)}</span>{target!=null&&<><span>Créneau · {duration(target)}</span><b className={total>target?"text-red-700":"text-blue-800"}>{total===target?"Durée équilibrée":(total>target?"Dépassement · ":"Reste à programmer · ")+duration(Math.abs(target-total))}</b></>}</div>
+ <progress className="w-full accent-blue-700" aria-label="Séquences traitées" max={ordered.length} value={done+skipped}/>
+ <p className="my-3 text-sm">{live?"En direct · "+live.title:"Aucune séquence en direct"} · Sélectionnez une ligne pour lire les consignes.</p>
+ <div className="max-h-[55vh] overflow-auto rounded-xl border">
+ {ordered.map((s,i)=>{
+ const begin=offset;offset+=s.duration_seconds;
+ const time=(t:number)=>clock?at(clock,t):"+"+duration(t);
+ return <div key={s.id}>
+ {s.block_title&&s.block_title!==ordered[i-1]?.block_title&&<h3 className="bg-slate-100 px-4 py-2 text-sm font-bold">{s.block_title}</h3>}
+ <details className="border-b" style={{background:s===live?"#fff1f1":"white"}}>
+ <summary className="cursor-pointer p-3 hover:bg-blue-50 focus-visible:outline-blue-600">
+ <span className="inline-grid w-[95%] gap-2 align-middle md:grid-cols-[160px_minmax(0,1fr)_145px]">
+ <span className="text-sm tabular-nums"><b>{time(begin)}</b> → {time(offset)}<br/>Durée {duration(s.duration_seconds)}</span>
+ <span className="min-w-0 break-words"><small>{i+1} · {readKind(s.title,s.subject_type)}</small><strong className="block">{cleanTitle(s.title,s.subject_type)}</strong>
+ <small>{[s.responsible_name||s.jri_name,s.camera_source,...(s.guest_names??[])].filter(Boolean).join(" · ")}</small></span>
+ <span className="text-sm"><b className={s===live?"text-red-700":s.live_state==="pret"?"text-green-700":"text-blue-900"}>{labels[s.live_state]}</b><br/>{SUBJECT_WORKFLOW.find(x=>x.value===s.workflow_state)?.label} · {s.presenter_ready?"Présentation prête":"À préparer"}</span>
+ </span></summary>
+ <dl className="grid gap-3 bg-slate-50 p-4 text-sm sm:grid-cols-2">{[["Angle",s.angle],["Texte antenne",s.script],["Consignes régie",s.studio_notes],["Durée réelle",s.actual_duration_seconds==null?"":duration(s.actual_duration_seconds)]].map(([title,value])=><div key={title}><dt className="font-bold">{title}</dt><dd className="whitespace-pre-wrap break-words">{value||"Non renseigné"}</dd></div>)}</dl>
+ </details></div>})}</div></section>;
 }
 
 function EditionPanel({item,edit,busy,studio,change}:{item:Conductor;edit:boolean;busy:boolean;studio:boolean;change:(action:string,fields?:Record<string,unknown>)=>Promise<void>}){
