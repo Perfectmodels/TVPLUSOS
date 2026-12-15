@@ -10,12 +10,14 @@ export async function GET(request:Request){
  const a=await authorize(request);if("response" in a)return a.response;
  const {data,error,count}=await a.client.from("membres").select(fields,{count:"exact"}).order("nom").limit(1000);
  if(error)return fail(error.message,500);
- return NextResponse.json({members:data??[],total:count??data?.length??0},{headers:{"Cache-Control":"private,no-store"}});
+ const pending=await a.client.from("journalist_import_registry").select("source_key,fiche").is("member_id",null).limit(200);
+ if(pending.error)return fail(pending.error.message,500);
+ return NextResponse.json({members:data??[],total:count??data?.length??0,pending:pending.data??[]},{headers:{"Cache-Control":"private,no-store"}});
 }
 async function write(request:Request,create:boolean){
  const a=await authorize(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);
- if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["id","nom","email","telephone","role","statut","matricule_source","pole","specialites","fonction_source","fonctions_metier"].includes(k)))return fail("Fiche invalide.");
+ if(!b||typeof b!=="object"||Array.isArray(b)||Object.keys(b).some(k=>!["sourceKey","id","nom","email","telephone","role","statut","matricule_source","pole","specialites","fonction_source","fonctions_metier"].includes(k)))return fail("Fiche invalide.");
  if(!create&&(typeof b.id!=="string"||!UUID.test(b.id)))return fail("Membre introuvable.",404);
  if(typeof b.nom!=="string"||!b.nom.trim()||b.nom.trim().length>120||!isRoleKey(b.role)||!["actif","conge","inactif"].includes(b.statut))return fail("Nom, fonction et statut sont obligatoires.");
  const email=typeof b.email==="string"?b.email.trim().toLowerCase():"";
@@ -23,7 +25,8 @@ async function write(request:Request,create:boolean){
  if(!Array.isArray(b.fonctions_metier)||b.fonctions_metier.length>15||!b.fonctions_metier.every(isRoleKey))return fail("Fonctions métier invalides.");
  for(const [key,max] of [["telephone",40],["matricule_source",120],["pole",150],["specialites",2000],["fonction_source",150]] as const){if(typeof b[key]!=="string"||b[key].length>max)return fail("Champ invalide : "+key);}
  const changes={nom:b.nom.trim(),email:email||null,telephone:b.telephone.trim(),role:b.role,statut:b.statut,matricule_source:b.matricule_source.trim()||null,pole:b.pole.trim(),specialites:b.specialites.trim(),fonction_source:b.fonction_source.trim(),fonctions_metier:normalizeRoleMetiers(b.fonctions_metier,b.role)};
- const result=create?await a.client.from("membres").insert(changes).select(fields).single():await a.client.from("membres").update(changes).eq("id",b.id).select(fields).maybeSingle();
+ if(b.sourceKey!==undefined&&(!create||typeof b.sourceKey!=="string"||!b.sourceKey||b.sourceKey.length>200))return fail("Référence d’import invalide.");
+ const result=create&&b.sourceKey?await a.client.rpc("complete_personnel_import",{p_source_key:b.sourceKey,p_fiche:changes}).single():create?await a.client.from("membres").insert(changes).select(fields).single():await a.client.from("membres").update(changes).eq("id",b.id).select(fields).maybeSingle();
  if(result.error)return fail(result.error.code==="23505"?"Adresse e-mail déjà utilisée.":result.error.message,result.error.code==="23505"?409:500);
  if(!result.data)return fail("Membre introuvable.",404);
  const log=await a.client.from("activity_log").insert({actor_id:a.userId,role_key:result.data.role,entity_id:result.data.id,action:create?"create":"update",summary:(create?"Création de la fiche ":"Modification de la fiche ")+result.data.nom});
