@@ -21,10 +21,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const userId=useTeamStore(s=>s.userId);
   const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
   const [initializationError, setInitializationError] = useState<string | null>(null);
-  const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/"));
+  const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"));
 
   useEffect(() => {
-    if (!supabase || pathname === "/auth/callback" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/"))) return;
+    if (!supabase || pathname === "/auth/callback" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"))) return;
     const client = supabase;
     let isMounted = true;
     let channel: ReturnType<typeof client.channel> | null = null;
