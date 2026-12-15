@@ -68,11 +68,8 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
    const invalid=(r.data??[]).find(s=>assignmentError(s.title,s.subject_type,s.responsible_member_id,s.booked_speaker_ids));
    if(invalid)return fail("Complétez les affectations et réservations avant validation : "+invalid.title,409);
   }
-  patch.workflow_state=to;
-  if(to==="valide")Object.assign(patch,{approved_at:now,approved_by:userId});
-  if(to==="modifie")Object.assign(patch,{approved_at:null,approved_by:null});
-  if(to==="archive")patch.archived_at=now;
-  if(to==="clos")patch.archived_at=null;
+  const r=await client.rpc("transition_tv_edition_versioned",{p_edition:id,p_actor:userId,p_expected:current.updated_at,p_action:b.action});
+  return r.error||!r.data?fail(r.error?.code==="23514"?r.error.message:"Transition ou sauvegarde de version impossible.",409):NextResponse.json({conductor:r.data});
  }
  const {data,error}=await client.from("production_conductors").update(patch).eq("id",id).eq("updated_at",current.updated_at).eq("workflow_state",current.workflow_state).select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text").maybeSingle();
  return error||!data?fail("Modification impossible. Contrôlez le statut et la date d’édition.",409):NextResponse.json({conductor:data});

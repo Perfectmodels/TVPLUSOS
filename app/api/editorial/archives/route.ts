@@ -104,7 +104,7 @@ export async function POST(request: Request) {
   ]);
   const referenceError = referenceChecks.find((result) => result.error)?.error;
   if (referenceError) return NextResponse.json({ error: referenceError.message }, { status: 500 });
-  if (referenceChecks.some((result) => !result.data)) {
+  if (referenceChecks.some((result,index) => [body.eventId,body.subjectId,body.publicationId][index] && !result.data)) {
     return NextResponse.json({ error: "Un contenu associé à cette archive est introuvable." }, { status: 404 });
   }
 
