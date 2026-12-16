@@ -721,7 +721,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             onLiveAction={controlLive}
           />
         )}
-        {(mode==="presenter"||!!studioId)&&selectedConductor&&<><PresenterBoard key={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
+        {(mode==="presenter"||!!studioId)&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
       </div>
       <ConfirmDialog
         open={!!subjectToArchive}
@@ -1117,17 +1117,39 @@ function LiveControls({
   );
 }
 
-function PresenterBoard({subjects,loading,saving,canWrite,onPatch}:{subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>}){
+function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch}:{conductorId:string;subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>}){
  const ordered=useMemo(()=>[...subjects].sort((a,b)=>a.position-b.position),[subjects]);
  type Draft={script:string;notes:string;baseScript:string;baseNotes:string};
  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
  const [busy,setBusy]=useState<string|null>(null);
  const [messages,setMessages]=useState<Record<string,{error:boolean;text:string}>>({});
  const pending=useRef(false);
+ const [context,setContext]=useState(""),[aiBusy,setAiBusy]=useState(false),[aiStatus,setAiStatus]=useState(""),[aiError,setAiError]=useState("");
+ const eligible=(s:Subject)=>!!sequenceFields(readKind(s.title,s.subject_type)).scriptLabel&&!["antenne","termine","saute"].includes(s.live_state);
  const getDraft=(s:Subject):Draft=>drafts[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes};
  const isDirty=(d:Draft)=>d.script!==d.baseScript||d.notes!==d.baseNotes;
  const hasConflict=(s:Subject,d:Draft)=>(d.script!==d.baseScript&&s.script!==d.baseScript)||(d.notes!==d.baseNotes&&s.studio_notes!==d.baseNotes);
  const unsaved=Object.values(drafts).filter(isDirty).length;
+ const missing=ordered.filter(s=>eligible(s)&&!getDraft(s).script.trim()&&!s.script.trim());
+ async function generateScripts(targets:Subject[],replaceExisting=false){
+  if(!canWrite||saving||pending.current||!targets.length)return;
+  if(replaceExisting&&targets.some(s=>getDraft(s).script.trim())&&!await confirmAction("Remplacer le texte affiché par une proposition IA ? Le texte enregistré restera intact tant que vous ne l’enregistrez pas."))return;
+  if(pending.current)return;
+  pending.current=true;setAiBusy(true);setAiError("");let done=0;
+  try{
+   for(let offset=0;offset<targets.length;offset+=5){
+    const batch=targets.slice(offset,offset+5);
+    setAiStatus("Rédaction IA : "+done+" / "+targets.length+" textes…");
+    const response=await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(conductorId)+"/scripts/ai",{method:"POST",timeoutMs:45000,feedback:false,body:JSON.stringify({ids:batch.map(s=>s.id),context})}) as {scripts:{id:string;script:string;version:string}[]};
+    if(!Array.isArray(response.scripts)||response.scripts.length!==batch.length||!batch.every(s=>response.scripts.some(r=>r.id===s.id&&typeof r.script==="string"&&r.script.trim()&&r.version===s.updated_at)))throw Error("Le conducteur a changé ou la réponse est incomplète. Actualisez puis réessayez.");
+    setDrafts(old=>{const next={...old};for(const s of batch){const r=response.scripts.find(v=>v.id===s.id)!;next[s.id]={...(old[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes}),script:r.script};}return next;});
+    setMessages(old=>{const next={...old};for(const s of batch)next[s.id]={error:false,text:"Proposition IA à relire avant enregistrement."};return next;});
+    done+=batch.length;
+   }
+   setAiStatus(done+" texte(s) généré(s). Relisez et enregistrez les propositions.");
+  }catch(e){setAiStatus(done?done+" texte(s) généré(s) et conservé(s).":"");setAiError(e instanceof Error?e.message:"Génération impossible.");}
+  finally{pending.current=false;setAiBusy(false);}
+ }
  useEffect(()=>{if(!unsaved)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[unsaved]);
  function update(s:Subject,patch:Partial<Pick<Draft,"script"|"notes">>){
   setDrafts(old=>({...old,[s.id]:{...(old[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes}),...patch}}));
@@ -1150,17 +1172,24 @@ function PresenterBoard({subjects,loading,saving,canWrite,onPatch}:{subjects:Sub
  }
  return <section id="textes-presentateur" className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
   <header className="mb-4"><h2 className="text-2xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">{canWrite?"Écrivez ou collez vos textes directement sous chaque séquence, puis cliquez sur Enregistrer.":"Consultez les textes de chaque séquence."}</p></header>
+  {canWrite&&ordered.some(eligible)&&<section className="mb-4 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+   <div><h3 className="text-lg font-bold text-navy">Assistant IA · Textes présentateur</h3><p className="text-sm text-slate-700">L’assistant utilise les thèmes, les séquences, les angles et les durées de votre conducteur.</p></div>
+   <details><summary className="cursor-pointer text-sm font-semibold">Ajouter des informations vérifiées (facultatif)</summary><textarea aria-label="Informations vérifiées pour l’assistant IA" className="mt-2 w-full rounded-lg border bg-white p-3" rows={3} maxLength={3000} disabled={aiBusy||busy!==null||saving} value={context} onChange={e=>setContext(e.target.value)} placeholder="Collez les faits, les chiffres confirmés ou les précisions éditoriales ici…"/></details>
+   <button type="button" className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" disabled={aiBusy||busy!==null||saving||!missing.length} onClick={()=>void generateScripts(missing)}>{aiBusy?"Rédaction en cours…":"Générer tous les textes manquants ("+missing.length+")"}</button>
+   <p className="text-xs text-slate-600">Les textes existants sont conservés. Vérifiez chaque proposition avant diffusion.</p>
+   {aiStatus&&<p role="status" className="text-sm font-semibold text-blue-900">{aiStatus}</p>}{aiError&&<p role="alert" className="text-sm font-semibold text-red-700">{aiError}</p>}
+  </section>}
   {unsaved>0&&<p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{unsaved} séquence(s) avec des modifications non enregistrées.</p>}
   {!ordered.length?<p className="rounded-lg bg-slate-50 p-5 text-sm">{loading?"Chargement…":"Aucune séquence dans ce conducteur."}</p>:<div className="space-y-4">
    {ordered.map((s,i)=>{
-    const d=getDraft(s),dirty=isDirty(d),changed=hasConflict(s,d),locked=busy!==null||saving;
+    const d=getDraft(s),dirty=isDirty(d),changed=hasConflict(s,d),locked=busy!==null||saving||aiBusy;
     const message=messages[s.id];
     return <article key={s.id} className="rounded-xl border border-slate-200 p-4">
      <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">Séquence {i+1} · {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</p><h3 className="mt-1 text-lg font-bold text-navy">{cleanTitle(s.title,s.subject_type)}</h3></div><span className="text-sm font-semibold text-slate-600">{dirty?"À enregistrer":s.script.trim()?"Texte enregistré":"Aucun texte"}</span></div>
      <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
      <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-slate-600">Consignes de régie (facultatif)</summary><textarea aria-label={"Consignes de régie, séquence "+(i+1)} className="mt-2 w-full rounded-lg border p-3" rows={3} maxLength={4000} value={d.notes} readOnly={!canWrite||locked} onChange={e=>update(s,{notes:e.target.value})}/></details>
      {changed&&<div role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm"><p>Un autre collaborateur a modifié ce texte. Votre saisie est conservée.</p><details><summary>Voir la version enregistrée</summary><p className="whitespace-pre-wrap">{s.script}</p><p className="whitespace-pre-wrap">{s.studio_notes}</p></details><button type="button" className="underline" disabled={locked} onClick={async()=>{if(await confirmAction("Remplacer votre saisie par la version enregistrée ?"))setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;})}}>Reprendre la version enregistrée</button></div>}
-     <div className="mt-3 flex flex-wrap items-center gap-3">{canWrite&&<button type="button" disabled={locked||!dirty||changed} className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void save(s)}>{busy===s.id?"Enregistrement…":"Enregistrer le texte"}</button>}{message&&<p role={message.error?"alert":"status"} className={"text-sm font-semibold "+(message.error?"text-red-700":"text-green-800")}>{message.text}</p>}</div>
+     <div className="mt-3 flex flex-wrap items-center gap-3">{canWrite&&eligible(s)&&<button type="button" disabled={locked||changed} className="rounded-lg border border-blue-400 bg-blue-50 px-4 py-3 font-bold text-blue-800 disabled:opacity-50" onClick={()=>void generateScripts([s],true)}>{d.script.trim()?"Réécrire avec l’IA":"Générer avec l’IA"}</button>}{canWrite&&<button type="button" disabled={locked||!dirty||changed} className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void save(s)}>{busy===s.id?"Enregistrement…":"Enregistrer le texte"}</button>}{message&&<p role={message.error?"alert":"status"} className={"text-sm font-semibold "+(message.error?"text-red-700":"text-green-800")}>{message.text}</p>}</div>
     </article>;
    })}
   </div>}
