@@ -1174,11 +1174,12 @@ function LiveControls({
 
 function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,focusedId,onFocus,retrospective=false}:{conductorId:string;subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>;focusedId?:string;onFocus?:(id:string)=>void;retrospective?:boolean}){
  const ordered=useMemo(()=>[...subjects].sort((a,b)=>a.position-b.position),[subjects]);
- type Draft={script:string;notes:string;baseScript:string;baseNotes:string};
+ type Draft={script:string;notes:string;baseScript:string;baseNotes:string;needsReview?:boolean};
  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
  const [busy,setBusy]=useState<string|null>(null);
  const [messages,setMessages]=useState<Record<string,{error:boolean;text:string}>>({});
  const pending=useRef(false);
+ const [autoSave,setAutoSave]=useState(true);
  const [context,setContext]=useState(""),[aiBusy,setAiBusy]=useState(false),[aiStatus,setAiStatus]=useState(""),[aiError,setAiError]=useState("");
  const eligible=(s:Subject)=>!!sequenceFields(readKind(s.title,s.subject_type)).scriptLabel&&(retrospective||!["antenne","termine","saute"].includes(s.live_state));
  const getDraft=(s:Subject):Draft=>drafts[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes};
@@ -1192,7 +1193,7 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
  const allScripts=ordered.filter(s=>sequenceFields(readKind(s.title,s.subject_type)).scriptLabel||s.script.trim());
  async function generateScripts(targets:Subject[],replaceExisting=false){
   if(!canWrite||saving||pending.current||!targets.length)return;
-  if(replaceExisting&&targets.some(s=>getDraft(s).script.trim())&&!await confirmAction("Remplacer le texte affiché par une proposition IA ? Le texte enregistré restera intact tant que vous ne l’enregistrez pas."))return;
+  if(replaceExisting&&targets.some(s=>getDraft(s).script.trim())&&!await confirmAction("Remplacer le texte affiché par une proposition IA ? Le texte enregistré restera intact tant que vous ne l’enregistrez pas manuellement."))return;
   if(pending.current)return;
   pending.current=true;setAiBusy(true);setAiError("");let done=0;
   try{
@@ -1201,7 +1202,7 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
     setAiStatus("Rédaction IA : "+done+" / "+targets.length+" textes…");
     const response=await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(conductorId)+"/scripts/ai",{method:"POST",timeoutMs:45000,feedback:false,body:JSON.stringify({ids:batch.map(s=>s.id),context})}) as {scripts:{id:string;script:string;version:string}[]};
     if(!Array.isArray(response.scripts)||response.scripts.length!==batch.length||!batch.every(s=>response.scripts.some(r=>r.id===s.id&&typeof r.script==="string"&&r.script.trim()&&r.version===s.updated_at)))throw Error("Le conducteur a changé ou la réponse est incomplète. Actualisez puis réessayez.");
-    setDrafts(old=>{const next={...old};for(const s of batch){const r=response.scripts.find(v=>v.id===s.id)!;next[s.id]={...(old[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes}),script:r.script};}return next;});
+    setDrafts(old=>{const next={...old};for(const s of batch){const r=response.scripts.find(v=>v.id===s.id)!;next[s.id]={...(old[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes}),script:r.script,needsReview:true};}return next;});
     setMessages(old=>{const next={...old};for(const s of batch)next[s.id]={error:false,text:"Proposition IA à relire avant enregistrement."};return next;});
     done+=batch.length;
    }
@@ -1214,9 +1215,9 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
   setDrafts(old=>({...old,[s.id]:{...(old[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes}),...patch}}));
   setMessages(old=>{const copy={...old};delete copy[s.id];return copy;});
  }
- async function save(s:Subject){
+ async function save(s:Subject,automatic=false){
   const d=getDraft(s);
-  if(!canWrite||saving||pending.current||!isDirty(d)||hasConflict(s,d))return;
+  if(!canWrite||saving||pending.current||!isDirty(d)||hasConflict(s,d)||(automatic&&d.needsReview))return;
   pending.current=true;setBusy(s.id);
   const patch:Record<string,unknown>={expectedUpdatedAt:s.updated_at};
   if(d.script!==d.baseScript)patch.script=d.script;
@@ -1225,12 +1226,19 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
    const saved=await onPatch(s.id,patch);
    if(!saved)throw Error("Le texte n’a pas été enregistré. Votre saisie est conservée. Réessayez.");
    setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;});
-   setMessages(old=>({...old,[s.id]:{error:false,text:"Texte enregistré."}}));
+   setMessages(old=>({...old,[s.id]:{error:false,text:(automatic?"Sauvegarde automatique · ":"Texte enregistré · ")+new Date().toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Libreville"})}}));
   }catch(e){setMessages(old=>({...old,[s.id]:{error:true,text:e instanceof Error?e.message:"Enregistrement impossible."}}));}
   finally{pending.current=false;setBusy(null);}
  }
+ // Queue one save at a time; do not automatically retry failed writes or approve generated text.
+ const nextAuto=canWrite&&autoSave&&!saving&&!busy&&!aiBusy?ordered.find(s=>{const d=drafts[s.id];return !!d&&isDirty(d)&&!d.needsReview&&!hasConflict(s,d)&&!messages[s.id]?.error;}):undefined;
+ const autoRef=useRef<()=>void>(()=>{});
+ autoRef.current=()=>{if(nextAuto)void save(nextAuto,true)};
+ const autoKey=nextAuto?JSON.stringify([nextAuto.id,nextAuto.updated_at,drafts[nextAuto.id]?.script,drafts[nextAuto.id]?.notes]):"";
+ useEffect(()=>{if(!autoKey)return;const timer=window.setTimeout(()=>autoRef.current(),2200);return()=>window.clearTimeout(timer)},[autoKey]);
  return <section id="textes-presentateur" className={compact?studioCss.scriptPanel:"scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"}>
   <header className="mb-3"><h2 className="text-xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">{compact?allScripts.filter(s=>s.script.trim()).length+" / "+allScripts.length+" textes enregistrés":canWrite?"Écrivez ou collez vos textes puis enregistrez.":"Consultez les textes de chaque séquence."}</p></header>
+  {canWrite&&<div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm"><label className="flex items-center gap-2 font-semibold text-navy"><input type="checkbox" checked={autoSave} onChange={e=>setAutoSave(e.target.checked)}/> Sauvegarde automatique</label><span role="status" className="text-xs text-slate-600">{busy?"Enregistrement en cours…":unsaved?nextAuto?"Sauvegarde après une courte pause…":"Modifications à vérifier ou à enregistrer":"Tous les textes sont à jour"}</span><p className="w-full text-xs text-slate-600">Les saisies manuelles sont enregistrées après 2 secondes de pause. Les propositions IA nécessitent une relecture et un enregistrement manuel.</p></div>}
   {retrospective&&<p role="status" className="mb-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Émission clôturée : vous pouvez compléter les textes à titre documentaire. L’émission reste clôturée et son historique de diffusion ne change pas. Les textes générés après diffusion ne constituent pas une transcription.</p>}
   {!canWrite&&<p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">Lecture seule : cette édition est verrouillée ou votre rôle ne permet pas la rédaction des scripts.</p>}
   {canWrite&&ordered.some(eligible)&&<section className="mb-4 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
@@ -1250,7 +1258,7 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
     const d=getDraft(s),dirty=isDirty(d),changed=hasConflict(s,d),locked=busy!==null||saving||aiBusy;
     const message=messages[s.id];
     return <article key={s.id} className="rounded-xl border border-slate-200 p-4">
-     <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">Séquence {i+1} · {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</p><h3 className="mt-1 text-lg font-bold text-navy">{cleanTitle(s.title,s.subject_type)}</h3></div><span className="text-sm font-semibold text-slate-600">{dirty?"À enregistrer":s.script.trim()?"Texte enregistré":"Aucun texte"}</span></div>
+     <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">Séquence {i+1} · {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</p><h3 className="mt-1 text-lg font-bold text-navy">{cleanTitle(s.title,s.subject_type)}</h3></div><span className="text-sm font-semibold text-slate-600">{dirty?(d.needsReview?"Proposition IA à relire":"À enregistrer"):s.script.trim()?"Texte enregistré":"Aucun texte"}</span></div>
      <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-400 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={compact?10:4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
      <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-slate-600">Consignes de régie (facultatif)</summary><textarea aria-label={"Consignes de régie, séquence "+(i+1)} className="mt-2 w-full rounded-lg border p-3" rows={3} maxLength={4000} value={d.notes} readOnly={!canWrite||locked||retrospective} onChange={e=>update(s,{notes:e.target.value})}/></details>
      {changed&&<div role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm"><p>Un autre collaborateur a modifié ce texte. Votre saisie est conservée.</p><details><summary>Voir la version enregistrée</summary><p className="whitespace-pre-wrap">{s.script}</p><p className="whitespace-pre-wrap">{s.studio_notes}</p></details><button type="button" className="underline" disabled={locked} onClick={async()=>{if(await confirmAction("Remplacer votre saisie par la version enregistrée ?"))setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;})}}>Reprendre la version enregistrée</button></div>}
