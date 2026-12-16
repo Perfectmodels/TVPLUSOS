@@ -1,6 +1,7 @@
 "use client";
 
 import {confirmAction} from "@/components/action-confirmation";
+import {LaunchEditionButton} from "./launch-edition-button";
 import {EditionQR} from "./edition-qr";
 import Link from "next/link";
 import {useEffect,useState,useCallback} from "react";
@@ -10,7 +11,7 @@ import {ConductorCreator,type EditionDraft} from "./conductor-creator";
 import {findShow} from "@/lib/show-catalog";
 import css from "./antenna-studio.module.css";
 type Edition={planned_start?:string|null;workflow_state:string;presenter_name:string;show_id:string|null;updated_at:string;id:string;name:string;air_date:string};
-const labels:Record<string,string>={brouillon:"Brouillon",en_construction:"En préparation",modifie:"Modifié",a_valider:"À valider",valide:"Validé",transfere_antenne:"Transféré à l’antenne",clos:"Clôturé",archive:"Archivé"};
+const labels:Record<string,string>={brouillon:"Enregistré",en_construction:"Enregistré",modifie:"Enregistré",a_valider:"Enregistré",valide:"Enregistré",transfere_antenne:"Lancé",clos:"Clôturé",archive:"Archivé"};
 const hour=(r:Edition)=>r.planned_start?.slice(0,5)||r.name.match(/\d{2}:\d{2}/)?.[0]||"";
 export function ConductorLibrary(){
  const router=useRouter();
@@ -25,7 +26,7 @@ export function ConductorLibrary(){
  const [day,setDay]=useState("");
  const today=new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Libreville"}).format(new Date());
  const normalize=(v:string)=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
- const matches=rows.filter(r=>(!status||r.workflow_state===status)&&normalize([r.name,r.presenter_name,r.air_date,r.workflow_state,labels[r.workflow_state],hour(r)].join(" ")).includes(normalize(query.trim())));
+ const matches=rows.filter(r=>(!status||(status==="saved"?!["clos","archive","transfere_antenne"].includes(r.workflow_state):r.workflow_state===status))&&normalize([r.name,r.presenter_name,r.air_date,r.workflow_state,labels[r.workflow_state],hour(r)].join(" ")).includes(normalize(query.trim())));
  const filtered=matches.filter(r=>(!day||r.air_date===day)&&(period==="all"||(period==="today"?r.air_date===today:period==="future"?r.air_date>today:r.air_date<today)));
  const groups=new Map<string,Edition[]>();
  for(const r of filtered){if(!groups.has(r.air_date))groups.set(r.air_date,[]);groups.get(r.air_date)!.push(r)}
@@ -60,7 +61,7 @@ export function ConductorLibrary(){
  <div className={css.filters}>
  <label>Rechercher<input type="search" placeholder="Émission, présentateur, horaire…" value={query} onChange={e=>{setQuery(e.target.value);setLimit(12)}}/></label>
  <label>Date de diffusion<input type="date" value={day} onChange={e=>{setDay(e.target.value);setPeriod("all");setLimit(12)}}/></label>
- {!archived&&<label>Statut<select value={status} onChange={e=>{setStatus(e.target.value);setLimit(12)}}><option value="">Tous les statuts</option>{Array.from(new Set(rows.map(r=>r.workflow_state))).map(k=><option key={k} value={k}>{labels[k]||k}</option>)}</select></label>}
+ {!archived&&<label>Statut<select value={status} onChange={e=>{setStatus(e.target.value);setLimit(12)}}><option value="">Tous les statuts</option>{Array.from(new Set(rows.map(r=>["clos","archive","transfere_antenne"].includes(r.workflow_state)?r.workflow_state:"saved"))).map(k=><option key={k} value={k}>{k==="saved"?"Enregistré":labels[k]||k}</option>)}</select></label>}
  </div>
  <div className={css.period}>{[["all","Toutes les dates"],["today","Aujourd’hui"],["future","À venir"],["past","Passées"]].map(([id,label])=><button key={id} aria-pressed={!day&&period===id} onClick={()=>{setDay("");setPeriod(id);setLimit(12)}}>{label}</button>)}
  {(query||day||status||period!=="all")&&<button onClick={reset}>Effacer les filtres</button>}
@@ -68,7 +69,7 @@ export function ConductorLibrary(){
  </section>
  {loading?<p role="status">Chargement des éditions…</p>:visibleDates.map(date=><section key={date} className={css.dayGroup}><h2>{date===today?"Aujourd’hui · ":""}{new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{weekday:"long",day:"numeric",month:"long",year:"numeric",timeZone:"Africa/Libreville"})}</h2><div className={css.editions}>{visible.filter(r=>r.air_date===date).map(r=><article key={r.id} className={css.edition}><div className={css.info}><span className={css.kicker}> {findShow(r.name)?.description??"Édition spéciale"}</span><h3>{r.name.split(" · ")[0]}</h3><p>{r.name.split(" · ").slice(1).join(" · ")||hour(r)||"Horaire non renseigné"}</p><p>{r.presenter_name||"Présentation à préciser"}</p></div><span data-stage={r.workflow_state} className={css.state}>{labels[r.workflow_state]||r.workflow_state}</span><div className={css.commands}>
  {archived||trash?<button className={css.secondary} disabled={busy} onClick={()=>void act(r,trash?"recover":"restore")}>Restaurer</button>:<>
- <Link className={css.primary} href={"/production/conducteurs/"+r.id}>Ouvrir le conducteur</Link><Link className={css.secondary} href={"/production/regie?edition="+r.id}>Régie</Link>
+ <Link className={css.primary} href={"/production/conducteurs/"+r.id}>Ouvrir</Link><Link className={css.secondary} href={"/production/presentateur?edition="+encodeURIComponent(r.id)}>Écrire les textes</Link><LaunchEditionButton id={r.id} state={r.workflow_state} disabled={busy||loading}/>
  {(canDelete||r.show_id||r.workflow_state==="clos")&&<button className={css.secondary} aria-expanded={more===r.id} onClick={()=>setMore(more===r.id?"":r.id)}>Actions {more===r.id?"−":"+"}</button>}
  {more===r.id&&<div className={css.extras}>
  {canDelete&&<EditionQR id={r.id}/>}

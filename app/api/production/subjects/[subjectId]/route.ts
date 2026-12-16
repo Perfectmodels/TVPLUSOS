@@ -89,6 +89,8 @@ async function handlePATCH(
   if (isJournalist) {
     ["angle", "workflowState"].forEach((key) => allowedKeys.add(key));
   }
+  if (isEditor||isPresenter) allowedKeys.add("expectedUpdatedAt");
+  if (body.expectedUpdatedAt !== undefined && (!isIsoTimestamp(body.expectedUpdatedAt)||!["script","studioNotes"].some(key=>key in body))) return NextResponse.json({error:"Version du texte invalide."},{status:400});
   if (Object.keys(body).some((key) => !allowedKeys.has(key))) {
     return NextResponse.json(
       { error: "Vous ne pouvez pas modifier ces champs dans votre espace." },
@@ -98,7 +100,7 @@ async function handlePATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id, workflow_state,title,subject_type,responsible_member_id,booked_speaker_ids")
+    .select("id, jri_id, workflow_state,title,subject_type,responsible_member_id,booked_speaker_ids,updated_at")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
@@ -247,6 +249,7 @@ async function handlePATCH(
   }
 
   let write=authorization.client.from("production_subjects").update(changes);
+  if(typeof body.expectedUpdatedAt==="string")write=write.eq("updated_at",body.expectedUpdatedAt);
   if(isJournalist)write=current.responsible_member_id?write.eq("responsible_member_id",current.responsible_member_id):write.is("responsible_member_id",null).eq("jri_id",authorization.userId);
   const { data, error } = await write
     .eq("id", params.subjectId)

@@ -5,7 +5,7 @@ import {canControlLive} from "@/lib/production";
 export const dynamic="force-dynamic";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 async function handlePOST(request:Request){
- const auth=await authorizeProduction(request,"timeline");
+ const auth=await authorizeProduction(request,"timeline",["presenter"]);
  if("response" in auth)return auth.response;
  if(!canControlLive(auth.appRole,auth.roleMetiers))return NextResponse.json({error:"Contrôle réservé à la réalisation et à la direction éditoriale."},{status:403});
  const b=await request.json().catch(()=>null);

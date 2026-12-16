@@ -70,14 +70,14 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
         <label>Durée en minutes<input type="number" required min={1} max={1440} value={duration} placeholder="Durée" onChange={e=>setDuration(e.target.value)}/></label>
         <label>Thème ou édition · facultatif<input maxLength={80} value={subtitle} onChange={e=>setSubtitle(e.target.value)} placeholder="Ex. Spéciale inondations"/></label>
       </div>
-      {!existing&&<div className="grid gap-3 md:grid-cols-2">
+      {!existing&&<details className="rounded-xl border bg-white p-3"><summary className="cursor-pointer font-semibold text-navy">Présentateur et textes d’ouverture / de fin (facultatif)</summary><div className="mt-3 grid gap-3 md:grid-cols-2">
         <label className="md:col-span-2">Présentation<input list="tv-presenters" maxLength={200} value={presenter} onChange={e=>setPresenter(e.target.value)} placeholder="Présentateur ou binôme"/></label>
         <label>Texte d’ouverture<textarea className="w-full rounded-xl border p-3" rows={3} maxLength={5000} value={opening} onChange={e=>setOpening(e.target.value)}/></label>
         <label>Texte de clôture<textarea className="w-full rounded-xl border p-3" rows={3} maxLength={5000} value={closing} onChange={e=>setClosing(e.target.value)}/></label>
-      </div>}
+      </div></details>}
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
-      {!metadataOnly&&!existing&&<><div className="grid gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
+      {!metadataOnly&&!existing&&<><p className="rounded-lg bg-slate-50 p-3 text-sm">Vous pouvez créer le conducteur maintenant ou ajouter les séquences ici. Une fois les séquences enregistrées, vous pouvez lancer l’émission.</p><details open={generated||undefined} className="rounded-xl border border-blue-200 bg-blue-50 p-4"><summary className="cursor-pointer font-semibold text-navy">Générer les séquences avec l’IA (facultatif)</summary><div className="mt-3 grid gap-3">
  <label>Sujets à traiter avec l’IA<textarea className="w-full rounded-lg border p-3" rows={3} maxLength={3000} value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Décrivez les thèmes et les angles de l’émission…"/></label>
  <button type="button" className="rounded-lg bg-blue-700 p-3 font-bold text-white" onClick={async()=>{
  if(!slot||!name.trim()||!date||!brief.trim()){setAiError("Choisissez une émission, une date et un créneau, puis saisissez un sujet.");return}
@@ -111,14 +111,14 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
  setBrief(data.brief);update(data.rows);setGenerated(true);setResetKey(k=>k+1);setAiError("")
  }catch{setAiError("Ce fichier de brouillon est invalide.")}
  }}/></details>
- {aiError&&<p role="alert" className="text-red-800">{aiError}</p>}</div><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>requiresResponsible(r.kind)&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage et duplex doit avoir un JRI responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
+ {aiError&&<p role="alert" className="text-red-800">{aiError}</p>}</div></details><BlockComposer key={resetKey} rows={rows} update={update} start={start} target={minutes*60}/>{rows.some(r=>requiresResponsible(r.kind)&&!r.responsibleMemberId||r.kind==="Débat"&&(!r.speakerIds||r.speakerIds.length<2))&&<p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Chaque reportage et duplex doit avoir un JRI responsable et chaque débat deux à quatre intervenants réservés avant la création.</p>}</>}
       {existing&&rows.length>0&&<p role="status">Le brouillon ne sera pas ajouté à une édition existante. Changez la date pour créer une autre édition.</p>}
       <div className={styles.preview}>
         <div aria-live="polite"><small>{date?new Date(date+"T12:00:00Z").toLocaleDateString("fr-FR",{dateStyle:"full"}):"Date à choisir"}</small>
           <strong>{name.trim()?(title||name):"Sélectionnez une émission"}</strong>
           {existing&&<p>Ce conducteur existe déjà pour cette date.</p>}
         </div>
-        <button type="submit" formNoValidate={!!existing} disabled={saving||(!existing&&(!rows.every(validLine)||!date||!name.trim()||!slot||title.length>120||!special&&(!show||!!show.archive||catalog.loading||!!catalog.error)))}>{saving?"Création…":existing?"Ouvrir le conducteur":"Créer l’édition →"}</button>
+        <button type="submit" formNoValidate={!!existing} disabled={saving||(!existing&&(!rows.every(validLine)||!date||!name.trim()||!slot||title.length>120||!special&&(!show||!!show.archive||catalog.loading||!!catalog.error)))}>{saving?"Création…":existing?"Ouvrir le conducteur":"Enregistrer le conducteur"}</button>
       </div>
     </fieldset>
   </form>
