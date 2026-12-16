@@ -25,5 +25,7 @@ jobs:
       - run: npm ci
       - name: TypeScript
         run: npx --no-install tsc --noEmit
+      - name: Tests des modèles et postes métiers
+        run: node --test tests/show-templates-desks.test.cjs
       - name: Build
         run: npm run build

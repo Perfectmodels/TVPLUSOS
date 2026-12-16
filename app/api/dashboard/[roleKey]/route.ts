@@ -11,7 +11,7 @@ export async function GET(request:Request,{params}:{params:{roleKey:string}}){
  if(!isRoleKey(params.roleKey))return NextResponse.json({error:"Espace métier introuvable."},{status:404});
  const role=params.roleKey,auth=await authorizeWorkspace(request,role);if("response" in auth)return auth.response;
  const today=workDay(),start=new Date(today+"T00:00:00+01:00").toISOString(),end=new Date(Date.parse(start)+86400000).toISOString(),now=new Date().toISOString();
- const permitted=(module:ProductionModule)=>canAccessProductionModule(auth.appRole,[role],module,auth.deniedModules);
+ const permitted=(module:ProductionModule)=>canAccessProductionModule(auth.appRole==="admin"?"pointeur":auth.appRole,[role],module,auth.deniedModules);
  const base=()=>auth.client.from("workspace_items").select("id",{count:"exact",head:true}).eq("role_key",role).is("archived_at",null);
  const metrics:Promise<Metric>[]=[];
  const add=(key:string,label:string,hint:string,query:Count,href?:string,taskType?:string)=>{metrics.push(Promise.resolve(query).then(r=>({key,label,hint,value:r.error?null:r.count,href,taskType})).catch(()=>({key,label,hint,value:null,href,taskType})))};
@@ -33,7 +33,7 @@ export async function GET(request:Request,{params}:{params:{roleKey:string}}){
  }
  if(management&&permitted("reports")||["presentateur","realisateur"].includes(role)&&permitted("presenter")){
   const editions=()=>auth.client.from("production_conductors").select("id",{count:"exact",head:true}).is("archived_at",null).eq("air_date",today);
-  const href=permitted("writing")?"/production/conducteurs":permitted("reports")?"/production/emissions":"/production/presentateur";
+  const href=role==="realisateur"?"/production/regie":permitted("writing")?"/production/conducteurs":permitted("reports")?"/production/emissions":"/production/presentateur";
   add("editions","Éditions du jour","Toutes éditions accessibles",editions(),href);
   add("preparation","Éditions à préparer","Journée · non clôturées",editions().in("workflow_state",["brouillon","en_construction","modifie","a_valider","valide"]),href);
   add("closed","Éditions clôturées","Journée",editions().eq("workflow_state","clos"),href);

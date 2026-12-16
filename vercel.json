@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "maintenance-batch-20261215": false
+      "maintenance-batch-20261215": false,
+      "feature/modeles-conducteurs-espaces-20261216": false
     }
   }
 }

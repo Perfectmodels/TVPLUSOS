@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
+import {canAccessAntennaDesk} from "@/lib/antenna-access";
 import { authorizeProduction } from "@/lib/admin-api";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
- const auth=await authorizeProduction(request,["overview","writing","presenter"]);
+ const auth=await authorizeProduction(request,["writing","presenter"]);if("response" in auth)return auth.response;
+ if(!canAccessAntennaDesk(auth.appRole,auth.roleMetiers,"public",auth.deniedModules))return NextResponse.json({error:"Accès réservé au présentateur et aux responsables éditoriaux."},{status:403});
  if("response" in auth)return auth.response;
  const id=new URL(request.url).searchParams.get("edition");
  if(id&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id))return NextResponse.json({error:"Édition invalide."},{status:400});

@@ -9,15 +9,18 @@ import {
   type GuestStation,
   type ProductionModule,
 } from "@/lib/production";
+import {canAccessAntennaDesk,type AntennaDesk} from "@/lib/antenna-access";
 import { useTeamStore } from "@/lib/store";
 
 export function ProductionModuleGate({
   module,
   station,
+  desk,
   children,
 }: {
   module?: ProductionModule;
   station?: GuestStation;
+  desk?: AntennaDesk;
   children: ReactNode;
 }) {
   const appRole = useTeamStore((state) => state.appRole);
@@ -25,7 +28,7 @@ export function ProductionModuleGate({
   const denied=useTeamStore(s=>s.deniedModules);
   const loaded = useTeamStore((state) => state.loaded);
   const allowed =
-    station !== undefined
+    desk!==undefined?canAccessAntennaDesk(appRole,roleMetiers,desk,denied):station !== undefined
       ? canAccessGuestStation(appRole, roleMetiers, station,denied)
       : module !== undefined && canAccessProductionModule(appRole, roleMetiers, module,denied);
 
