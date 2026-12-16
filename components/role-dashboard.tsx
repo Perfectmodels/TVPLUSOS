@@ -7,7 +7,7 @@ import { canAccessGuestStation, type GuestStation } from "@/lib/production";
 import {getNavigationSections} from "@/lib/navigation";
 import {ROLE_DESKS} from "@/lib/role-desks";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
-import { KpiCard } from "@/components/kpi-card";
+import { RoleOperationalDashboard } from "@/components/role-operational-dashboard";
 import { MembersTable } from "@/components/members-table";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -112,6 +112,8 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   const [archiveTarget, setArchiveTarget] = useState<WorkspaceItem | null>(null);
   const [form, setForm] = useState<WorkflowForm>(() => emptyForm(config.key));
   const [search, setSearch] = useState("");
+  const [typeFilter,setTypeFilter]=useState("all");
+  const [refreshKey,setRefreshKey]=useState(0);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -166,21 +168,11 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   const presentCount = activeTeam.filter(
     (member) => presenceOf(member, pointages[member.id]) === "present",
   ).length;
-  const openCount = items.filter((item) => item.status !== "termine").length;
-  const inProgressCount = items.filter((item) => item.status === "en_cours").length;
-  const overdueCount = items.filter(
-    (item) =>
-      item.status !== "termine" &&
-      item.due_at !== null &&
-      new Date(item.due_at).getTime() < Date.now(),
-  ).length;
-  const completedCount = items.filter((item) => item.status === "termine").length;
-
   const filteredItems = useMemo(() => {
     const query = search.trim().toLowerCase();
     return items.filter(
       (item) =>
-        (statusFilter === "all" || item.status === statusFilter) &&
+        (statusFilter === "all" || item.status === statusFilter) && (typeFilter==="all"||item.type===typeFilter) &&
         (!query ||
           item.title.toLowerCase().includes(query) ||
           item.description.toLowerCase().includes(query) ||
@@ -189,7 +181,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
             ?.label.toLowerCase()
             .includes(query)),
     );
-  }, [items, search, statusFilter, workspace.types]);
+  }, [items, search, statusFilter, typeFilter, workspace.types]);
 
   const priorities=items.filter(item=>item.status!=="termine").sort((a,b)=> (a.due_at||"9999").localeCompare(b.due_at||"9999")).slice(0,3);
   useEffect(()=>{if(isFormOpen)document.getElementById("desk-task-editor")?.scrollIntoView({block:"start"})},[isFormOpen,editingItem]);
@@ -257,6 +249,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
       );
       setNotice(editingItem ? "La tâche a été mise à jour." : "La tâche a été créée.");
       setIsFormOpen(false);
+      setRefreshKey(k=>k+1);
     } catch (saveError) {
       setError(
         saveError instanceof Error ? saveError.message : "Impossible d’enregistrer cette tâche.",
@@ -278,6 +271,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
       setItems((current) => current.filter((entry) => entry.id !== item.id));
       setNotice("La tâche a été archivée.");
       setArchiveTarget(null);
+      setRefreshKey(k=>k+1);
     } catch (archiveError) {
       setError(
         archiveError instanceof Error ? archiveError.message : "Impossible d’archiver cette tâche.",
@@ -306,7 +300,8 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
         }
       />
 
-      <div className="space-y-7 p-5 sm:p-8">
+      <div className="space-y-5 p-4 sm:p-6">
+        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={[...links.keys()]} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <section aria-label="Accès aux outils métier" className="rounded-2xl border border-slate-200 bg-white p-5">
             <h2 className="mb-3 text-lg font-bold text-navy">Accès rapides</h2>
@@ -322,24 +317,9 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
             {loading?<p role="status">Chargement…</p>:priorities.length?priorities.map(item=><button type="button" key={item.id} onClick={()=>openEditForm(item)} className="flex w-full flex-wrap items-center justify-between gap-2 border-t py-3 text-left text-sm hover:bg-slate-50">
             <strong className="break-anywhere">{item.title}</strong>
             <span className={item.due_at&&Date.parse(item.due_at)<Date.now()?"text-red-700":"text-slate-600"}>{item.due_at?new Date(item.due_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Libreville"}):"Sans échéance"}</span></button>):<p>{error?"Données indisponibles.":"Aucune tâche ouverte dans la liste chargée."}</p>}
-            {hasMore&&<p className="mt-3 text-xs">Priorités et indicateurs calculés sur les {items.length} tâches chargées.</p>}
+            {hasMore&&<p className="mt-3 text-xs">Priorités affichées parmi les {items.length} tâches chargées. Les compteurs métier sont calculés sur toutes les tâches.</p>}
           </section>
         </div>
-        <section
-          aria-label={`Indicateurs de l’espace ${config.label}`}
-          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
-        >
-          <KpiCard label="Tâches ouvertes" value={openCount} hint={workspace.collectionLabel} />
-          <KpiCard
-            label="En retard"
-            value={overdueCount}
-            hint="Échéance dépassée"
-            tone={overdueCount ? "alerte" : "live"}
-          />
-          <KpiCard label="Terminées" value={completedCount} hint="Tâches clôturées" />
-          <KpiCard label="En cours" value={inProgressCount} hint="Tâches en cours de traitement" />
-        </section>
-
         {(error || notice) && (
           <div
             role={error ? "alert" : "status"}
@@ -507,7 +487,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
           </section>
         )}
 
-        <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+        <section id="role-work-list" className="scroll-mt-4 overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row">
             <div className="flex-1">
               <h2 className="font-bold text-navy">{workspace.collectionLabel}</h2>
@@ -523,6 +503,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
               placeholder="Rechercher…"
               className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm lg:w-64"
             />
+            <select aria-label="Filtrer par type de tâche" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">Tous les types</option>{workspace.types.map(t=><option value={t.value} key={t.value}>{t.label}</option>)}</select>
             <select
               aria-label="Filtrer les tâches par statut"
               value={statusFilter}

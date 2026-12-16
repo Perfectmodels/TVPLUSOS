@@ -25,12 +25,15 @@ function Attendance({hr}:{hr:boolean}){
 export function DashboardHome(){
  const account=useTeamStore(s=>s.appRole);
  const roles=useTeamStore(s=>s.roleMetiers);
+ const primary=useTeamStore(s=>s.roleMetier);
+ const loaded=useTeamStore(s=>s.loaded);
  const [choice,select]=useState("");
+ if(!loaded)return <p role="status" className="p-6">Chargement de votre espace de travail…</p>;
  if(!account||account==="en_attente")return <p role="status" className="p-6">Accès au tableau de bord en attente.</p>;
  const admin=account==="admin";
  const available=ROLES.filter(r=>admin||roles.includes(r.key));
  const options=[{key:"home",label:admin?"Administration générale":account==="rh"?"Ressources humaines":"Pointage"},...available,{key:"activity",label:"Activité éditoriale"}];
- const initial=admin||account==="rh"?"home":roles[0]||"home";
+ const initial=admin||account==="rh"?"home":primary&&roles.includes(primary)?primary:roles[0]||"home";
  const current=options.some(x=>x.key===choice)?choice:initial;
  const selected=available.find(r=>r.key===current);
  return <>
