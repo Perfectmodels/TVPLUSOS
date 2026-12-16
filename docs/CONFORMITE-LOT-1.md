@@ -13,3 +13,8 @@ Cette branche réutilise les tables os_incidents et os_reports de 0006_editorial
 5. Avec un administrateur, vérifier l'alerte critique sans détail sensible. Vérifier qu'une panne de notification n'est pas annoncée comme une livraison réussie.
 6. Avec un responsable éditorial, enregistrer une passation, valider, recharger et vérifier l'instantané. Tester la limite de 100 missions et l'accès refusé pour un compte restreint.
 7. Ne pas fusionner avant validation CI et recette. La branche ne modifie pas le schéma ni la production.
+
+## Lot 2 — Recherche documentaire et secours antenne
+- Filtres serveur sur personnes et thèmes exacts (tableaux indexés), pays, format et dates, pagination de 50 archives et total réel. Recherche textuelle titre/résumé/pays/format. Ne pas confondre avec la transcription ou la recherche dans les fichiers.
+- Export HTML de secours des séquences visibles et des scripts enregistrés, accessible aux rôles habilités à l’écriture ou au présentateur. Chronomètre manuel local, sans réseau, sans commande régie. Export volontaire et avertissement sur la conservation. Ne constitue pas un mode hors ligne collaboratif ni une synchronisation.
+- Recette : données réelles en lecture, recherche des archives au-delà de la première page, filtre personne/thème/date, test de modification concurrente des filtres ; ouvrir le HTML sur un poste déconnecté, sélectionner une séquence, démarrer, suspendre, reprendre et réinitialiser. Vérifier les séquences masquées, les textes contenant des balises et les refus d’accès.

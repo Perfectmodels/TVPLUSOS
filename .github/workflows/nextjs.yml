@@ -26,6 +26,6 @@ jobs:
       - name: TypeScript
         run: npx --no-install tsc --noEmit
       - name: Tests de continuité opérationnelle
-        run: node --test tests/operational-continuity.test.cjs
+        run: node --test tests/operational-continuity.test.cjs tests/archive-offline.test.cjs
       - name: Build
         run: npm run build

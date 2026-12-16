@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageEditorial } from "@/lib/editorial";
@@ -51,8 +51,10 @@ export function EditorialArchiveWorkspace() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [countryFilter, setCountryFilter] = useState("all");
+  const [draftFilters,setDraftFilters]=useState({q:"",country:"",person:"",topic:"",format:"",from:"",to:""});
+  const [filters,setFilters]=useState(draftFilters),[page,setPage]=useState(1),[total,setTotal]=useState<number|null>(null);
+  const requestId=useRef(0);
+  const filterInput=(key:keyof typeof draftFilters,label:string,type="text")=><label className="space-y-1 text-sm font-semibold text-slate-700">{label}<input type={type} maxLength={key==="person"?180:100} className="w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" value={draftFilters[key]} onChange={e=>setDraftFilters(f=>({...f,[key]:e.target.value}))}/></label>;
   const [formOpen, setFormOpen] = useState(false);
   const [form, setForm] = useState({
     eventId: "", subjectId:"",publicationId:"",title: "", summary: "", format: "", country: "", people: "", topics: "",
@@ -60,11 +62,12 @@ export function EditorialArchiveWorkspace() {
   });
 
   const load = useCallback(async () => {
+    const token=++requestId.current;
     setLoading(true);
     setError(null);
     try {
       const [archivePayload, governancePayload] = await Promise.all([
-        authenticatedRequest(`/api/editorial/archives?q=${encodeURIComponent(query)}`),
+        authenticatedRequest("/api/editorial/archives?"+new URLSearchParams({...filters,page:String(page)}).toString()),
         authenticatedRequest("/api/editorial/archive-options"),
       ]);
       if (!isRecord(archivePayload) || !Array.isArray(archivePayload.archives) || !archivePayload.archives.every(isArchive)) {
@@ -73,6 +76,8 @@ export function EditorialArchiveWorkspace() {
       if (!isRecord(governancePayload) || !Array.isArray(governancePayload.events)) {
         throw new Error("Les événements éditoriaux sont indisponibles.");
       }
+      if(token!==requestId.current)return;
+      setTotal(typeof archivePayload.total==="number"?archivePayload.total:null);
       setArchives(archivePayload.archives as Archive[]);
       setSubjects(Array.isArray(governancePayload.subjects)?governancePayload.subjects as SubjectOption[]:[]);
       setPublications(Array.isArray(governancePayload.publications)?governancePayload.publications as PublicationOption[]:[]);
@@ -81,11 +86,11 @@ export function EditorialArchiveWorkspace() {
         typeof event.country === "string" && typeof event.priority === "string" && typeof event.status === "string",
       ));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Impossible de charger les archives.");
+      if(token===requestId.current){setArchives([]);setTotal(null);setError(loadError instanceof Error ? loadError.message : "Impossible de charger les archives.");}
     } finally {
-      setLoading(false);
+      if(token===requestId.current)setLoading(false);
     }
-  }, [query]);
+  }, [filters,page]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -121,8 +126,7 @@ export function EditorialArchiveWorkspace() {
     }
   };
 
-  const countries = useMemo(() => Array.from(new Set(archives.map((archive) => archive.country).filter(Boolean))).sort((a, b) => a.localeCompare(b, "fr")), [archives]);
-  const visible = archives.filter((archive) => countryFilter === "all" || archive.country === countryFilter);
+  const visible=archives;
 
   return (
     <>
@@ -136,15 +140,10 @@ export function EditorialArchiveWorkspace() {
         {(error || notice) && <div role={error ? "alert" : "status"} className={`rounded-xl border px-4 py-3 text-sm ${error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-800"}`}>{error || notice}</div>}
 
         <section className="rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <label className="min-w-64 flex-1 space-y-1.5 text-sm font-semibold text-slate-700">Recherche documentaire
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Titre, résumé, pays…" className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
-            </label>
-            <label className="space-y-1.5 text-sm font-semibold text-slate-700">Pays
-              <select value={countryFilter} onChange={(e) => setCountryFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal"><option value="all">Tous les pays</option>{countries.map((country) => <option key={country} value={country}>{country}</option>)}</select>
-            </label>
-            {canManage && <button type="button" onClick={() => setFormOpen((open) => !open)} className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white">{formOpen ? "Fermer" : "+ Indexer un contenu"}</button>}
-          </div>
+          <form onSubmit={e=>{e.preventDefault();setPage(1);setFilters({...draftFilters})}} className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{filterInput("q","Titre, résumé, pays ou format","search")}{filterInput("person","Personne (nom exact)")}{filterInput("topic","Thème (mot-clé exact)")}{filterInput("country","Pays exact")}{filterInput("format","Format exact")}{filterInput("from","Date de début","date")}{filterInput("to","Date de fin","date")}</div>
+            <div className="flex flex-wrap gap-2"><button type="submit" disabled={loading} className="rounded-lg bg-navy px-4 py-2 font-semibold text-white">Rechercher</button><button type="button" onClick={()=>{const empty={q:"",country:"",person:"",topic:"",format:"",from:"",to:""};setDraftFilters(empty);setPage(1);setFilters(empty)}} className="rounded-lg border px-4 py-2 text-sm">Réinitialiser</button>{canManage&&<button type="button" onClick={()=>setFormOpen(open=>!open)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">{formOpen?"Fermer":"+ Indexer un contenu"}</button>}</div>
+          </form>
           <p className="mt-3 text-xs text-slate-500">Cette version indexe les métadonnées et les liens de stockage; elle ne téléverse pas les fichiers audiovisuels.</p>
         </section>
 
@@ -190,7 +189,7 @@ export function EditorialArchiveWorkspace() {
         </section>}
 
         <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-navy">Catalogue · {visible.length} résultat{visible.length === 1 ? "" : "s"}</h2></div>
+          <div className="border-b border-slate-100 px-5 py-4"><h2 className="font-bold text-navy">Catalogue · {total===null?"Nombre indisponible":total+" résultat"+(total===1?"":"s")}</h2></div>
           {loading ? <p className="p-8 text-center text-sm text-slate-500">Recherche dans les archives…</p> : !visible.length ? <p className="p-8 text-center text-sm text-slate-500">Aucune archive trouvée.</p> : <ul className="divide-y divide-slate-100">{visible.map((archive) => <li key={archive.id} className="p-5 sm:p-6">
             <article><div className="flex flex-wrap items-center gap-2"><h3 className="text-lg font-bold text-navy">{archive.title}</h3>{archive.format && <span className="rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-semibold text-blue-800">{archive.format}</span>}</div>
               <p className="mt-1 text-xs text-slate-500">{archive.event_title ? `Événement : ${archive.event_title} · ` : ""}{archive.subject_title?`Séquence : ${archive.subject_title} · `:""}{archive.publication_title?`Publication : ${archive.publication_title} · `:""}{archive.country || "Pays non précisé"} · {formatDate(archive.original_date)}</p>
@@ -199,6 +198,7 @@ export function EditorialArchiveWorkspace() {
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500">{archive.rights && <span>Droits · {archive.rights}</span>}{archive.storage_url && <a href={archive.storage_url} target="_blank" rel="noreferrer" className="font-semibold text-accent underline">Ouvrir le média ↗</a>}</div>
             </article>
           </li>)}</ul>}
+          <div className="flex items-center justify-between gap-3 border-t p-4"><button type="button" disabled={loading||page<=1} onClick={()=>setPage(p=>p-1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Précédent</button><span className="text-sm">Page {page}{total!==null?" / "+Math.max(1,Math.ceil(total/50)):""}</span><button type="button" disabled={loading||total===null||page*50>=total} onClick={()=>setPage(p=>p+1)} className="rounded-lg border px-3 py-2 disabled:opacity-40">Suivant</button></div>
         </section>
       </div>
     </>

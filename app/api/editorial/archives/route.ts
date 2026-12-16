@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
+import {archiveSearchParams} from "@/lib/archive-search";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -26,19 +27,22 @@ function validUrl(value: string) {
 export async function GET(request: Request) {
   const authorization = await authorizeProduction(request, "archives",["editorial","writing","timeline","digital"]);
   if ("response" in authorization) return authorization.response;
-  const params = new URL(request.url).searchParams;
-  const query = (params.get("q") ?? "").trim().slice(0, 100);
-  let requestQuery = authorization.client
-    .from("editorial_archives")
-    .select("id, event_id, subject_id, publication_id, title, summary, format, country, people, topics, rights, storage_url, original_date, metadata, indexed_by, created_at")
-    .is("archived_at", null)
-    .order("original_date", { ascending: false, nullsFirst: false })
-    .limit(200);
-  if (query) {
-    const escaped = query.replace(/[^a-zA-Z0-9\u00C0-\u024F\s-]/g, " ").replace(/\s+/g, " ").trim();
-    if (escaped) requestQuery = requestQuery.or(`title.ilike.%${escaped}%,summary.ilike.%${escaped}%,country.ilike.%${escaped}%`);
-  }
-  const { data, error } = await requestQuery;
+  const search=archiveSearchParams(new URL(request.url).searchParams);
+  if(!search)return NextResponse.json({error:"Filtres de recherche invalides."},{status:400});
+  let requestQuery=authorization.client.from("editorial_archives")
+    .select("id, event_id, subject_id, publication_id, title, summary, format, country, people, topics, rights, storage_url, original_date, metadata, indexed_by, created_at",{count:"exact"})
+    .is("archived_at",null)
+    .order("original_date",{ascending:false,nullsFirst:false}).order("id",{ascending:true})
+    .range((search.page-1)*search.pageSize,search.page*search.pageSize-1);
+  if(search.q)requestQuery=requestQuery.or(`title.ilike.%${search.q}%,summary.ilike.%${search.q}%,country.ilike.%${search.q}%,format.ilike.%${search.q}%`);
+  // Exact indexed tags: filter across the whole catalogue, not only the current page.
+  if(search.person)requestQuery=requestQuery.contains("people",[search.person]);
+  if(search.topic)requestQuery=requestQuery.contains("topics",[search.topic]);
+  if(search.country)requestQuery=requestQuery.eq("country",search.country);
+  if(search.format)requestQuery=requestQuery.eq("format",search.format);
+  if(search.from)requestQuery=requestQuery.gte("original_date",search.from);
+  if(search.to)requestQuery=requestQuery.lte("original_date",search.to);
+  const {data,error,count}=await requestQuery;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   const eventIds = Array.from(new Set((data ?? []).flatMap((item) => item.event_id ? [item.event_id] : [])));
   const subjectIds = Array.from(new Set((data ?? []).flatMap((item) => item.subject_id ? [item.subject_id] : [])));
@@ -53,7 +57,7 @@ export async function GET(request: Request) {
   const eventNames = new Map((events.data ?? []).map((row) => [row.id, row.title]));
   const subjectNames = new Map((subjects.data ?? []).map((row) => [row.id, row.title]));
   const publicationNames = new Map((publications.data ?? []).map((row) => [row.id, row.title]));
-  return NextResponse.json({ archives: (data ?? []).map((item) => ({
+  return NextResponse.json({ total: count, page: search.page, pageSize: search.pageSize, archives: (data ?? []).map((item) => ({
     ...item,
     event_title: item.event_id ? eventNames.get(item.event_id) ?? null : null,
     subject_title: item.subject_id ? subjectNames.get(item.subject_id) ?? null : null,
