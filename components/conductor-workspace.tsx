@@ -1119,56 +1119,51 @@ function LiveControls({
 
 function PresenterBoard({subjects,loading,saving,canWrite,onPatch}:{subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>}){
  const ordered=useMemo(()=>[...subjects].sort((a,b)=>a.position-b.position),[subjects]);
- const [picked,setPicked]=useState("");
  type Draft={script:string;notes:string;baseScript:string;baseNotes:string};
  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
- const [busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[failure,setFailure]=useState("");
- const selected=ordered.find(s=>s.id===picked)??ordered.find(s=>s.live_state==="antenne")??ordered[0];
- const index=selected?ordered.indexOf(selected):-1;
- const d=selected?(drafts[selected.id]??{script:selected.script,notes:selected.studio_notes,baseScript:selected.script,baseNotes:selected.studio_notes}):null;
- const dirty=!!d&&(d.script!==d.baseScript||d.notes!==d.baseNotes);
- const changed=!!(selected&&d&&((d.script!==d.baseScript&&selected.script!==d.baseScript)||(d.notes!==d.baseNotes&&selected.studio_notes!==d.baseNotes)));
- const locked=busy||saving;
- function select(id:string){setPicked(id);setNotice("");setFailure("");}
- function update(patch:Partial<Draft>){if(!selected||!d||locked)return;setDrafts(old=>({...old,[selected.id]:{...d,...patch}}));setNotice("");setFailure("");}
- async function save(next=false){
-  if(!selected||!d||!canWrite||locked)return;
-  if(changed){setFailure("Ce texte a été modifié par un autre collaborateur. Relisez la version enregistrée avant de poursuivre.");return;}
-  if(!dirty){if(next&&ordered[index+1])select(ordered[index+1].id);return;}
-  setBusy(true);setNotice("");setFailure("");
-  const patch:Record<string,unknown>={expectedUpdatedAt:selected.updated_at};
+ const [busy,setBusy]=useState<string|null>(null);
+ const [messages,setMessages]=useState<Record<string,{error:boolean;text:string}>>({});
+ const pending=useRef(false);
+ const getDraft=(s:Subject):Draft=>drafts[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes};
+ const isDirty=(d:Draft)=>d.script!==d.baseScript||d.notes!==d.baseNotes;
+ const hasConflict=(s:Subject,d:Draft)=>(d.script!==d.baseScript&&s.script!==d.baseScript)||(d.notes!==d.baseNotes&&s.studio_notes!==d.baseNotes);
+ const unsaved=Object.values(drafts).filter(isDirty).length;
+ useEffect(()=>{if(!unsaved)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[unsaved]);
+ function update(s:Subject,patch:Partial<Pick<Draft,"script"|"notes">>){
+  setDrafts(old=>({...old,[s.id]:{...(old[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes}),...patch}}));
+  setMessages(old=>{const copy={...old};delete copy[s.id];return copy;});
+ }
+ async function save(s:Subject){
+  const d=getDraft(s);
+  if(!canWrite||saving||pending.current||!isDirty(d)||hasConflict(s,d))return;
+  pending.current=true;setBusy(s.id);
+  const patch:Record<string,unknown>={expectedUpdatedAt:s.updated_at};
   if(d.script!==d.baseScript)patch.script=d.script;
   if(d.notes!==d.baseNotes)patch.studioNotes=d.notes;
-  try{const saved=await onPatch(selected.id,patch);
-   if(!saved)throw Error("Le serveur n’a pas confirmé l’enregistrement. Votre texte est conservé ici.");
-   setDrafts(old=>{const copy={...old};delete copy[selected.id];return copy;});setNotice("Texte enregistré.");
-   if(next&&ordered[index+1]){setPicked(ordered[index+1].id);}
-  }catch(e){setFailure(e instanceof Error?e.message:"Enregistrement impossible.");}finally{setBusy(false);}
+  try{
+   const saved=await onPatch(s.id,patch);
+   if(!saved)throw Error("Le texte n’a pas été enregistré. Votre saisie est conservée. Réessayez.");
+   setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;});
+   setMessages(old=>({...old,[s.id]:{error:false,text:"Texte enregistré."}}));
+  }catch(e){setMessages(old=>({...old,[s.id]:{error:true,text:e instanceof Error?e.message:"Enregistrement impossible."}}));}
+  finally{pending.current=false;setBusy(null);}
  }
- const unsaved=Object.values(drafts).filter(v=>v.script!==v.baseScript||v.notes!==v.baseNotes).length;
  return <section id="textes-presentateur" className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-  <header className="mb-4 flex flex-wrap items-center justify-between gap-2"><div><h2 className="text-2xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">Choisissez une séquence, écrivez votre texte, puis enregistrez.</p></div><span className="rounded-lg bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-800">{ordered.filter(s=>s.script.trim()).length} / {ordered.length} textes enregistrés</span></header>
-  {!canWrite&&<p className="text-sm text-slate-600">Consultation uniquement.</p>}
-  {unsaved>0&&<p role="status" className="mb-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{unsaved} texte(s) ou note(s) non enregistré(s). Pensez à enregistrer avant de quitter cette émission.</p>}
-  {!selected||!d?<p className="rounded-lg bg-slate-50 p-5 text-sm">{loading?"Chargement…":"Aucune séquence. Ajoutez une séquence dans le conducteur."}</p>:<>
-   <div className="grid gap-4 lg:grid-cols-[minmax(180px,260px)_minmax(0,1fr)]">
-    <nav aria-label="Séquences de l’émission" className="max-h-[460px] space-y-1 overflow-y-auto rounded-xl border bg-slate-50 p-2">
-     {ordered.map((s,i)=><button type="button" key={s.id} disabled={locked} onClick={()=>select(s.id)} aria-current={s.id===selected.id?"step":undefined} className={"block w-full rounded-lg border px-3 py-3 text-left text-sm "+(s.id===selected.id?"border-blue-500 bg-blue-100 text-blue-950":"border-transparent bg-white text-slate-700")}><small className="block text-xs">{i+1}. {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</small><b className="block break-words">{cleanTitle(s.title,s.subject_type)}</b><small className="block text-xs">{drafts[s.id]&&(drafts[s.id].script!==drafts[s.id].baseScript||drafts[s.id].notes!==drafts[s.id].baseNotes)?"À enregistrer":s.script.trim()?"Texte enregistré":"Texte à écrire"}</small></button>)}
-    </nav>
-    <div className="min-w-0 space-y-3"><p className="text-sm font-semibold text-blue-800">Séquence {index+1} sur {ordered.length}</p><h3 className="break-words text-lg font-bold text-navy">{cleanTitle(selected.title,selected.subject_type)}</h3>{selected.angle&&<details className="rounded-lg bg-slate-50 p-3 text-sm"><summary className="cursor-pointer font-semibold">Contexte du sujet</summary><p className="mt-2 whitespace-pre-wrap">{selected.angle}</p></details>}
-     <label className="block font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 min-h-[240px] w-full resize-y rounded-xl border border-slate-300 bg-white p-4 text-base font-normal leading-7 text-slate-900" rows={10} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update({script:e.target.value})} placeholder="Écrivez ou collez ici ce que le présentateur doit dire…"/></label>
-     {canWrite&&!d.script.trim()&&d.notes.trim()&&<button type="button" disabled={locked} className="text-sm font-semibold text-blue-700 underline" onClick={()=>update({script:d.notes})}>Copier les anciennes notes dans le texte</button>}
-     <details className="rounded-lg border p-3 text-sm"><summary className="cursor-pointer font-semibold text-slate-700">Consignes de régie (facultatif)</summary><label className="block mt-2">Notes pour la régie<textarea className="mt-1 w-full rounded-lg border p-3" rows={4} maxLength={4000} value={d.notes} readOnly={!canWrite||locked} onChange={e=>update({notes:e.target.value})}/></label></details>
-     {changed&&<div role="alert" className="rounded-lg bg-amber-50 p-3 text-sm"><p>Une autre version a été enregistrée. Votre texte n’a pas été écrasé.</p><details><summary>Voir le texte enregistré</summary><p className="whitespace-pre-wrap">{selected.script}</p></details><button type="button" className="underline" disabled={locked} onClick={async()=>{if(await confirmAction("Remplacer votre brouillon par la dernière version enregistrée ?"))setDrafts(old=>{const copy={...old};delete copy[selected.id];return copy;})}}>Reprendre la version enregistrée</button></div>}
-     {failure&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{failure}</p>}{notice&&<p role="status" className="text-sm font-semibold text-green-800">{notice}</p>}
-     <div className="flex flex-wrap gap-2">
-      <button type="button" disabled={locked||index<=0} className="rounded-lg border px-4 py-3 font-semibold disabled:opacity-40" onClick={()=>select(ordered[index-1].id)}>Précédente</button>
-      {canWrite&&<button type="button" disabled={locked||!dirty||changed} className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void save(false)}>{busy?"Enregistrement…":"Enregistrer le texte"}</button>}
-      {index<ordered.length-1&&<button type="button" disabled={locked||canWrite&&changed} className="rounded-lg border border-blue-300 bg-blue-50 px-4 py-3 font-semibold text-blue-900 disabled:opacity-40" onClick={()=>canWrite?void save(true):select(ordered[index+1].id)}>{canWrite&&dirty?"Enregistrer et suivante":"Séquence suivante"}</button>}
-     </div>
-    </div>
-   </div>
-  </>}
+  <header className="mb-4"><h2 className="text-2xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">{canWrite?"Écrivez ou collez vos textes directement sous chaque séquence, puis cliquez sur Enregistrer.":"Consultez les textes de chaque séquence."}</p></header>
+  {unsaved>0&&<p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{unsaved} séquence(s) avec des modifications non enregistrées.</p>}
+  {!ordered.length?<p className="rounded-lg bg-slate-50 p-5 text-sm">{loading?"Chargement…":"Aucune séquence dans ce conducteur."}</p>:<div className="space-y-4">
+   {ordered.map((s,i)=>{
+    const d=getDraft(s),dirty=isDirty(d),changed=hasConflict(s,d),locked=busy!==null||saving;
+    const message=messages[s.id];
+    return <article key={s.id} className="rounded-xl border border-slate-200 p-4">
+     <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">Séquence {i+1} · {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</p><h3 className="mt-1 text-lg font-bold text-navy">{cleanTitle(s.title,s.subject_type)}</h3></div><span className="text-sm font-semibold text-slate-600">{dirty?"À enregistrer":s.script.trim()?"Texte enregistré":"Aucun texte"}</span></div>
+     <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
+     <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-slate-600">Consignes de régie (facultatif)</summary><textarea aria-label={"Consignes de régie, séquence "+(i+1)} className="mt-2 w-full rounded-lg border p-3" rows={3} maxLength={4000} value={d.notes} readOnly={!canWrite||locked} onChange={e=>update(s,{notes:e.target.value})}/></details>
+     {changed&&<div role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm"><p>Un autre collaborateur a modifié ce texte. Votre saisie est conservée.</p><details><summary>Voir la version enregistrée</summary><p className="whitespace-pre-wrap">{s.script}</p><p className="whitespace-pre-wrap">{s.studio_notes}</p></details><button type="button" className="underline" disabled={locked} onClick={async()=>{if(await confirmAction("Remplacer votre saisie par la version enregistrée ?"))setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;})}}>Reprendre la version enregistrée</button></div>}
+     <div className="mt-3 flex flex-wrap items-center gap-3">{canWrite&&<button type="button" disabled={locked||!dirty||changed} className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void save(s)}>{busy===s.id?"Enregistrement…":"Enregistrer le texte"}</button>}{message&&<p role={message.error?"alert":"status"} className={"text-sm font-semibold "+(message.error?"text-red-700":"text-green-800")}>{message.text}</p>}</div>
+    </article>;
+   })}
+  </div>}
  </section>;
 }
 

@@ -66,9 +66,10 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
         </div>
         {(!r.seconds||r.seconds>86400)&&<small className={css.over}>Durée attendue entre 1 seconde et 24 heures.</small>}
         {(requiresResponsible(r.kind)||r.kind==="Débat")&&<AssignmentPicker key={i+"-"+r.kind} kind={r.kind} staffId={r.responsibleMemberId??""} speakerIds={r.speakerIds??[]} onStaff={responsibleMemberId=>change(i,{responsibleMemberId})} onSpeakers={speakerIds=>change(i,{speakerIds})}/>}
+        {fields.scriptLabel&&<label className="block px-2 pb-2 text-sm font-semibold text-navy">Texte du présentateur (facultatif)<textarea aria-label={"Texte du présentateur, séquence "+(i+1)} className="mt-1 block w-full resize-y rounded-lg border border-slate-300 p-3 text-base font-normal" rows={3} maxLength={12000} value={r.script} placeholder="Écrivez ou collez le texte ici…" onChange={e=>change(i,{script:e.target.value})}/></label>}
         {expanded===i&&<div className={css.details}>
           {fields.summaryLabel&&<label>{fields.summaryLabel}<input maxLength={1000} value={r.summary} onChange={e=>change(i,{summary:e.target.value})}/></label>}
-          {fields.scriptLabel&&<label>{fields.scriptLabel}<textarea maxLength={12000} value={r.script} onChange={e=>change(i,{script:e.target.value})}/></label>}
+          
           <button type="button" disabled={rows.length>=100} onClick={()=>replace([...rows.slice(0,i+1),line("Reportage"),...rows.slice(i+1)])}>Insérer après</button>
           <button type="button" disabled={rows.length>=100} onClick={()=>replace([...rows.slice(0,i+1),{...r},...rows.slice(i+1)])}>Dupliquer</button>
         </div>}
