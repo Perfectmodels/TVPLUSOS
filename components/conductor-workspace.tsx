@@ -703,7 +703,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             <div className={studioCss.consoleRundown}>
               <StudioRundown subjects={subjects} clock={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.slice(0,5)||""} canEdit={canEdit&&!["clos","archive"].includes(selectedConductor.workflow_state)&&!subjects.some(s=>s.live_state==="antenne")} saving={saving} onEdit={openEditSubject} onNew={openNewSubject} onArchive={setSubjectToArchive} onMove={moveSubject} focusedId={focused?.id} onFocus={setFocusedSequence}/>
             </div>
-            <div className={studioCss.consoleScripts} id="console-textes"><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject} focusedId={focused?.id} onFocus={setFocusedSequence}/></div>
+            <div className={studioCss.consoleScripts} id="console-textes"><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject} focusedId={focused?.id} onFocus={setFocusedSequence}/></div>
             <aside className={studioCss.consoleSide}>
               <StudioLiveSummary subjects={studioOrdered} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} conductorId={selectedId}/>
               <section className={studioCss.audienceControls}><h2>Interactivité</h2><p>Participation du public à cette édition</p>{canEdit&&<div><EditionQR key={studioId} id={studioId}/><EditionPolls id={studioId}/></div>}</section>
@@ -746,7 +746,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             onLiveAction={controlLive}
           />
         )}
-        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
+        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
       </div>
       <ConfirmDialog
         open={!!subjectToArchive}
@@ -1172,7 +1172,7 @@ function LiveControls({
   );
 }
 
-function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,focusedId,onFocus}:{conductorId:string;subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>;focusedId?:string;onFocus?:(id:string)=>void}){
+function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,focusedId,onFocus,retrospective=false}:{conductorId:string;subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>;focusedId?:string;onFocus?:(id:string)=>void;retrospective?:boolean}){
  const ordered=useMemo(()=>[...subjects].sort((a,b)=>a.position-b.position),[subjects]);
  type Draft={script:string;notes:string;baseScript:string;baseNotes:string};
  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
@@ -1180,7 +1180,7 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
  const [messages,setMessages]=useState<Record<string,{error:boolean;text:string}>>({});
  const pending=useRef(false);
  const [context,setContext]=useState(""),[aiBusy,setAiBusy]=useState(false),[aiStatus,setAiStatus]=useState(""),[aiError,setAiError]=useState("");
- const eligible=(s:Subject)=>!!sequenceFields(readKind(s.title,s.subject_type)).scriptLabel&&!["antenne","termine","saute"].includes(s.live_state);
+ const eligible=(s:Subject)=>!!sequenceFields(readKind(s.title,s.subject_type)).scriptLabel&&(retrospective||!["antenne","termine","saute"].includes(s.live_state));
  const getDraft=(s:Subject):Draft=>drafts[s.id]??{script:s.script,notes:s.studio_notes,baseScript:s.script,baseNotes:s.studio_notes};
  const isDirty=(d:Draft)=>d.script!==d.baseScript||d.notes!==d.baseNotes;
  const hasConflict=(s:Subject,d:Draft)=>(d.script!==d.baseScript&&s.script!==d.baseScript)||(d.notes!==d.baseNotes&&s.studio_notes!==d.baseNotes);
@@ -1220,7 +1220,7 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
   pending.current=true;setBusy(s.id);
   const patch:Record<string,unknown>={expectedUpdatedAt:s.updated_at};
   if(d.script!==d.baseScript)patch.script=d.script;
-  if(d.notes!==d.baseNotes)patch.studioNotes=d.notes;
+  if(!retrospective&&d.notes!==d.baseNotes)patch.studioNotes=d.notes;
   try{
    const saved=await onPatch(s.id,patch);
    if(!saved)throw Error("Le texte n’a pas été enregistré. Votre saisie est conservée. Réessayez.");
@@ -1231,6 +1231,8 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
  }
  return <section id="textes-presentateur" className={compact?studioCss.scriptPanel:"scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"}>
   <header className="mb-3"><h2 className="text-xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">{compact?allScripts.filter(s=>s.script.trim()).length+" / "+allScripts.length+" textes enregistrés":canWrite?"Écrivez ou collez vos textes puis enregistrez.":"Consultez les textes de chaque séquence."}</p></header>
+  {retrospective&&<p role="status" className="mb-3 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">Émission clôturée : vous pouvez compléter les textes à titre documentaire. L’émission reste clôturée et son historique de diffusion ne change pas. Les textes générés après diffusion ne constituent pas une transcription.</p>}
+  {!canWrite&&<p className="mb-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm text-slate-700">Lecture seule : cette édition est verrouillée ou votre rôle ne permet pas la rédaction des scripts.</p>}
   {canWrite&&ordered.some(eligible)&&<section className="mb-4 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
    <div><h3 className="text-lg font-bold text-navy">Assistant IA · Textes présentateur</h3><p className="text-sm text-slate-700">L’assistant utilise les thèmes, les séquences, les angles et les durées de votre conducteur.</p></div>
    <details><summary className="cursor-pointer text-sm font-semibold">Ajouter des informations vérifiées (facultatif)</summary><textarea aria-label="Informations vérifiées pour l’assistant IA" className="mt-2 w-full rounded-lg border bg-white p-3" rows={3} maxLength={3000} disabled={aiBusy||busy!==null||saving} value={context} onChange={e=>setContext(e.target.value)} placeholder="Collez les faits, les chiffres confirmés ou les précisions éditoriales ici…"/></details>
@@ -1249,8 +1251,8 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,fo
     const message=messages[s.id];
     return <article key={s.id} className="rounded-xl border border-slate-200 p-4">
      <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">Séquence {i+1} · {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</p><h3 className="mt-1 text-lg font-bold text-navy">{cleanTitle(s.title,s.subject_type)}</h3></div><span className="text-sm font-semibold text-slate-600">{dirty?"À enregistrer":s.script.trim()?"Texte enregistré":"Aucun texte"}</span></div>
-     <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={compact?10:4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
-     <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-slate-600">Consignes de régie (facultatif)</summary><textarea aria-label={"Consignes de régie, séquence "+(i+1)} className="mt-2 w-full rounded-lg border p-3" rows={3} maxLength={4000} value={d.notes} readOnly={!canWrite||locked} onChange={e=>update(s,{notes:e.target.value})}/></details>
+     <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-400 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={compact?10:4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
+     <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-slate-600">Consignes de régie (facultatif)</summary><textarea aria-label={"Consignes de régie, séquence "+(i+1)} className="mt-2 w-full rounded-lg border p-3" rows={3} maxLength={4000} value={d.notes} readOnly={!canWrite||locked||retrospective} onChange={e=>update(s,{notes:e.target.value})}/></details>
      {changed&&<div role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm"><p>Un autre collaborateur a modifié ce texte. Votre saisie est conservée.</p><details><summary>Voir la version enregistrée</summary><p className="whitespace-pre-wrap">{s.script}</p><p className="whitespace-pre-wrap">{s.studio_notes}</p></details><button type="button" className="underline" disabled={locked} onClick={async()=>{if(await confirmAction("Remplacer votre saisie par la version enregistrée ?"))setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;})}}>Reprendre la version enregistrée</button></div>}
      <div className="mt-3 flex flex-wrap items-center gap-3">{canWrite&&eligible(s)&&<button type="button" disabled={locked||changed} className="rounded-lg border border-blue-400 bg-blue-50 px-4 py-3 font-bold text-blue-800 disabled:opacity-50" onClick={()=>void generateScripts([s],true)}>{d.script.trim()?"Réécrire avec l’IA":"Générer avec l’IA"}</button>}{canWrite&&<button type="button" disabled={locked||!dirty||changed} className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void save(s)}>{busy===s.id?"Enregistrement…":"Enregistrer le texte"}</button>}{message&&<p role={message.error?"alert":"status"} className={"text-sm font-semibold "+(message.error?"text-red-700":"text-green-800")}>{message.text}</p>}</div>
     </article>;
