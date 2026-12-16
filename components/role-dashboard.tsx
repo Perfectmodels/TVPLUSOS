@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { canAccessGuestStation, type GuestStation } from "@/lib/production";
-import {getNavigationSections} from "@/lib/navigation";
+import {getDeskNavigationSections} from "@/lib/navigation";
 import {ROLE_DESKS} from "@/lib/role-desks";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { RoleOperationalDashboard } from "@/components/role-operational-dashboard";
@@ -94,11 +93,9 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   const pointages = useTeamStore((state) => state.pointages);
   const denied=useTeamStore(state=>state.deniedModules);
   const [heading,intro,...paths]=ROLE_DESKS[config.key];
-  const allowed=getNavigationSections(appRole,[config.key],denied).flatMap(s=>s.items);
+  const allowed=getDeskNavigationSections(appRole,roleMetiers,denied,config.key).flatMap(s=>s.items);
   const links=new Map(allowed.map(item=>[item.href,item.label] as const));
-  for(const station of ["accueil","maquillage","plateau"] as GuestStation[]){
-    if(canAccessGuestStation(appRole,[config.key],station,denied))links.set("/production/scanner/"+station,"Scanner · "+station);
-  }
+
   const workspace = WORKSPACES[config.key];
   const [items, setItems] = useState<WorkspaceItem[]>([]);
   const [assignees, setAssignees] = useState<WorkspaceAssignee[]>([]);

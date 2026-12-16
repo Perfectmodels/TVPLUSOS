@@ -10,6 +10,7 @@ import {useEffect,useRef,useState} from "react";
 import {workDay} from "@/lib/newsroom";
 import {editionName,findShow,timeSlot} from "@/lib/show-catalog";
 import {ShowPicker} from "./show-picker";
+import {buildShowTemplate,showTemplate} from "@/lib/show-rundown-templates";
 import styles from "./show-picker.module.css";
 
 export type EditionDraft={presenter:string;opening:string;closing:string;sequences:Line[];name:string;airDate:string;showId:string;start:string;minutes:number;subtitle:string};
@@ -20,6 +21,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
   const [generated,setGenerated]=useState(false);
   const [brief,setBrief]=useState(""),[generating,setGenerating]=useState(false),[aiError,setAiError]=useState("");
   const [rows,update]=useState<Line[]>([]);
+  const [themes,setThemes]=useState<string[]>([]),[modelError,setModelError]=useState(""),[modelApplied,setModelApplied]=useState(false),[reportTitles,setReportTitles]=useState("");
   const [resetKey,setResetKey]=useState(0);
   const [name,setName]=useState("");
   const [special,setSpecial]=useState(false);
@@ -40,6 +42,8 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
   },[catalog.shows,catalog.loading,catalog.error]);
   const show=special?undefined:findShow(name,catalog.shows);
   const minutes=Number(duration);
+  const model=show?showTemplate(show):null;
+  const reportCount=show?.id==="12-45"?20:show?.id==="120-minutes"?8:0;
   const slot=timeSlot(start,minutes);
   const title=editionName(name.replaceAll(" · "," — "),start,minutes,subtitle);
   const existing=conductors.find(c=>c.air_date===date&&(show?c.show_id===show.id||(!c.show_id&&findShow(c.name,catalog.shows)?.id===show.id):c.name.toLowerCase()===title.toLowerCase()));
@@ -47,7 +51,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
   const offGrid=Boolean(date&&show?.schedule&&sunday!==(show.schedule==="sunday"));
   function select(value:string){
     const next=findShow(value,catalog.shows);
-    setName(value);setSpecial(false);setStart(next?.start??"");setDuration(next?.minutes?.toString()??"");
+    setThemes([]);setReportTitles("");setModelError("");setModelApplied(false);setName(value);setSpecial(false);setStart(next?.start??"");setDuration(next?.minutes?.toString()??"");
   }
   return <form className={styles.creator} onSubmit={async event=>{
     event.preventDefault();
@@ -55,7 +59,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
     if(saving||!slot||!name.trim()||title.length>120||!date||!special&&(!show||show.archive||catalog.loading||!!catalog.error))return;
     if((rows.length>100||!rows.every(validLine)))return;
     const ok=await create({presenter,opening,closing,sequences:rows,name:title,airDate:date,showId:show?.id??"custom",start,minutes,subtitle:subtitle.trim()});
-    if(ok){setGenerated(false);setPresenter("");setOpening("");setClosing("");setSubtitle("");update([]);setResetKey(k=>k+1)}
+    if(ok){setGenerated(false);setModelApplied(false);setThemes([]);setReportTitles("");setPresenter("");setOpening("");setClosing("");setSubtitle("");update([]);setResetKey(k=>k+1)}
   }}>
     <fieldset disabled={saving||generating}>
       <div className={styles.intro}>
@@ -77,6 +81,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
       </div></details>}
       {offGrid&&<p role="status">Cette date est hors de la grille habituelle. Vous pouvez maintenir cette édition.</p>}
       {title.length>120&&<p role="alert">Raccourcissez le titre de {title.length-120} caractères.</p>}
+      {!metadataOnly&&!existing&&model&&<section className="space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4" aria-label="Modèle d’émission"><div className="flex flex-wrap items-center justify-between gap-2"><div><small className="font-semibold text-blue-800">MODÈLE PRÊT À ADAPTER</small><h3 className="text-lg font-bold text-navy">{model.label}</h3></div><span className="rounded-full bg-white px-3 py-1 text-xs font-semibold">{model.historical?"Inspiré des conducteurs historiques":"Proposition à valider"}</span></div><p className="text-sm text-slate-700">{model.source}</p><p className="text-sm font-semibold">{model.blocks.length} blocs · {model.blocks.reduce((s,b)=>s+b.rows.length,0)} séquences · {model.minutes} min de référence</p><div className="flex flex-wrap gap-2">{model.blocks.map((b,i)=><span key={i} className="rounded-lg border bg-white px-2 py-1 text-xs">{b.title}</span>)}</div><div className="grid gap-2 md:grid-cols-3">{Array.from({length:model.themeCount},(_,i)=><label key={i}>Thématique {i+1}<input maxLength={100} value={themes[i]??""} placeholder="À préciser" onChange={e=>setThemes(old=>{const next=[...old];next[i]=e.target.value;return next})}/></label>)}</div>{reportCount>0&&<label>Liste des reportages (facultatif) · un titre par ligne<textarea rows={5} maxLength={reportCount*111} className="w-full rounded-lg border p-3" placeholder={"Reportage 1\nReportage 2\n…"} value={reportTitles} onChange={e=>setReportTitles(e.target.value)}/><small>{reportTitles.split(/\r?\n/).filter(s=>s.trim()).length} / {reportCount} titres renseignés</small></label>}<button type="button" disabled={!slot} className="rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white disabled:opacity-50" onClick={async()=>{if(rows.length&&!await confirmAction("Remplacer les séquences non enregistrées par ce modèle ?"))return;try{const titles=reportTitles.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(titles.length>reportCount)throw Error("Le modèle prévoit "+reportCount+" reportages ; réduisez la liste.");const draft=buildShowTemplate(model,minutes,themes,titles);update(draft);setResetKey(k=>k+1);setGenerated(false);setModelApplied(true);setModelError("");}catch(e){setModelError(e instanceof Error?e.message:"Modèle indisponible.")}}}>{modelApplied?"Réappliquer le modèle":"Utiliser ce modèle"}</button>{modelError&&<p role="alert" className="text-sm text-red-800">{modelError}</p>}{modelApplied&&<p role="status" className="text-sm text-blue-900">Modèle chargé. Adaptez les sujets, textes, durées et affectations ci-dessous. Les anciennes réservations et données de diffusion ne sont jamais reprises.</p>}{model.minutes!==minutes&&slot&&<p className="text-xs text-amber-800">Le minutage sera ajusté à la durée choisie. Pour le format 12’45, conservez 45 min pour garder les durées de reportage et de lancement prévues.</p>}</section>}
       {!metadataOnly&&!existing&&<><p className="rounded-lg bg-slate-50 p-3 text-sm">Vous pouvez créer le conducteur maintenant ou ajouter les séquences ici. Une fois les séquences enregistrées, vous pouvez lancer l’émission.</p><details open={generated||undefined} className="rounded-xl border border-blue-200 bg-blue-50 p-4"><summary className="cursor-pointer font-semibold text-navy">Générer les séquences avec l’IA (facultatif)</summary><div className="mt-3 grid gap-3">
  <label>Sujets à traiter avec l’IA<textarea className="w-full rounded-lg border p-3" rows={3} maxLength={3000} value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Décrivez les thèmes et les angles de l’émission…"/></label>
  <button type="button" className="rounded-lg bg-blue-700 p-3 font-bold text-white" onClick={async()=>{

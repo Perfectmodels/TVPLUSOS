@@ -40,7 +40,8 @@ export async function GET(request: Request) {
   const links=ids.length?await authorization.client.from("production_guest_invitation_links").select("guest_id,response").in("guest_id",ids):{data:[],error:null};
   if(links.error)return NextResponse.json({error:"Suivi des confirmations indisponible."},{status:503});
   const responses=new Map((links.data??[]).map(l=>[l.guest_id,l.response]));
-  return NextResponse.json({ guests:(data??[]).map(g=>({...g,invitation_response:responses.get(g.id)??null})) });
+  const canContact=canManageGuests(authorization.appRole,authorization.roleMetiers);
+  return NextResponse.json({ guests:(data??[]).map(g=>({...g,email:canContact?g.email:"",phone:canContact?g.phone:"",invitation_response:responses.get(g.id)??null})) });
 }
 
 async function handlePOST(request: Request) {

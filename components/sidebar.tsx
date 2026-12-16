@@ -7,9 +7,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatedTvEye } from "@/components/animated-tv-eye";
 import { NotificationCenter } from "@/components/notification-center";
 import { NavigationIcon } from "@/components/navigation-icon";
-import { getNavigationSections, isNavigationItemActive } from "@/lib/navigation";
+import { getDeskNavigationSections, isNavigationItemActive } from "@/lib/navigation";
 import { supabase } from "@/lib/supabase";
 import { useTeamStore } from "@/lib/store";
+import {ROLES} from "@/lib/roles";
+import {isRoleKey,type RoleKey} from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export function Sidebar() {
@@ -17,6 +19,8 @@ export function Sidebar() {
   const router = useRouter();
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
+  const primary=useTeamStore(s=>s.roleMetier);
+  const [scope,setScope]=useState<RoleKey|"administration"|"personnel"|null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
@@ -26,13 +30,17 @@ export function Sidebar() {
   const needle=clean(filter);
   const drawer = useRef<HTMLElement>(null);
   const denied=useTeamStore(s=>s.deniedModules);
-  const sections = getNavigationSections(appRole, roleMetiers,denied);
+  const available=ROLES.filter(r=>appRole==="admin"||roleMetiers.includes(r.key));
+  const fallback=appRole==="admin"?"administration":primary&&roleMetiers.includes(primary)?primary:available[0]?.key??"personnel";
+  const selectedScope=scope==="administration"&&appRole==="admin"||scope==="personnel"&&!!appRole&&appRole!=="en_attente"||isRoleKey(scope)&&available.some(r=>r.key===scope)?scope:fallback;
+  const sections=getDeskNavigationSections(appRole,roleMetiers,denied,selectedScope as RoleKey|"administration"|"personnel");
   const visible=needle?sections.map(section=>({...section,items:section.items.filter(item=>clean(section.label+" "+item.label).includes(needle))})).filter(section=>section.items.length):sections;
   useEffect(() => {
     try { setCollapsed(localStorage.getItem("tvplus:sidebar-collapsed") === "true"); } catch { /* Optional preference. */ }
   }, []);
   useEffect(() => {
     setMobileOpen(false);setFilter("");
+    const rolePath=pathname?.match(/^\/roles\/([^/]+)$/)?.[1];if(isRoleKey(rolePath))setScope(rolePath);
     const updateQuery = () => { const params = new URLSearchParams(window.location.search); setQueryTab(params.get("tab") ?? params.get("filter")); };
     updateQuery();
     window.addEventListener("popstate", updateQuery);
@@ -71,6 +79,7 @@ export function Sidebar() {
       <div className="flex items-center justify-between gap-2 px-1 pb-4 pt-1"><Link href="/dashboard" onClick={() => selectLink("/dashboard")} className="flex min-w-0 items-center gap-2"><Image src="/TVplus-AOS.png" alt="TV+ AOS" width={40} height={42} priority className="h-10 w-10 shrink-0 object-contain" /><span className="sidebar-expanded-only"><span className="block text-[9px] uppercase tracking-[0.14em] text-slate-400">Espace interne</span></span></Link><div className="sidebar-regard sidebar-expanded-only" aria-hidden="true"><AnimatedTvEye compact /></div><button type="button" aria-label="Fermer le menu" onClick={() => setMobileOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-xl text-slate-300 md:hidden">×</button></div>
       <button type="button" aria-label={collapsed ? "Déployer le menu latéral" : "Réduire le menu latéral"} aria-expanded={!collapsed} onClick={toggleCollapsed} className="nav-fold mb-4 hidden min-h-9 items-center justify-center gap-2 rounded-lg border border-white/10 text-xs font-semibold text-slate-300 hover:bg-white/10 md:flex"><span aria-hidden="true">{collapsed ? "»" : "«"}</span><span className="sidebar-expanded-only">Réduire le menu</span></button>
       <div className="sidebar-expanded-only">
+      {(appRole==="admin"||available.length>0)&&<label className="mb-3 block text-xs text-slate-300">Espace actif<select aria-label="Espace actif" className="mt-1 w-full rounded-lg border border-white/15 bg-navy px-2 py-2 text-sm text-white" value={selectedScope??fallback} onChange={e=>{const next=e.target.value;if(next==="administration"||next==="personnel"||isRoleKey(next)){setScope(next);setFilter("");setExpanded({});if(isRoleKey(next))router.push("/roles/"+next);else router.push("/dashboard")}}}>{appRole==="admin"&&<option value="administration">Administration générale</option>}{(appRole==="rh"||appRole==="pointeur")&&<option value="personnel">Personnel et pointage</option>}{available.map(r=><option key={r.key} value={r.key}>{r.label}</option>)}</select></label>}
       <label className="nav-find"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
       <input type="search" aria-label="Filtrer le menu" placeholder="Rechercher un outil" value={filter} onChange={e=>setFilter(e.target.value)} onKeyDown={e=>{if(e.key==="Escape"&&filter){e.stopPropagation();setFilter("")}if(e.key==="Enter"&&needle&&visible.length===1&&visible[0].items.length===1){const href=visible[0].items[0].href;selectLink(href);router.push(href)}}}/></label>
       {needle&&!visible.length&&<p role="status" className="px-2 pb-3 text-sm">Aucun outil trouvé.</p>}

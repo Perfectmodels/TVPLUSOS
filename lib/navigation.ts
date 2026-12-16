@@ -1,8 +1,10 @@
 import { canAccessGuestStation, canAccessProductionModule, type GuestStation, type ProductionModule } from "@/lib/production";
+import {canAccessAntennaDesk,type AntennaDesk} from "@/lib/antenna-access";
+import {ROLE_DESKS} from "@/lib/role-desks";
 import { ROLES } from "@/lib/roles";
 import type { AppRole, RoleKey } from "@/lib/types";
 
-export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation };
+export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation; desk?: AntennaDesk };
 export type NavigationSection = { key: string; label: string; items: NavigationItem[] };
 export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],denied:readonly ProductionModule[]=[]): NavigationSection[] {
   if (!appRole || appRole === "en_attente") return [];
@@ -10,6 +12,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     { key: "overview", label: "Vue générale", items: [
       { href: "/dashboard", label: "Tableau de bord" },
       { href: "/administration/actions", label: "Centre d’actions", adminOnly: true },
+      { href: "/administration/centre-de-controle", label: "Centre de contrôle", adminOnly: true },
       { href: "/administration/activite", label: "Activités récentes", adminOnly: true },
       { href: "/administration/notifications", label: "Notifications", adminOnly: true },
     ] },
@@ -28,10 +31,10 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
       { href: "/production/conducteurs", label: "Conducteurs d’émissions", module: "writing" },
     ] },
     { key: "antenne", label: "Antenne", items: [
-      { href: "/production/public", label: "Messages du public et alertes info", module: "presenter" },
+      { href: "/production/public", label: "Messages du public et alertes info", module: "presenter", desk:"public" },
       { href: "/production/emissions", label: "Répertoire des émissions", module: "reports" },
-      { href: "/production/regie", label: "Régie en direct", module: "presenter" },
-      { href: "/production/presentateur", label: "Studio présentateur", module: "presenter" },
+      { href: "/production/regie", label: "Régie en direct", module: "presenter", desk:"regie" },
+      { href: "/production/presentateur", label: "Studio présentateur", module: "presenter", desk:"presentateur" },
       { href: "/production/invites", label: "Parcours des intervenants", module: "guests" },
     ] },
     { key: "digital", label: "Digital", items: [
@@ -59,7 +62,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     ] },
   ];
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
+    item.desk ? canAccessAntennaDesk(appRole,roles,item.desk,denied) : item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
       item.station ? canAccessGuestStation(appRole, roles, item.station,denied) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
   ) })).filter((section) => section.items.length > 0);
 }
@@ -70,4 +73,30 @@ export function isNavigationItemActive(href: string, pathname: string, tab: stri
   if (path !== pathname) return false;
   if (path === "/redaction") return (new URLSearchParams(query).get("tab") ?? "conferences") === (tab ?? "conferences");
   return new URLSearchParams(query).get("filter") === tab;
+}
+
+export function getDeskNavigationSections(appRole:AppRole|null,roles:RoleKey[],denied:readonly ProductionModule[],scope:RoleKey|"administration"|"personnel"){
+ if(!appRole||appRole==="en_attente")return [];
+ if(scope==="administration"){
+  if(appRole!=="admin")return [];
+  return getNavigationSections(appRole,[],denied).map(s=>({...s,items:s.items.filter(i=>i.adminOnly||i.href==="/dashboard"||i.personnel||i.href==="/equipes"||i.href==="/pointage"||i.href==="/rapports")})).filter(s=>s.items.length);
+ }
+ if(scope==="personnel"){
+  if(appRole!=="admin"&&appRole!=="rh"&&appRole!=="pointeur")return [];
+  return getNavigationSections(appRole,[],denied).map(s=>({...s,items:s.items.filter(i=>i.href==="/dashboard"||i.href==="/equipes"||i.href==="/pointage"||i.personnel)})).filter(s=>s.items.length);
+ }
+ if(appRole!=="admin"&&!roles.includes(scope))return [];
+ // Admin keeps its real privileges. For presentation of a specific desk, however,
+ // evaluate only the selected function and never use the administrator bypass.
+ const viewRole:AppRole=appRole==="admin"?"pointeur":appRole;
+ const paths=new Set<string>(ROLE_DESKS[scope].slice(2));
+ // Managers also need the core editorial tools and reports; others get their named desk.
+ if(["directeur_information","redacteur_en_chef","chef_edition"].includes(scope)){
+  for(const p of ["/veille","/redaction/suivi","/redaction?tab=conferences","/redaction?tab=decisions","/redaction?tab=missions","/redaction/repertoire","/production/edition","/production/conducteurs","/production/emissions","/rapports","/rapports/journalistes","/production/regie","/production/presentateur","/production/public","/production/invites","/numerique","/cms","/archives"])paths.add(p);
+ }
+ paths.add("/roles/"+scope);
+ const sections=getNavigationSections(viewRole,[scope],denied).map(s=>({...s,items:s.items.filter(i=>paths.has(i.href))})).filter(s=>s.items.length);
+ const stations:NavigationItem[]=(["accueil","maquillage","plateau"] as GuestStation[]).filter(st=>paths.has("/production/scanner/"+st)&&canAccessGuestStation(viewRole,[scope],st,denied)).map(st=>({href:"/production/scanner/"+st,label:"Scanner · "+st,station:st}));
+ if(stations.length)sections.push({key:"poste",label:"Poste de contrôle",items:stations});
+ return sections;
 }

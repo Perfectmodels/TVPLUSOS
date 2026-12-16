@@ -55,8 +55,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "Conduite du direct",
     "Vérifiez l’ordre des séquences et coordonnez le passage à l’antenne.",
     "/production/regie",
-    "/production/edition",
-    "/production/presentateur"
+    "/production/edition"
   ],
   "community_manager": [
     "Diffusion numérique",
