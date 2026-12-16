@@ -1,0 +1,10 @@
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),ts=require("typescript");
+const source=ts.transpileModule(fs.readFileSync(path.join(__dirname,"../lib/operational-continuity.ts"),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;
+const mod={exports:{}};new Function("module","exports",source)(mod,mod.exports);
+const {canTransitionIncident,isDate,isSensitiveIncident,nextShift}=mod.exports;
+test("Un incident ne saute pas les étapes",()=>{assert.equal(canTransitionIncident("signale","clos","réglé"),false);assert.equal(canTransitionIncident("signale","qualifie",""),true);assert.equal(canTransitionIncident("qualifie","assigne",""),true)});
+test("Résolution et clôture requièrent une justification",()=>{assert.equal(canTransitionIncident("en_cours","resolu"," "),false);assert.equal(canTransitionIncident("en_cours","resolu","Réparation vérifiée"),true);assert.equal(canTransitionIncident("resolu","clos","Réparation vérifiée"),true);assert.equal(canTransitionIncident("clos","reouvert",""),true)});
+test("Les données et la sécurité sont des catégories sensibles",()=>{assert.equal(isSensitiveIncident("securite"),true);assert.equal(isSensitiveIncident("donnees"),true);assert.equal(isSensitiveIncident("antenne"),false)});
+test("Date calendaire et cycle des tranches",()=>{assert.equal(isDate("2026-02-30"),false);assert.equal(isDate("2026-12-16"),true);assert.equal(nextShift("soir"),"matin");assert.equal(nextShift("inconnue"),null)});
