@@ -1,5 +1,6 @@
 "use client";
 
+import {createPortal} from "react-dom";
 import { useCallback, useEffect, useState } from "react";
 
 export type ToastKind = "success" | "error" | "warning" | "info";
@@ -27,6 +28,12 @@ const tone: Record<ToastKind, string> = {
 };
 
 export function ToastViewport() {
+  const [host,setHost]=useState<HTMLDialogElement|null>(null);
+  useEffect(()=>{
+    const sync=()=>{const open=Array.from(document.querySelectorAll<HTMLDialogElement>("dialog[open]"));setHost(open[open.length-1]??null);};
+    sync();const observer=new MutationObserver(sync);observer.observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:["open"]});
+    return()=>observer.disconnect();
+  },[]);
   const [items, setItems] = useState<VisibleToast[]>([]);
   const dismiss = useCallback((id: string) => setItems(current => current.filter(item => item.id !== id)), []);
   useEffect(() => {
@@ -47,7 +54,7 @@ export function ToastViewport() {
     return () => timers.forEach(window.clearTimeout);
   }, [items, dismiss]);
 
-  return (
+  const viewport=(
     <div aria-label="Notifications" className="pointer-events-none fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-[100] flex flex-col gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:w-[min(420px,calc(100vw-40px))]">
       {items.map(item => (
         <div key={item.id} role={item.kind === "error" ? "alert" : "status"}
@@ -69,4 +76,5 @@ export function ToastViewport() {
       ))}
     </div>
   );
+  return host?.isConnected?createPortal(viewport,host):viewport;
 }

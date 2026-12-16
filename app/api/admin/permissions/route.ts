@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {NextResponse} from "next/server";
 import {authorizeAdmin} from "@/lib/admin-api";
 import {PRODUCTION_MODULES,isProductionModule} from "@/lib/production";
@@ -25,7 +26,7 @@ export async function GET(request:Request){
  if(r.error)return fail("Comptes indisponibles.",503);
  return NextResponse.json({accounts:r.data??[],total:r.count??0},{headers});
 }
-export async function POST(request:Request){
+async function handlePOST(request:Request){
  const a=await authorizeAdmin(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);
  if(!b||typeof b.accountId!=="string"||!uuid.test(b.accountId)||!Array.isArray(b.denied)||b.denied.length>12||!b.denied.every(isProductionModule)||typeof b.reason!=="string"||!b.reason.trim()||b.reason.length>300||!(b.revision===null||typeof b.revision==="string"&&uuid.test(b.revision)))return fail("Restrictions invalides.");
@@ -33,3 +34,4 @@ export async function POST(request:Request){
  if(r.error||!r.data)return fail(r.error?.code==="23514"?r.error.message:"Enregistrement impossible.",409);
  return NextResponse.json({ok:true},{headers});
 }
+export const POST=withActionFeedback(handlePOST,()=>"Restrictions enregistrées");

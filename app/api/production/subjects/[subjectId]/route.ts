@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {responsibleMemberFor,ownsSubject} from "@/lib/staff-account";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
@@ -32,7 +33,7 @@ function isIsoTimestamp(value: unknown): value is string {
   );
 }
 
-export async function PATCH(
+async function handlePATCH(
   request: Request,
   { params }: { params: { subjectId: string } },
 ) {
@@ -291,7 +292,7 @@ export async function PATCH(
   return NextResponse.json({ subject: { ...data, jri_name: data.responsible_name||jriName, editorial_event_title: editorialEventTitle } });
 }
 
-export async function DELETE(
+async function handleDELETE(
   request: Request,
   { params }: { params: { subjectId: string } },
 ) {
@@ -312,3 +313,7 @@ export async function DELETE(
   if (!data) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
   return NextResponse.json({ archived: true });
 }
+
+export const PATCH=withActionFeedback(handlePATCH,()=>"Séquence enregistrée");
+
+export const DELETE=withActionFeedback(handleDELETE,()=>"Séquence archivée");

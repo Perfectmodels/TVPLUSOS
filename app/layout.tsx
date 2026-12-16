@@ -3,6 +3,7 @@ import "./globals.css";
 import "./welcome-eye.css";
 import "./welcome-intro.css";
 import { AppShell } from "@/components/app-shell";
+import { ActionConfirmation } from "@/components/action-confirmation";
 import { ToastViewport } from "@/components/toast-viewport";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
@@ -56,6 +57,7 @@ export default function RootLayout({
       <body className="font-sans antialiased">
         <AppShell>{children}</AppShell>
         <ToastViewport />
+        <ActionConfirmation />
       </body>
     </html>
   );

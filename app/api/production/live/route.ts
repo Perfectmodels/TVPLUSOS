@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { canControlLive } from "@/lib/production";
@@ -10,7 +11,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const authorization = await authorizeProduction(request, "timeline",["presenter"]);
   if ("response" in authorization) return authorization.response;
   if (!canControlLive(authorization.appRole, authorization.roleMetiers)) {
@@ -63,3 +64,5 @@ export async function POST(request: Request) {
   }
   return NextResponse.json({ subject: data });
 }
+
+export const POST=withActionFeedback(handlePOST,b=>({pret:"Séquence prête",demarrer:"Top antenne confirmé",terminer:"Séquence terminée",sauter:"Séquence sautée",reinitialiser:"Séquence réinitialisée"} as Record<string,string>)[String(b.action)]??"État de la séquence enregistré");

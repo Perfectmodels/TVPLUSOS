@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {NextResponse} from "next/server";
 import {authorizeAdmin} from "@/lib/admin-api";
 import {isRoleKey} from "@/lib/types";
@@ -13,7 +14,7 @@ export async function GET(request:Request){
  if(r.error)return fail("Demandes indisponibles.",503);
  return NextResponse.json({requests:r.data??[],total:r.count??0},{headers});
 }
-export async function POST(request:Request){
+async function handlePOST(request:Request){
  const a=await authorizeAdmin(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);
  if(!b||typeof b.id!=="string"||!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(b.id)||typeof b.approve!=="boolean"||(b.approve&&!isRoleKey(b.role)))return fail("Décision invalide.");
@@ -21,3 +22,4 @@ export async function POST(request:Request){
  if(r.error||!r.data)return fail(r.error?.code==="23514"?r.error.message:"Décision impossible. Vérifiez les demandes.",409);
  return NextResponse.json({ok:true,memberId:r.data.member_id},{headers});
 }
+export const POST=withActionFeedback(handlePOST,b=>b.approve?"Fiche validée — compte non créé":"Demande rejetée");

@@ -1,4 +1,6 @@
 "use client";
+
+import {confirmAction} from "@/components/action-confirmation";
 import {BroadcastGuide} from "./broadcast-guide";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
@@ -52,7 +54,7 @@ export function LiveControlRoom(){
  <h2>{title}</h2><p>{current?.block_title??next?.block_title??"Déroulé de l’édition"}</p>
  <div className={current&&remaining<=0?css.overtime:current&&remaining<=10?css.finalSeconds:css.countdown}>{current?(remaining<0?"+":"")+format(remaining):next?format(next.duration_seconds):"00:00:00"}</div><p className={css.timerLabel}>{current?(remaining<0?"DÉPASSEMENT":"TEMPS RESTANT"):"DURÉE PRÉVUE"}</p>
  <div className={css.progress}><i style={{width:(current?Math.min(100,elapsed/Math.max(1,current.duration_seconds)*100):0)+"%"}}/></div><div className={css.monitorBottom}><span>Écoulé {format(elapsed)}</span><span>Prévu {format(current?.duration_seconds??next?.duration_seconds??0)}</span></div>
- <div className={css.liveButtons}>{control&&<><button className={css.take} disabled={disabled||!next} onClick={()=>{if(current||confirm("Lancer le conducteur et démarrer le chronomètre de la première séquence ?"))take()}}>{current?"Top séquence suivante":"Lancer le conducteur"}</button>{current&&<button className={css.stop} disabled={disabled} onClick={()=>{if(window.confirm("Terminer la séquence en cours ?"))single(current,"terminer")}}>Terminer</button>}</>}</div>
+ <div className={css.liveButtons}>{control&&<><button className={css.take} disabled={disabled||!next} onClick={async()=>{if(current||await confirmAction("Lancer le conducteur et démarrer le chronomètre de la première séquence ?"))take()}}>{current?"Top séquence suivante":"Lancer le conducteur"}</button>{current&&<button className={css.stop} disabled={disabled} onClick={async()=>{if(await confirmAction("Terminer la séquence en cours ?"))single(current,"terminer")}}>Terminer</button>}</>}</div>
  </section><section className={css.preview}><p className={css.kicker}>PVW / SÉQUENCE SUIVANTE</p><h2>{next?cleanTitle(next.title,next.subject_type):"Fin du conducteur"}</h2><strong>{next?format(next.duration_seconds):"—"}</strong><p>{next?.camera_source||"Source vidéo non renseignée"}</p><hr/><p className={css.kicker}>CONSIGNES RÉGIE</p><p className={css.notes}>{current?.studio_notes||"Aucune consigne pour la séquence active."}</p><p className={css.kicker}>SCRIPT PRÉSENTATEUR</p><p className={css.notes}>{current?.script||"Aucun script pour la séquence active."}</p></section></div>
  {currentDetail&&<PresenterDesk key={id} conductorId={id} sequences={rows}/>}
  <section className={css.rundown}><div className={css.toolbar}><h2>Conducteur antenne</h2><span>{done} / {rows.length} séquences</span></div>{!rows.length&&<p className={css.muted}>Aucune séquence disponible pour cette édition.</p>}

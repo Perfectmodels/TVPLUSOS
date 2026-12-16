@@ -1,4 +1,6 @@
 "use client";
+
+import {confirmAction} from "@/components/action-confirmation";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useState,type FormEvent} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -33,7 +35,7 @@ export function PersonnelCenter(){
  const match=(p:Person)=>p.account_id?accounts.find(a=>a.id===p.account_id):undefined;
  const candidate=(p:Person)=>emailKey(p.email)?map.get(emailKey(p.email)):undefined;
  async function linkAccount(p:Person,a:Account,action:"link"|"unlink"){
-  if(busy||!window.confirm((action==="link"?"Associer":"Dissocier")+" le compte "+a.email+" à la fiche de "+p.nom+" ?"))return;
+  if(busy||!await confirmAction((action==="link"?"Associer":"Dissocier")+" le compte "+a.email+" à la fiche de "+p.nom+" ?"))return;
   setBusy(true);setError("");setNotice("");
   try{await authenticatedRequest("/api/admin/personnel/link",{method:"POST",body:JSON.stringify({memberId:p.id,accountId:a.id,action})});await load();setNotice(action==="link"?"Compte associé à la fiche.":"Compte dissocié.")}
   catch(e){setError(e instanceof Error?e.message:"Liaison impossible.")}

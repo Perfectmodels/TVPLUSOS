@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {linkNewEdition} from "@/lib/edition-audience";
 import {hasBusinessRole} from "@/lib/types";
 import {NextResponse} from "next/server";
@@ -10,7 +11,7 @@ const steps:Record<string,[string[],string]>={
  approve:[["a_valider"],"valide"],returnDraft:[["a_valider","valide"],"modifie"],
  close:[["valide","transfere_antenne"],"clos"],archive:[["clos"],"archive"],restore:[["archive"],"clos"]
 };
-export async function POST(request:Request,{params}:{params:{conductorId:string}}){
+async function handlePOST(request:Request,{params}:{params:{conductorId:string}}){
  const auth=await authorizeProduction(request,"writing");
  if("response" in auth)return auth.response;
  const {client,userId}=auth,id=params.conductorId;
@@ -79,3 +80,5 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
  const {data,error}=await client.from("production_conductors").update(patch).eq("id",id).eq("updated_at",current.updated_at).eq("workflow_state",current.workflow_state).select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text").maybeSingle();
  return error||!data?fail("Modification impossible. Contrôlez le statut et la date d’édition.",409):NextResponse.json({conductor:data});
 }
+
+export const POST=withActionFeedback(handlePOST,(b,r)=>r.existing?{kind:"info",title:"Édition déjà existante",description:"Le conducteur existant a été ouvert."}:({copy:"Conducteur dupliqué",trash:"Conducteur placé dans la corbeille",recover:"Conducteur restauré",archive:"Conducteur archivé",restore:"Conducteur restauré",submit:"Conducteur soumis",approve:"Conducteur validé",returnDraft:"Conducteur renvoyé en rédaction",close:"Conducteur clôturé",reorder:"Ordre des séquences enregistré",header:"En-tête enregistré"} as Record<string,string>)[String(b.action)]??"Modification du conducteur enregistrée");

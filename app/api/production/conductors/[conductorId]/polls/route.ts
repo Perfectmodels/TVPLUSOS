@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {NextResponse} from "next/server";
 import {authorizeProduction} from "@/lib/admin-api";
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -11,7 +12,7 @@ export async function GET(request:Request,{params}:{params:{conductorId:string}}
  const results=await Promise.all((p.data??[]).map(async poll=>{const r=await a.client.rpc("production_poll_results",{p_poll:poll.id});return {...poll,result:r.data??null}}));
  return NextResponse.json({debates:(s.data??[]).filter(d=>(d.booked_speaker_ids??[]).length>=2&&(d.booked_speaker_ids??[]).length<=4),polls:results},{headers:{"Cache-Control":"private,no-store"}});
 }
-export async function POST(request:Request,{params}:{params:{conductorId:string}}){
+async function handlePOST(request:Request,{params}:{params:{conductorId:string}}){
  const a=await authorizeProduction(request,"writing");if("response" in a)return a.response;
  const id=params.conductorId;if(!uuid.test(id))return fail("Édition invalide.");
  const b=await request.json().catch(()=>null);if(!b||typeof b!=="object")return fail("Requête invalide.");
@@ -29,3 +30,4 @@ export async function POST(request:Request,{params}:{params:{conductorId:string}
  if(r.error||!r.data)return fail("Le sondage a changé. Actualisez.",409);
  return NextResponse.json({ok:true});
 }
+export const POST=withActionFeedback(handlePOST,b=>b.action==="open"?"Sondage ouvert":b.action==="close"?"Sondage clôturé":"Sondage créé en brouillon");

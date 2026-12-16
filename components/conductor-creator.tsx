@@ -1,5 +1,7 @@
 "use client";
 
+
+import {confirmAction} from "@/components/action-confirmation";
 import {authenticatedRequest} from "@/lib/api-client";
 import {BlockComposer} from "./block-composer";
 import {validLine,requiresResponsible,type Line} from "@/lib/rundown";
@@ -79,7 +81,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
  <label>Sujets à traiter avec l’IA<textarea className="w-full rounded-lg border p-3" rows={3} maxLength={3000} value={brief} onChange={e=>setBrief(e.target.value)} placeholder="Décrivez les thèmes et les angles de l’émission…"/></label>
  <button type="button" className="rounded-lg bg-blue-700 p-3 font-bold text-white" onClick={async()=>{
  if(!slot||!name.trim()||!date||!brief.trim()){setAiError("Choisissez une émission, une date et un créneau, puis saisissez un sujet.");return}
- if(rows.length&&!confirm("Remplacer les séquences non enregistrées par la proposition IA si la génération réussit ?"))return;
+ if(rows.length&&!await confirmAction("Remplacer les séquences non enregistrées par la proposition IA si la génération réussit ?"))return;
  setGenerating(true);setAiError("");
  try{const draft=await authenticatedRequest("/api/production/conductors/preview/ai",{method:"POST",timeoutMs:45000,body:JSON.stringify({action:"generate",brief,name:title,date,start,minutes})}) as {rows:Line[]};
  if(!draft.rows?.length)throw Error("Aucune séquence générée.");setGenerated(true);update(draft.rows);setResetKey(k=>k+1)}
@@ -105,7 +107,7 @@ export function ConductorCreator({saving,conductors,create,open,metadataOnly=fal
  const data=JSON.parse(await file.text());
  if(data?.format!=="tvplus-rundown-1"||typeof data.brief!=="string"||data.brief.length>3000||!Array.isArray(data.rows)||!data.rows.length||data.rows.length>100||!data.rows.every((r:Line)=>r&&validLine({...r,responsibleMemberId:"pending",speakerIds:["a","b"]})&&(r.responsibleMemberId===undefined||typeof r.responsibleMemberId==="string")&&(r.speakerIds===undefined||Array.isArray(r.speakerIds)&&r.speakerIds.every(x=>typeof x==="string"))))throw Error();
  if(!slot||!name.trim()||data.title!==title||data.date!==date){setAiError("Sélectionnez la même émission, le même créneau et la même date que le brouillon.");return}
- if(rows.length&&!confirm("Remplacer les séquences affichées par le brouillon téléchargé ?"))return;
+ if(rows.length&&!await confirmAction("Remplacer les séquences affichées par le brouillon téléchargé ?"))return;
  setBrief(data.brief);update(data.rows);setGenerated(true);setResetKey(k=>k+1);setAiError("")
  }catch{setAiError("Ce fichier de brouillon est invalide.")}
  }}/></details>

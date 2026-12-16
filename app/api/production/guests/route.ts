@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { canManageGuests } from "@/lib/production";
@@ -42,7 +43,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ guests:(data??[]).map(g=>({...g,invitation_response:responses.get(g.id)??null})) });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const authorization = await authorizeProduction(request, "guests");
   if ("response" in authorization) return authorization.response;
   if (!canManageGuests(authorization.appRole, authorization.roleMetiers)) {
@@ -110,3 +111,5 @@ export async function POST(request: Request) {
   if(error)return NextResponse.json({error:"Impossible de créer le parcours."},{status:500});
   return NextResponse.json({ guest: data }, { status: 201 });
 }
+
+export const POST=withActionFeedback(handlePOST,()=>"Parcours de l’intervenant enregistré");

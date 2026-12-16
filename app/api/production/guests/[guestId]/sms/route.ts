@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {NextResponse} from "next/server";
 import {authorizeProduction} from "@/lib/admin-api";
 import {canManageGuests} from "@/lib/production";
@@ -5,7 +6,7 @@ import {internationalSmsNumber,sendInvitationSms,smsConfig} from "@/lib/textbee-
 export const dynamic="force-dynamic";
 export const maxDuration=30;
 const fail=(error:string,status=400)=>NextResponse.json({error},{status,headers:{"Cache-Control":"private,no-store"}});
-export async function POST(request:Request,{params}:{params:{guestId:string}}){
+async function handlePOST(request:Request,{params}:{params:{guestId:string}}){
  const auth=await authorizeProduction(request,"guests");if("response" in auth)return auth.response;
  if(!canManageGuests(auth.appRole,auth.roleMetiers))return fail("Envoi réservé aux responsables des invitations.",403);
  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(params.guestId))return fail("Invité introuvable.",404);
@@ -35,3 +36,5 @@ export async function POST(request:Request,{params}:{params:{guestId:string}}){
  }
  return NextResponse.json({accepted:true,messageUUID:sent.uuid},{headers:{"Cache-Control":"private,no-store"}});
 }
+
+export const POST=withActionFeedback(handlePOST,()=>({kind:"info",title:"SMS accepté par le service",description:"La livraison au destinataire n’est pas encore confirmée."}));

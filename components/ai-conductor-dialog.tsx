@@ -1,4 +1,6 @@
 "use client";
+
+import {confirmAction} from "@/components/action-confirmation";
 import {editionName} from "@/lib/show-catalog";
 import {useEffect,useState} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -18,10 +20,10 @@ export function AiConductorDialog({edition,target,onClose,onApplied,separate}:{s
  const ready=rows.length>0&&total===target&&!pending&&rows.every(validLine);
  const start=(edition.planned_start??edition.name.split(" · ")[1]??"").slice(0,5);
  useEffect(()=>{const stop=new AbortController();setDirectoryLoading(true);setDirectoryError("");void authenticatedRequest("/api/production/sequence-directory",{signal:stop.signal}).then(value=>{if(stop.signal.aborted)return;const d=value as {journalists:Staff[];speakers:Speaker[]};setStaff(d.journalists??[]);setSpeakers(d.speakers??[])}).catch(e=>{if(!stop.signal.aborted)setDirectoryError(e instanceof Error?e.message:"Répertoire indisponible.")}).finally(()=>{if(!stop.signal.aborted)setDirectoryLoading(false)});return()=>stop.abort()},[retry]);
- function dismiss(){if(!busy&&(!rows.length||window.confirm("Abandonner ce brouillon IA non enregistré ?")))onClose()}
+ async function dismiss(){if(!busy&&(!rows.length||await confirmAction("Abandonner ce brouillon IA non enregistré ?")))onClose()}
  function update(i:number,patch:Partial<Line>){setRows(old=>old.map((r,n)=>n===i?{...r,...patch}:r))}
  function move(i:number,d:number){setRows(old=>{if(i+d<0||i+d>=old.length)return old;const next=[...old];[next[i],next[i+d]]=[next[i+d],next[i]];return next})}
- async function generate(){if(busy||!brief.trim())return;if(rows.length&&!window.confirm("Remplacer uniquement ce brouillon IA non enregistré ?"))return;setBusy("generate");setError("");try{const data=await authenticatedRequest(endpoint,{method:"POST",timeoutMs:45000,body:JSON.stringify({action:"generate",brief})}) as Draft;if(!Array.isArray(data.rows)||typeof data.version!=="string"||data.target!==target)throw Error("Le créneau a changé. Fermez puis actualisez le conducteur.");setRows(data.rows);setVersion(data.version);setModel(data.model)}catch(e){setError(e instanceof Error?e.message:"Génération impossible.")}finally{setBusy(null)}}
+ async function generate(){if(busy||!brief.trim())return;if(rows.length&&!await confirmAction("Remplacer uniquement ce brouillon IA non enregistré ?"))return;setBusy("generate");setError("");try{const data=await authenticatedRequest(endpoint,{method:"POST",timeoutMs:45000,body:JSON.stringify({action:"generate",brief})}) as Draft;if(!Array.isArray(data.rows)||typeof data.version!=="string"||data.target!==target)throw Error("Le créneau a changé. Fermez puis actualisez le conducteur.");setRows(data.rows);setVersion(data.version);setModel(data.model)}catch(e){setError(e instanceof Error?e.message:"Génération impossible.")}finally{setBusy(null)}}
  async function apply(){if(!ready||busy)return;setBusy("apply");setError("");try{if(separate){
  const subtitle="Variante IA "+new Date().toISOString().slice(11,19);
  const name=editionName(edition.name.split(" · ")[0],start,target/60,subtitle);

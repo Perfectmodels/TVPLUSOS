@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {NextResponse} from "next/server";
 import {authorizeAdmin} from "@/lib/admin-api";
 import {isRoleKey} from "@/lib/types";
@@ -13,7 +14,7 @@ export async function GET(request:Request){
  if(t.error||p.error||h.error)return fail("Modèles indisponibles.",503);
  return NextResponse.json({templates:t.data??[],accounts:p.data??[],history:h.data??[]},{headers});
 }
-export async function POST(request:Request){
+async function handlePOST(request:Request){
  const a=await authorizeAdmin(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);if(!b||typeof b!=="object")return fail("Demande invalide.");
  if(b.action==="save"){
@@ -30,3 +31,4 @@ export async function POST(request:Request){
  }
  return fail("Action inconnue.");
 }
+export const POST=withActionFeedback(handlePOST,b=>b.action==="apply"?"Rôle appliqué au compte":"Modèle de rôle enregistré");

@@ -1,5 +1,7 @@
 "use client";
 
+
+import {confirmAction} from "@/components/action-confirmation";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from "react";
 import { authenticatedRequest } from "@/lib/api-client";
@@ -130,7 +132,7 @@ export function WatchDraftEditor({ itemId }: { itemId: string }) {
   async function save(submit: boolean) {
     if (!draft || !editorRef.current || saving) return;
     if (!title.trim()) { setError("Le titre de l’article est obligatoire."); return; }
-    if (submit && !window.confirm("Soumettre cet article à la validation de la rédaction ?")) return;
+    if (submit && !await confirmAction("Soumettre cet article à la validation de la rédaction ?")) return;
     setSaving(true);
     setError(null);
     setNotice(null);

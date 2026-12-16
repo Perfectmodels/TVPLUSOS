@@ -1,4 +1,6 @@
 "use client";
+
+import {confirmAction} from "@/components/action-confirmation";
 import {EditionQR} from "./edition-qr";
 import Link from "next/link";
 import {useEffect,useState,useCallback} from "react";
@@ -32,8 +34,8 @@ export function ConductorLibrary(){
  const visibleDates=Array.from(new Set(visible.map(r=>r.air_date)));
  async function act(row:Edition,action:"copy"|"archive"|"restore"|"trash"|"recover",date?:string){
   setNotice("");
-  if(action==="trash"&&!window.confirm("Supprimer le conducteur « "+row.name+" » du "+row.air_date+" ?\nVous pourrez le restaurer avec ses séquences depuis la corbeille."))return;
-  if(action==="archive"&&!window.confirm("Archiver ce conducteur et conserver ses séquences ?"))return;
+  if(action==="trash"&&!await confirmAction("Supprimer le conducteur « "+row.name+" » du "+row.air_date+" ?\nVous pourrez le restaurer avec ses séquences depuis la corbeille."))return;
+  if(action==="archive"&&!await confirmAction("Archiver ce conducteur et conserver ses séquences ?"))return;
   setBusy(true);setError("");
   try{
    const res=await authenticatedRequest("/api/production/conductors/"+row.id+"/edition",{method:"POST",body:JSON.stringify({action,date,version:row.updated_at})}) as {conductor:Edition};
@@ -50,7 +52,7 @@ export function ConductorLibrary(){
  {notice&&<p role="status">{notice}</p>}
  {error&&<p role="alert" className={css.error}>{error}</p>}
  <datalist id="tv-presenters">{Array.from(new Set(rows.map(r=>r.presenter_name).filter(Boolean))).map(n=><option key={n} value={n}/>)}</datalist>
- {started&&<div hidden={!createOpen}><section className={css.createPanel}><div className={css.draftBar}><span>La saisie reste disponible tant que cette page est ouverte.</span><button className={css.secondary} disabled={busy||loading} onClick={()=>{if(confirm("Effacer la saisie en cours et repartir de zéro ?"))setGeneration(n=>n+1)}}>Recommencer</button></div><ConductorCreator key={generation} saving={busy||loading} conductors={rows} create={create} open={open}/></section></div>}
+ {started&&<div hidden={!createOpen}><section className={css.createPanel}><div className={css.draftBar}><span>La saisie reste disponible tant que cette page est ouverte.</span><button className={css.secondary} disabled={busy||loading} onClick={async()=>{if(await confirmAction("Effacer la saisie en cours et repartir de zéro ?"))setGeneration(n=>n+1)}}>Recommencer</button></div><ConductorCreator key={generation} saving={busy||loading} conductors={rows} create={create} open={open}/></section></div>}
  {!createOpen&&<>
  <section className={css.controls} aria-label="Organisation des conducteurs">
  <div className={css.tabs}>{[["active","Conducteurs"],...(canDelete?[["archives","Archives"],["trash","Corbeille"]]:[])].map(([id,label])=><button key={id} disabled={busy||loading} aria-pressed={view===id} onClick={()=>{if(view!==id)switchView(id)}}>{label}</button>)}

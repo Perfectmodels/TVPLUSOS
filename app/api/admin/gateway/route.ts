@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {randomBytes,createHash} from "node:crypto";
 import {NextResponse} from "next/server";
 import {authorizeAdmin} from "@/lib/admin-api";
@@ -12,7 +13,7 @@ export async function GET(request:Request){
  if(c.error||e.error||h.error)return fail("Gateway indisponible.",503);
  return NextResponse.json({connectors:c.data??[],editions:e.data??[],history:h.data??[]},{headers});
 }
-export async function POST(request:Request){
+async function handlePOST(request:Request){
  const a=await authorizeAdmin(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);if(!b)return fail("Demande invalide.");
  if(b.action==="revoke"){
@@ -29,3 +30,4 @@ export async function POST(request:Request){
  if(r.error)return fail("Création impossible.",503);
  return NextResponse.json({id:r.data.id,token},{status:201,headers});
 }
+export const POST=withActionFeedback(handlePOST,b=>b.action==="revoke"?"Clé révoquée":"Clé Gateway créée");

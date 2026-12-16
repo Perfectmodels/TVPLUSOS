@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {plannedSeconds} from "@/lib/show-catalog";
 import {NextResponse} from "next/server";
 import {authorizeProduction} from "@/lib/admin-api";
@@ -11,7 +12,7 @@ const fail=(error:string,status=400)=>NextResponse.json({error},{status,headers}
 const attempts=new Map<string,number>();
 const model="openai/gpt-oss-120b";
 const schema={type:"object",additionalProperties:false,required:["sequences"],properties:{sequences:{type:"array",items:{type:"object",additionalProperties:false,required:["block","kind","title","seconds","summary","script"],properties:{block:{type:"string"},kind:{type:"string",enum:kinds.map(k=>k[0])},title:{type:"string"},seconds:{type:"integer"},summary:{type:"string"},script:{type:"string"}}}}}};
-export async function POST(request:Request,{params}:{params:{conductorId:string}}){
+async function handlePOST(request:Request,{params}:{params:{conductorId:string}}){
  const auth=await authorizeProduction(request,"writing");if("response" in auth)return auth.response;
  const id=params.conductorId;if(id!=="preview"&&!assignmentUUID.test(id))return fail("Conducteur introuvable.",404);
  const raw=await request.text();if(raw.length>300000)return fail("Requête trop volumineuse.",413);
@@ -72,3 +73,5 @@ async function generate(edition:{name:string;air_date:string;planned_start:strin
   return fail("Aucune réponse utilisable de Groq.",502);
  }catch{return fail("Génération IA incomplète ou délai dépassé. Le conducteur n’a pas été modifié.",502);}
 }
+
+export const POST=withActionFeedback(handlePOST,b=>b.action==="apply"?"Conducteur IA enregistré":{kind:"info",title:"Brouillon IA généré",description:"Aucune séquence n’a été enregistrée à ce stade."});

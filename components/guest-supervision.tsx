@@ -1,5 +1,7 @@
 "use client";
 
+
+import {confirmAction} from "@/components/action-confirmation";
 import {GuestScanner} from "./guest-scanner";
 import {SpeakerDirectory,type Directory,type Person} from "./speaker-directory";
 import {canAccessGuestStation,isGuestStation,type GuestStation} from "@/lib/production";
@@ -178,7 +180,7 @@ export function GuestSupervision() {
     catch(e){setError(e instanceof Error?e.message:"Lien indisponible.")}finally{setSavingId(null)}
   }
   const sendSms = async (guest: Guest) => {
-    if(savingId||!window.confirm("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais peuvent s’appliquer selon le forfait SMS."))return;
+    if(savingId||!await confirmAction("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais peuvent s’appliquer selon le forfait SMS."))return;
     setSavingId(guest.id);setError(null);setNotice(null);
     try{
       await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/sms",{method:"POST",body:JSON.stringify({confirm:true})});

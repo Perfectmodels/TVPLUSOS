@@ -1,4 +1,6 @@
 "use client";
+
+import {confirmAction} from "@/components/action-confirmation";
 import {EditionQR} from "./edition-qr";
 import {EditionTools} from "./edition-tools";
 import {AiConductorDialog} from "./ai-conductor-dialog";
@@ -233,7 +235,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [formOpen, setFormOpen] = useState(false);
   const [aiOpen,setAiOpen]=useState(false);
   const initialForm=useRef("");
-  function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!window.confirm("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
+  async function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!await confirmAction("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
 
   const [subjectToArchive, setSubjectToArchive] = useState<Subject | null>(null);
   const selectedConductor = conductors.find((conductor) => conductor.id === selectedId) ?? null;
@@ -1113,7 +1115,7 @@ function LiveControls({
   return (
     <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-white p-1.5">
       <span className={`rounded-md px-2 py-1 text-[10px] font-bold ${stateStyle[subject.live_state]}`}>{stateLabel[subject.live_state]}</span>
-      {(subject.live_state === "pret" || subject.live_state === "en_attente") && <button type="button" disabled={saving} onClick={() => {if(window.confirm("Donner le top antenne pour cette séquence ?"))onAction(subject, "demarrer")}} className={`${actionButton} bg-red-600 text-white`}>Top antenne</button>}
+      {(subject.live_state === "pret" || subject.live_state === "en_attente") && <button type="button" disabled={saving} onClick={async() => {if(await confirmAction("Donner le top antenne pour cette séquence ?"))onAction(subject, "demarrer")}} className={`${actionButton} bg-red-600 text-white`}>Top antenne</button>}
       {(subject.live_state === "pret" || subject.live_state === "en_attente" || subject.live_state === "antenne") && <button type="button" disabled={saving} onClick={() => onAction(subject, "sauter")} className={`${actionButton} text-slate-600 hover:bg-slate-100`}>Sauter</button>}
       {subject.live_state === "antenne" && <button type="button" disabled={saving} onClick={() => onAction(subject, "terminer")} className={`${actionButton} bg-navy text-white`}>Terminer</button>}
       {canReset && (subject.live_state === "termine" || subject.live_state === "saute") && <button type="button" disabled={saving} onClick={() => onAction(subject, "reinitialiser")} className={`${actionButton} text-slate-500 hover:bg-slate-100`}>Réinitialiser</button>}
@@ -1296,7 +1298,7 @@ function EditionPanel({item,edit,busy,studio,change}:{item:Conductor;edit:boolea
  const state=item.workflow_state;
  const labels:Record<string,string>={brouillon:"Brouillon",en_construction:"En préparation",a_valider:"À valider",valide:"Validé",modifie:"Modifié",transfere_antenne:"Transféré à l’antenne",clos:"Clôturé",verrouille:"Verrouillé"};
  const draft=["brouillon","modifie","en_construction"].includes(state);
- const button=(action:string,label:string)=><button type="button" className="aos-chip" onClick={()=>{if(!["close","archive"].includes(action)||window.confirm(label+" cette édition ?"))void change(action)}}>{label}</button>;
+ const button=(action:string,label:string)=><button type="button" className="aos-chip" onClick={async()=>{if(!["close","archive"].includes(action)||await confirmAction(label+" cette édition ?"))void change(action)}}>{label}</button>;
  return <section className="rounded-2xl border border-slate-200 bg-white p-5 text-navy shadow-sm">
    <div className="flex flex-wrap items-center justify-between gap-3"><div><small className="font-semibold text-blue-700">{item.air_date} · {labels[state]??state}</small><h2 className="text-xl font-bold">{item.name}</h2><p>{item.presenter_name||"Présentation à préciser"}</p></div>
    {edit&&<fieldset disabled={busy} className="flex flex-wrap gap-2">

@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {responsibleMemberFor,assignmentFilter} from "@/lib/staff-account";
 import {linkNewEdition} from "@/lib/edition-audience";
 import { category, storedTitle, validLine } from "@/lib/rundown";
@@ -65,7 +66,7 @@ export async function GET(request: Request) {
   return NextResponse.json({ conductors: data ?? [], canDelete:canReviewAll });
 }
 
-export async function POST(request: Request) {
+async function handlePOST(request: Request) {
   const authorization = await authorizeProduction(request, "writing");
   if ("response" in authorization) return authorization.response;
 
@@ -116,3 +117,5 @@ export async function POST(request: Request) {
   const audienceReady=await linkNewEdition(authorization.client,data);
   return NextResponse.json({conductor:data,audienceReady,sequenceCount:rows.length},{status:201});
 }
+
+export const POST=withActionFeedback(handlePOST,(_b,r)=>r.existing?{kind:"info",title:"Conducteur déjà existant"}:{kind:"success",title:"Conducteur créé",description:r.audienceReady===false?"Le lien de participation reste à vérifier.":undefined});

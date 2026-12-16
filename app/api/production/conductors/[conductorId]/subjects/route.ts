@@ -1,3 +1,4 @@
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
 import { isSubjectType } from "@/lib/production";
@@ -21,7 +22,7 @@ function parseGuests(value: unknown): string[] | null {
   return value.map((guest) => guest.trim()).filter(Boolean);
 }
 
-export async function POST(
+async function handlePOST(
   request: Request,
   { params }: { params: { conductorId: string } },
 ) {
@@ -176,3 +177,5 @@ export async function POST(
   if (error) return NextResponse.json({ error: error.message }, { status: error.code==="23514"||error.code==="23503"?400:500 });
   return NextResponse.json({ subject: { ...data, jri_name: data.responsible_name||jriName, editorial_event_title: editorialEventTitle } }, { status: 201 });
 }
+
+export const POST=withActionFeedback(handlePOST,()=>"Séquence ajoutée");

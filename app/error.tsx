@@ -1,11 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
 
 export default function DashboardError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => {
-    console.error("TV+A OS : erreur d'affichage", error);
-  }, [error]);
 
   return (
     <main role="alert" className="flex min-h-[70dvh] items-center justify-center bg-slate-50 px-4 py-10">
