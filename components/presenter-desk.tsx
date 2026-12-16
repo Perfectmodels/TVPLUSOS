@@ -35,7 +35,7 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  },[conductorId]);
  useEffect(()=>{pending.current=false;setMessages([]);void load();return()=>{++request.current;pending.current=false}},[load]);
  useNewsroomRealtime(()=>void load(),["production_public_messages"]);
- useEffect(()=>{const focus=()=>void load();window.addEventListener("focus",focus);return()=>window.removeEventListener("focus",focus)},[load]);
+ useEffect(()=>{const focus=()=>void load();const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000);window.addEventListener("focus",focus);return()=>{window.removeEventListener("focus",focus);window.clearInterval(timer)}},[load]);
  useEffect(()=>{setPlaying(false);if(reader.current)reader.current.scrollTop=0},[sourceKey]);
  useEffect(()=>{if(!playing||!open)return;const el=reader.current;if(!el)return;let last=0,frame=0,position=el.scrollTop;
   const tick=(now:number)=>{if(last){position+=Math.min(100,now-last)*speed/1000;el.scrollTop=position;if(el.scrollTop>=el.scrollHeight-el.clientHeight-1){setPlaying(false);return;}}last=now;frame=requestAnimationFrame(tick)};

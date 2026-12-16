@@ -537,7 +537,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             ? "Un conducteur par émission et par date, avec suivi des sujets jusqu’à la diffusion."
             : mode === "timeline"
               ? "Organisez les séquences, ajustez les durées et vérifiez les affectations."
-              : "Scripts, timing à l’antenne et préparation des intervenants."
+              : "Rédigez et enregistrez les textes avant la prise d’antenne."
         }
         actions={
           mode === "writing" && canEdit && selectedId ? (
@@ -605,7 +605,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
           {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
           {!studioId&&selectedConductor && subjects.some(s=>s.block_id)&&<div className="rounded-xl border bg-white p-4"><h3 className="font-bold text-navy">Blocs de l’édition</h3><div className="mt-2 flex flex-wrap gap-2">{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><span key={id} className="rounded-lg bg-slate-100 p-2 text-sm">{title} · {subjects.filter(s=>s.block_id===id).length} séquences</span>)}</div></div>}
-          {!studioId&&selectedConductor&&<div className="flex flex-wrap items-center gap-3">{mode!=="presenter"&&<Link className="aos-chip" href={"/production/presentateur?edition="+encodeURIComponent(selectedId)}>Écrire les textes</Link>}<LaunchEditionButton id={selectedId} state={selectedConductor.workflow_state} live={subjects.some(s=>s.live_state==="antenne")} disabled={loading||saving||!subjects.length}/></div>}
+          {!studioId&&selectedConductor&&<div className="flex flex-wrap items-center gap-3">{mode!=="presenter"&&<Link className="aos-chip" href={"/production/presentateur/preparation?edition="+encodeURIComponent(selectedId)}>Écrire les textes</Link>}<LaunchEditionButton id={selectedId} state={selectedConductor.workflow_state} live={subjects.some(s=>s.live_state==="antenne")} disabled={loading||saving||!subjects.length}/></div>}
           {!studioId&&mode!=="presenter"&&selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.match(/^\d\d:\d\d/)?.[0]||""} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} />}
           {!studioId&&mode!=="presenter"&&<BroadcastBoard />}
 

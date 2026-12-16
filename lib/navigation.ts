@@ -31,7 +31,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
       { href: "/production/public", label: "Messages du public et alertes info", module: "presenter" },
       { href: "/production/emissions", label: "Répertoire des émissions", module: "reports" },
       { href: "/production/regie", label: "Régie en direct", module: "presenter" },
-      { href: "/production/presentateur", label: "Présentation et chronométrage", module: "presenter" },
+      { href: "/production/presentateur", label: "Studio présentateur", module: "presenter" },
       { href: "/production/invites", label: "Parcours des intervenants", module: "guests" },
     ] },
     { key: "digital", label: "Digital", items: [
