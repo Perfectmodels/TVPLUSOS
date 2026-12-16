@@ -1,0 +1,32 @@
+.page{color-scheme:light;min-height:100dvh;background:#edf3f9;color:#152d46;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:16px;line-height:1.55;padding:24px 16px 32px;isolation:isolate}
+.container{width:100%;max-width:620px;margin-inline:auto;border:1px solid #d2dfeb;border-radius:20px;overflow:hidden;background:white;box-shadow:0 12px 35px #17345116}
+.header{background:linear-gradient(145deg,#09223d,#164c77);color:#fff;padding:25px 28px;border-bottom:4px solid #2d83cd}
+.brand{display:flex;align-items:center;gap:12px;font:700 23px/1.2 Barlow,system-ui,sans-serif;color:#fff;margin-bottom:22px}
+.brand img{width:65px;height:48px;object-fit:contain;padding:4px;border-radius:6px;background:#fff}
+.eyebrow{font-size:13px;font-weight:650;color:#dcecff;margin-bottom:7px}
+.header h1{font:700 clamp(26px,5vw,37px)/1.15 Barlow,system-ui,sans-serif;color:#fff;overflow-wrap:anywhere}
+.date{margin-top:9px;font-size:14px;color:#e3effc}
+.content{padding:25px 28px;background:#fff;color:#152d46}
+.form{display:grid;gap:20px}.intro h2,.success h2,.error h2{font-size:21px;line-height:1.3;font-weight:750;color:#123351}
+.intro p,.success p{margin-top:7px;color:#38546e;font-size:15px}
+.label{display:grid;gap:7px;font-size:15px;font-weight:650;color:#17334e;min-width:0}
+.label>span{font-size:12px;font-weight:400;color:#4b647b}
+.page .label :is(input,textarea,select){appearance:auto;color-scheme:light;width:100%;min-height:50px;max-width:100%;min-width:0;background:#fff;color:#142d45;border:1px solid #899fb4;border-radius:9px;padding:12px 13px;font-family:inherit;font-size:16px;font-weight:400;line-height:1.5;box-shadow:none}
+.page .label textarea{min-height:132px;resize:vertical}
+.page .label :is(input,textarea)::placeholder{color:#62768a;opacity:1}
+.page :is(input,textarea,select,button):focus-visible{outline:3px solid #2274c1;outline-offset:2px}
+.count{font-size:12px;color:#4e657a;font-weight:400;text-align:right}
+.note{font-size:13px;color:#425d75;line-height:1.5}
+.subscription{border:1px solid #bfcfe0;background:#f1f6fb;border-radius:13px;padding:16px;color:#17334e}
+.subscription h2{font-size:18px;font-weight:750;line-height:1.35;color:#123351}
+.subscription>p{font-size:14px;color:#435d76;margin:5px 0 12px}
+.consent{display:flex;align-items:flex-start;gap:11px;padding:12px;border:1px solid #a7bbd0;border-radius:9px;background:#fff;font-size:14px;line-height:1.55;color:#203c57;cursor:pointer}
+.page .consent input{appearance:auto;color-scheme:light;flex:0 0 21px;width:21px;height:21px;margin-top:2px;accent-color:#145ca4}
+.signup{display:grid;gap:16px;margin-top:16px}
+.submit{width:100%;min-height:52px;padding:14px 17px;border-radius:10px;background:#155ca5;color:white;font-size:16px;font-weight:750;border:1px solid #155ca5;cursor:pointer;line-height:1.4}
+.submit:hover:not(:disabled){background:#10467f}.submit:disabled{background:#dce5ef;color:#435b72;border-color:#c1d1e0;cursor:not-allowed}
+.error{color:#8e2331;background:#fff2f3;border:1px solid #e6a7af;border-radius:10px;padding:14px;font-size:15px}.error h2{color:#8e2331}.error p{margin-top:5px}
+.success{display:grid;gap:15px}.success h2{color:#146048}
+.trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.footer{padding:14px 20px;text-align:center;border-top:1px solid #dce6ef;background:#f7fafc;color:#425b73;font-size:12px}
+@media(max-width:540px){.page{padding:10px 10px 24px}.container{border-radius:14px}.header{padding:19px 18px}.content{padding:20px 16px}.form{gap:17px}.brand{margin-bottom:18px}.subscription{padding:13px}.header h1{font-size:30px}}
