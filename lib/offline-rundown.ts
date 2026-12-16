@@ -1,6 +1,7 @@
 type Header={name:string;air_date:string;workflow_state?:string;planned_start?:string|null;presenter_name?:string;opening_text?:string;closing_text?:string;updated_at?:string};
 type Sequence={title:string;subject_type:string;duration_seconds:number;workflow_state?:string;script?:string;angle?:string;studio_notes?:string;jri_name?:string|null;hidden_at?:string|null;live_state?:string};
-const escape=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]!));
+const HTML_ESCAPES:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+const escape=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>HTML_ESCAPES[c]);
 const seconds=(n:unknown)=>typeof n==="number"&&Number.isFinite(n)?Math.max(0,Math.min(86400,Math.floor(n))):0;
 const hms=(s:number)=>[Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(x=>String(x).padStart(2,"0")).join(":");
 export function offlineRundown(header:Header,rows:Sequence[],exportedAt:string):string{

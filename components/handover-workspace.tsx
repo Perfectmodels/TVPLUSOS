@@ -7,7 +7,7 @@ type Mission={id:string;title:string;status:string;priority:string;due_at:string
 type Report={id:string;title:string;period_start:string;status:string;content:{shift:string;nextShift:string;notes:string;snapshotAt:string;missionTotal:number|null;missions:Mission[];validatedAt?:string};created_at:string};
 const control="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy disabled:opacity-50";
-const localDate=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Libreville",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const localDate=()=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Libreville",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const get=(type:string)=>parts.find(p=>p.type===type)?.value??"";return get("year")+"-"+get("month")+"-"+get("day")};
 export function HandoverWorkspace(){
  const [date,setDate]=useState(localDate),[shift,setShift]=useState("matin"),[notes,setNotes]=useState(""),[rows,setRows]=useState<Report[]>([]),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(""),[canManage,setCanManage]=useState(false);
  const load=useCallback(async()=>{setLoading(true);setError("");try{const r=await authenticatedRequest("/api/operations/handovers",{feedback:false});if(!r||!Array.isArray(r.reports))throw Error("Registre invalide.");setRows(r.reports);setCanManage(r.canManage===true);}catch(e){setRows([]);setError(e instanceof Error?e.message:"Passations indisponibles.")}finally{setLoading(false)}},[]);
