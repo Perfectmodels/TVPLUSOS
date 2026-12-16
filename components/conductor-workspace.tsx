@@ -3,6 +3,7 @@
 import {confirmAction} from "@/components/action-confirmation";
 import {EditionQR} from "./edition-qr";
 import {EditionTools} from "./edition-tools";
+import {EditionPolls} from "./edition-polls";
 import {AiConductorDialog} from "./ai-conductor-dialog";
 import {AssignmentPicker} from "./assignment-picker";
 import {SequenceDialog} from "./sequence-dialog";
@@ -234,6 +235,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [aiOpen,setAiOpen]=useState(false);
+  const [studioTab,setStudioTab]=useState<"conducteur"|"textes"|"public"|"direct">("conducteur");
   const initialForm=useRef("");
   async function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!await confirmAction("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
 
@@ -525,7 +527,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
 
   return (
     <>
-      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · STUDIO</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">Toutes les éditions</Link><button type="button" onClick={()=>openNewSubject()} disabled={!canEdit||saving||!selectedConductor||subjects.some(s=>s.live_state==="antenne")}>+ Ajouter une séquence</button>{canEdit&&<button type="button" className="aos-studio-live" title={subjects.length?"Créer une variante sans modifier les séquences actuelles.":"Générer un conducteur avec Groq"} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer avec l’IA</button>}{selectedConductor&&<details className="relative"><summary className="cursor-pointer rounded-lg border bg-white px-3 py-2 text-sm font-semibold text-navy">Autres actions</summary><div className="mt-2 flex flex-wrap gap-2 rounded-lg bg-white p-2"><EditionTools key={studioId} id={studioId} canManage={canEdit}/>{canEdit&&<EditionQR key={studioId} id={studioId}/>}</div></details>}<a href="#textes-presentateur" className="aos-chip">Écrire les textes</a>{selectedConductor&&<LaunchEditionButton id={studioId} state={selectedConductor.workflow_state} live={subjects.some(s=>s.live_state==="antenne")} disabled={loading||saving||!subjects.length}/> }</div></header>:<PageHeader
+      {studioId?<header className="aos-studio-head"><div><small>TV+ AOS · CONDUCTEUR</small><h1>{selectedConductor?.name.split(" · ")[0]??"Édition"}</h1><p>{selectedConductor?.air_date} · {selectedConductor?.name.split(" · ").slice(1).join(" · ")}</p></div><div className="aos-studio-actions"><Link href="/production/conducteurs">← Toutes les émissions</Link>{selectedConductor&&<LaunchEditionButton id={studioId} state={selectedConductor.workflow_state} live={subjects.some(s=>s.live_state==="antenne")} disabled={loading||saving||!subjects.length}/>}</div></header>:<PageHeader
         eyebrow={mode === "presenter" ? "Espace antenne" : "Production éditoriale"}
         title={title}
         description={
@@ -597,12 +599,12 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
           </div>}
           {!studioId&&canEdit&&mode==="writing"&&selectedConductor&&<div><button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>Générer un conducteur avec l’IA</button>{subjects.length>0&&<small className="ml-2 text-slate-500">La proposition sera enregistrée séparément.</small>}</div>}
           {!studioId&&selectedConductor&&<div className="flex flex-wrap gap-2"><EditionTools key={selectedConductor.id} id={selectedConductor.id} canManage={canEdit}/></div>}
-          {selectedConductor&&<EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={mode==="writing"&&canEdit} studio={!!studioId} busy={saving} change={changeEdition}/>}
+          {!studioId&&selectedConductor&&<EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={mode==="writing"&&canEdit} studio={!!studioId} busy={saving} change={changeEdition}/>}
           {!studioId&&mode==="writing" && canEdit && <details className="rounded-xl border bg-white p-4" open={!conductors.length}><summary className="cursor-pointer font-bold text-blue-800">+ Nouveau conducteur d’émission</summary><ConductorCreator saving={saving} conductors={conductors} create={createConductor}
             open={id=>{setSelectedId(id);setNotice("Conducteur sélectionné.");}}/></details>}
           {!studioId&&selectedConductor && subjects.some(s=>s.block_id)&&<div className="rounded-xl border bg-white p-4"><h3 className="font-bold text-navy">Blocs de l’édition</h3><div className="mt-2 flex flex-wrap gap-2">{Array.from(new Map(subjects.filter(s=>s.block_id).map(s=>[s.block_id!,s.block_title??"Bloc"]))).map(([id,title])=><span key={id} className="rounded-lg bg-slate-100 p-2 text-sm">{title} · {subjects.filter(s=>s.block_id===id).length} séquences</span>)}</div></div>}
           {!studioId&&selectedConductor&&<div className="flex flex-wrap items-center gap-3">{mode!=="presenter"&&<Link className="aos-chip" href={"/production/presentateur?edition="+encodeURIComponent(selectedId)}>Écrire les textes</Link>}<LaunchEditionButton id={selectedId} state={selectedConductor.workflow_state} live={subjects.some(s=>s.live_state==="antenne")} disabled={loading||saving||!subjects.length}/></div>}
-          {mode!=="presenter"&&selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.match(/^\d\d:\d\d/)?.[0]||""} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} />}
+          {!studioId&&mode!=="presenter"&&selectedConductor && subjects.length>0 && <SequenceTrack key={selectedConductor.id} subjects={subjects} start={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.match(/^\d\d:\d\d/)?.[0]||""} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} />}
           {!studioId&&mode!=="presenter"&&<BroadcastBoard />}
 
         </section>
@@ -685,8 +687,21 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
         )}
 
         
-        {studioId&&mode==="writing"&&<StudioRundown subjects={subjects} clock={selectedConductor?.name.split(" · ")[1]?.slice(0,5)??""} canEdit={canEdit&&!subjects.some(s=>s.live_state==="antenne")} saving={saving} onEdit={openEditSubject} onNew={openNewSubject} onArchive={setSubjectToArchive} onMove={moveSubject}/>}
-        {mode === "writing" && (
+        {studioId&&mode==="writing"&&selectedConductor&&<>
+          <nav aria-label="Espaces du conducteur" className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-2 sm:grid-cols-4">
+            {([{id:"conducteur",label:"Conducteur"},{id:"textes",label:"Textes présentateur"},{id:"public",label:"Interactivité"},{id:"direct",label:"Direct et prompteur"}] as const).map(tab=><button type="button" key={tab.id} aria-pressed={studioTab===tab.id} onClick={()=>setStudioTab(tab.id)} className={"min-h-12 rounded-lg px-3 py-3 text-sm font-bold "+(studioTab===tab.id?"bg-blue-700 text-white":"bg-slate-50 text-navy hover:bg-blue-50")}>{tab.label}</button>)}
+          </nav>
+          <div hidden={studioTab!=="conducteur"} className="space-y-4">
+            <EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={canEdit} studio busy={saving} change={changeEdition}/>
+            <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4"><div className="mr-auto"><h2 className="font-bold text-navy">Préparer le conducteur</h2><p className="text-sm text-slate-600">{subjects.length} séquence(s) · {formatTime(totalDuration)} programmées</p></div>{canEdit&&<button type="button" className="rounded-lg bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-50" disabled={saving||loading||subjects.some(s=>s.live_state==="antenne")||["clos","archive"].includes(selectedConductor.workflow_state)} onClick={()=>openNewSubject()}>Ajouter une séquence</button>}{canEdit&&<button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>{subjects.length?"Créer une variante IA":"Générer le conducteur avec l’IA"}</button>}<details><summary className="cursor-pointer text-sm font-semibold text-navy">Autres actions</summary><div className="mt-2 flex flex-wrap gap-2"><EditionTools key={studioId} id={studioId} canManage={canEdit} showPolls={false}/></div></details></div>
+            <StudioRundown subjects={subjects} clock={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.slice(0,5)||""} canEdit={canEdit&&!["clos","archive"].includes(selectedConductor.workflow_state)&&!subjects.some(s=>s.live_state==="antenne")} saving={saving} onEdit={openEditSubject} onNew={openNewSubject} onArchive={setSubjectToArchive} onMove={moveSubject}/>
+          </div>
+          <div hidden={studioTab!=="textes"}><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/></div>
+          <div hidden={studioTab!=="public"} className="space-y-3"><section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold text-navy">Participation du public</h2><p className="mt-1 text-sm text-slate-600">Recevez les réactions des téléspectateurs et préparez les sondages de cette émission.</p>{canEdit&&<div className="mt-3 flex flex-wrap gap-3"><EditionQR key={studioId} id={studioId}/><EditionPolls id={studioId}/></div>}</section></div>
+          <div hidden={studioTab!=="direct"} className="space-y-3"><section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold text-navy">Diffusion de l’émission</h2><p className="mt-1 text-sm text-slate-600">Lancez l’émission depuis le bouton rouge en haut. Pour suivre les séquences et leur chronomètre, ouvrez la régie.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="aos-chip" href={"/production/regie?edition="+encodeURIComponent(selectedId)}>Ouvrir la régie</Link></div></section>{subjects.length>0&&<SequenceTrack key={selectedId} subjects={subjects} start={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.slice(0,5)||""} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)}/>}</div>
+          <div hidden={studioTab!=="public"&&studioTab!=="direct"}><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)} view={studioTab==="public"?"public":"prompter"}/></div>
+        </>}
+        {mode === "writing" && !studioId && (
           <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer p-4 font-semibold text-navy">Suivi de production (options avancées)</summary><WritingTable
             clock={selectedConductor?.name.split(" · ")[1]?.slice(0,5)??""}
             subjects={subjects}
@@ -721,7 +736,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             onLiveAction={controlLive}
           />
         )}
-        {(mode==="presenter"||!!studioId)&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
+        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
       </div>
       <ConfirmDialog
         open={!!subjectToArchive}
@@ -748,7 +763,7 @@ function StudioRundown({subjects,clock,canEdit,saving,onEdit,onNew,onArchive,onM
     <aside className={studioCss.blocks}><p className={studioCss.kicker}>PLAN DE L’ÉDITION</p><h2>Thématiques</h2>{groups.map((g,i)=><button type="button" key={g.key+"-"+i} aria-pressed={group===g} onClick={()=>setSelected(g.key)}><span>{String(i+1).padStart(2,"0")}</span><div><b>{g.title}</b><small>{g.rows.length} séquence(s) · {formatTime(g.rows.reduce((n,s)=>n+s.duration_seconds,0))}</small></div></button>)}{canEdit&&<button type="button" onClick={()=>onNew()}>+ Ajouter une séquence</button>}</aside>
     <div className={studioCss.editorContent}><div className={studioCss.toolbar}><div><p className={studioCss.kicker}>RÉDACTION DU CONDUCTEUR</p><h2>{group?.title??"Préparer l’édition"}</h2></div>{canEdit&&<button className={studioCss.primary} onClick={()=>onNew(group?.rows[0])}>+ Séquence</button>}</div>
     {!group&&<p className="py-10 text-center text-slate-500">Ajoutez votre première séquence au conducteur.</p>}
-    {group?.rows.map(s=>{const i=ordered.findIndex(x=>x.id===s.id);return <article key={s.id} className={studioCss.editorRow}><div className={studioCss.editorTime}>{slots.get(s.id)}<small>{formatTime(s.duration_seconds)}</small></div><div><small>{readKind(s.title,s.subject_type)} · {SUBJECT_WORKFLOW.find(x=>x.value===s.workflow_state)?.label}</small><h3>{cleanTitle(s.title,s.subject_type)}</h3><p>{[s.jri_name,s.camera_source,...s.guest_names].filter(Boolean).join(" · ")||"Équipe / source à renseigner"}</p>{s.script&&<details><summary>Script présentateur</summary><p className="whitespace-pre-wrap">{s.script}</p></details>}{s.studio_notes&&<details><summary>Consignes régie</summary><p className="whitespace-pre-wrap">{s.studio_notes}</p></details>}</div>{canEdit&&<div className={studioCss.editorActions}><button disabled={saving||i===0} onClick={()=>onMove(s,-1)} aria-label="Monter la séquence">↑</button><button disabled={saving||i===ordered.length-1} onClick={()=>onMove(s,1)} aria-label="Descendre la séquence">↓</button><button onClick={()=>onEdit(s)}>Modifier</button><button disabled={saving} onClick={()=>onArchive(s)}>Archiver</button></div>}</article>})}
+    {group?.rows.map(s=>{const i=ordered.findIndex(x=>x.id===s.id);return <article key={s.id} className={studioCss.editorRow}><div className={studioCss.editorTime}>{slots.get(s.id)}<small>{formatTime(s.duration_seconds)}</small></div><div><small>{readKind(s.title,s.subject_type)} · {s.live_state==="antenne"?"En direct":s.live_state==="termine"?"Diffusée":s.live_state==="saute"?"Sautée":"Enregistrée"}</small><h3>{cleanTitle(s.title,s.subject_type)}</h3>{[s.jri_name,s.camera_source,...s.guest_names].some(Boolean)&&<p>{[s.jri_name,s.camera_source,...s.guest_names].filter(Boolean).join(" · ")}</p>}{s.angle&&<p className="whitespace-pre-wrap text-sm">{s.angle}</p>}{s.studio_notes&&<details><summary>Consignes régie</summary><p className="whitespace-pre-wrap">{s.studio_notes}</p></details>}</div>{canEdit&&<div className={studioCss.editorActions}><button disabled={saving||i===0} onClick={()=>onMove(s,-1)} aria-label="Monter la séquence">↑</button><button disabled={saving||i===ordered.length-1} onClick={()=>onMove(s,1)} aria-label="Descendre la séquence">↓</button><button onClick={()=>onEdit(s)}>Modifier</button><button disabled={saving} onClick={()=>onArchive(s)}>Archiver</button></div>}</article>})}
     </div>
   </section>;
 }
@@ -989,6 +1004,7 @@ function TimelineBoard({
                       Invités · {subject.guest_names.length ? subject.guest_names.join(", ") : "Aucun renseigné"}
                     </span>
                   </div>
+                  {(canEdit||isJournalist)&&["Reportage","Duplex","Sujet"].includes(readKind(subject.title,subject.subject_type))&&<label className="mt-3 block max-w-xs text-xs font-semibold text-slate-600">État de production<select className="mt-1 w-full rounded-lg border border-slate-300 bg-white p-2 text-sm" value={subject.workflow_state} disabled={saving} onChange={e=>{const workflowState=e.target.value;if(isSubjectWorkflow(workflowState))void onPatch(subject.id,{workflowState})}}>{SUBJECT_WORKFLOW.map(step=><option key={step.value} value={step.value}>{step.label}</option>)}</select></label>}
                   {isJournalist && (subject.jri_id||subject.responsible_member_id) && (
                     <label className="mt-3 block max-w-lg text-xs font-semibold text-slate-600">
                       Angle / retour JRI
@@ -1182,6 +1198,7 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch}:{
   {unsaved>0&&<p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{unsaved} séquence(s) avec des modifications non enregistrées.</p>}
   {!ordered.length?<p className="rounded-lg bg-slate-50 p-5 text-sm">{loading?"Chargement…":"Aucune séquence dans ce conducteur."}</p>:<div className="space-y-4">
    {ordered.map((s,i)=>{
+    if(!sequenceFields(readKind(s.title,s.subject_type)).scriptLabel&&!s.script.trim())return null;
     const d=getDraft(s),dirty=isDirty(d),changed=hasConflict(s,d),locked=busy!==null||saving||aiBusy;
     const message=messages[s.id];
     return <article key={s.id} className="rounded-xl border border-slate-200 p-4">

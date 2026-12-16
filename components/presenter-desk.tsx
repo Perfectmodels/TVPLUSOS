@@ -15,7 +15,7 @@ const heading=(s:Sequence)=>cleanTitle(s.title,s.subject_type);
 const bounds=(r:PromptRect)=>fitPrompt(r,window.innerWidth,window.innerHeight);
 const initialRect=()=>bounds({x:window.innerWidth-540,y:window.innerHeight-440,w:520,h:410});
 type Gesture={kind:"move"|"resize";x:number;y:number;rect:PromptRect;pointer:number};
-export function PresenterDesk({conductorId,sequences}:{conductorId:string;sequences:Sequence[]}){
+export function PresenterDesk({conductorId,sequences,view="both"}:{conductorId:string;sequences:Sequence[];view?:"both"|"public"|"prompter"}){
  const [messages,setMessages]=useState<Message[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[query,setQuery]=useState("");
  const [open,setOpen]=useState(false),[minimized,setMinimized]=useState(false),[mounted,setMounted]=useState(false),[rect,setRect]=useState<PromptRect>({x:8,y:8,w:520,h:410}),[maximized,setMaximized]=useState(false);
  const [follow,setFollow]=useState(true),[picked,setPicked]=useState(""),[message,setMessage]=useState<Message|null>(null);
@@ -52,16 +52,16 @@ export function PresenterDesk({conductorId,sequences}:{conductorId:string;sequen
  function showMessage(m:Message){setMessage(m);setFollow(false);show()}
  const filtered=messages.filter(m=>[m.name,m.recipient,m.body].join(" ").toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr")));
  return <section className={css.desk} aria-label="Espace présentateur">
- <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>Scripts et messages du public</h2><p>Un espace partagé pour cette édition, sans quitter le conducteur.</p></div><button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le mini-prompteur ↗"}</button></header>
- <div className={css.grid}><section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
+ <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
+ <div className={view==="both"?css.grid:"space-y-3"}>{view!=="public"&&<section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
  {active&&<p className={css.live}>● À l’antenne · {heading(active)}</p>}
  <div className={css.scriptList}>{sorted.length?sorted.map(s=><button className={css.scriptRow} key={s.id} onClick={()=>choose(s.id)}><span><small>{s.block_title||"Séquence"}{s.live_state==="antenne"?" · EN DIRECT":""}</small><b>{heading(s)}</b></span><span>{s.script.trim()?"Lire ↗":"Non rédigé"}</span></button>):<p>Aucune séquence dans ce conducteur.</p>}</div>
- </section><section className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length}</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>
+ </section>}{view!=="prompter"&&<section className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length}</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>
  <input className={css.search} aria-label="Rechercher dans les messages" placeholder="Rechercher un nom ou un message" value={query} onChange={e=>setQuery(e.target.value)}/>
  {error&&<p role="alert" className={css.error}>{error}</p>}
  {!loading&&!error&&!filtered.length&&<p className={css.empty}>{messages.length?"Aucun résultat.":"Aucun message associé à cette édition."}</p>}
  <div className={css.messageList}>{filtered.map(m=><article key={m.id} className={css.message}><div><b>{m.name||"Anonyme"}</b><small>{date(m.created_at)}</small></div>{m.recipient&&<small>Destinataire : {m.recipient}</small>}<p>{m.body}</p><button onClick={()=>showMessage(m)}>Lire au prompteur ↗</button></article>)}</div>
- </section></div>
+ </section>}</div>
  {mounted&&minimized&&createPortal(<div className={css.dock}><button onClick={show}>↗ Restaurer le prompteur</button><button aria-label="Fermer le prompteur réduit" onClick={close}>×</button></div>,document.body)}
  {mounted&&open&&createPortal(<section className={css.floating} role="region" aria-label="Mini-prompteur flottant" style={{left:rect.x,top:rect.y,width:rect.w,height:rect.h}}>
  <header className={css.floatHead}><button className={css.grip} title="Déplacer le prompteur" aria-label="Déplacer le prompteur avec les flèches du clavier" onPointerDown={e=>start(e,"move")} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={e=>{const delta:Record<string,[number,number]>={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,-20],ArrowDown:[0,20]};const d=delta[e.key];if(d&&!maximized){e.preventDefault();setRect(r=>bounds({...r,x:r.x+d[0],y:r.y+d[1]}))}}}>⠿</button><div><small>TV+ AOS · PROMPTEUR</small><b>{source}</b></div><button aria-label={maximized?"Restaurer la taille":"Agrandir"} onClick={enlarge}>{maximized?"↙":"⛶"}</button><button aria-label="Réduire le prompteur" onClick={minimize}>—</button><button aria-label="Fermer le prompteur" onClick={close}>×</button></header>
