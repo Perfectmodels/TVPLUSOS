@@ -15,7 +15,7 @@ const heading=(s:Sequence)=>cleanTitle(s.title,s.subject_type);
 const bounds=(r:PromptRect)=>fitPrompt(r,window.innerWidth,window.innerHeight);
 const initialRect=()=>bounds({x:window.innerWidth-540,y:window.innerHeight-440,w:520,h:410});
 type Gesture={kind:"move"|"resize";x:number;y:number;rect:PromptRect;pointer:number};
-export function PresenterDesk({conductorId,sequences,view="both"}:{conductorId:string;sequences:Sequence[];view?:"both"|"public"|"prompter"}){
+export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{conductorId:string;sequences:Sequence[];view?:"both"|"public"|"prompter"|"console";focusedId?:string}){
  const [messages,setMessages]=useState<Message[]>([]),[loading,setLoading]=useState(false),[error,setError]=useState(""),[query,setQuery]=useState("");
  const [open,setOpen]=useState(false),[minimized,setMinimized]=useState(false),[mounted,setMounted]=useState(false),[rect,setRect]=useState<PromptRect>({x:8,y:8,w:520,h:410}),[maximized,setMaximized]=useState(false);
  const [follow,setFollow]=useState(true),[picked,setPicked]=useState(""),[message,setMessage]=useState<Message|null>(null);
@@ -51,9 +51,9 @@ export function PresenterDesk({conductorId,sequences,view="both"}:{conductorId:s
  function choose(id:string){setPicked(id);setFollow(false);setMessage(null);show()}
  function showMessage(m:Message){setMessage(m);setFollow(false);show()}
  const filtered=messages.filter(m=>[m.name,m.recipient,m.body].join(" ").toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr")));
- return <section className={css.desk} aria-label="Espace présentateur">
- <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
- <div className={view==="both"?css.grid:"space-y-3"}>{view!=="public"&&<section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
+ return <section className={css.desk+(view==="console"?" "+css.consoleDesk:"")} aria-label="Espace présentateur">
+ <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="console"?"Prompteur flottant":view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="console"?"Déplaçable et redimensionnable":view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);if(view==="console"&&!active&&focusedId){setPicked(focusedId);setFollow(false)}else setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
+ <div className={view==="both"?css.grid:"space-y-3"}>{view!=="public"&&view!=="console"&&<section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
  {active&&<p className={css.live}>● À l’antenne · {heading(active)}</p>}
  <div className={css.scriptList}>{sorted.length?sorted.map(s=><button className={css.scriptRow} key={s.id} onClick={()=>choose(s.id)}><span><small>{s.block_title||"Séquence"}{s.live_state==="antenne"?" · EN DIRECT":""}</small><b>{heading(s)}</b></span><span>{s.script.trim()?"Lire ↗":"Non rédigé"}</span></button>):<p>Aucune séquence dans ce conducteur.</p>}</div>
  </section>}{view!=="prompter"&&<section className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length}</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>

@@ -235,7 +235,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [aiOpen,setAiOpen]=useState(false);
-  const [studioTab,setStudioTab]=useState<"conducteur"|"textes"|"public"|"direct">("conducteur");
+  const [focusedSequence,setFocusedSequence]=useState("");
   const initialForm=useRef("");
   async function dismissForm(){if(saving)return;if(initialForm.current!==JSON.stringify(form)&&!await confirmAction("Abandonner les modifications de cette séquence ?"))return;setFormOpen(false);}
 
@@ -518,6 +518,8 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
     [subjects],
   );
 
+  const studioOrdered=useMemo(()=>[...subjects].sort((a,b)=>a.position-b.position),[subjects]);
+  const focused=studioOrdered.find(s=>s.id===focusedSequence)??studioOrdered.find(s=>s.live_state==="antenne")??studioOrdered.find(s=>sequenceFields(readKind(s.title,s.subject_type)).scriptLabel)??studioOrdered[0];
   const title =
     mode === "writing"
       ? "Studio de rédaction"
@@ -550,7 +552,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
         }
       />}
 
-      <div className="space-y-6 p-5 md:p-8">
+      <div className={studioId?"space-y-3 p-3 md:p-4":"space-y-6 p-5 md:p-8"}>
         {(error || notice) && (
           <div
             role={error ? "alert" : "status"}
@@ -564,7 +566,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
           </div>
         )}
 
-        <section className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">
+        <section className={studioId?"hidden":"grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4"}>
           {!studioId&&<div className="flex flex-col gap-3 rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:flex-row sm:items-end">
             <label className="min-w-0 flex-1 space-y-1.5 text-sm font-semibold text-slate-700">
               Conducteur · Nom + date
@@ -687,20 +689,28 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
         )}
 
         
-        {studioId&&mode==="writing"&&selectedConductor&&<>
-          <nav aria-label="Espaces du conducteur" className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-2 sm:grid-cols-4">
-            {([{id:"conducteur",label:"Conducteur"},{id:"textes",label:"Textes présentateur"},{id:"public",label:"Interactivité"},{id:"direct",label:"Direct et prompteur"}] as const).map(tab=><button type="button" key={tab.id} aria-pressed={studioTab===tab.id} onClick={()=>setStudioTab(tab.id)} className={"min-h-12 rounded-lg px-3 py-3 text-sm font-bold "+(studioTab===tab.id?"bg-blue-700 text-white":"bg-slate-50 text-navy hover:bg-blue-50")}>{tab.label}</button>)}
-          </nav>
-          <div hidden={studioTab!=="conducteur"} className="space-y-4">
-            <EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={canEdit} studio busy={saving} change={changeEdition}/>
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-white p-4"><div className="mr-auto"><h2 className="font-bold text-navy">Préparer le conducteur</h2><p className="text-sm text-slate-600">{subjects.length} séquence(s) · {formatTime(totalDuration)} programmées</p></div>{canEdit&&<button type="button" className="rounded-lg bg-blue-700 px-4 py-3 font-bold text-white disabled:opacity-50" disabled={saving||loading||subjects.some(s=>s.live_state==="antenne")||["clos","archive"].includes(selectedConductor.workflow_state)} onClick={()=>openNewSubject()}>Ajouter une séquence</button>}{canEdit&&<button type="button" className="aos-chip" disabled={!canGenerate} onClick={()=>setAiOpen(true)}>{subjects.length?"Créer une variante IA":"Générer le conducteur avec l’IA"}</button>}<details><summary className="cursor-pointer text-sm font-semibold text-navy">Autres actions</summary><div className="mt-2 flex flex-wrap gap-2"><EditionTools key={studioId} id={studioId} canManage={canEdit} showPolls={false}/></div></details></div>
-            <StudioRundown subjects={subjects} clock={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.slice(0,5)||""} canEdit={canEdit&&!["clos","archive"].includes(selectedConductor.workflow_state)&&!subjects.some(s=>s.live_state==="antenne")} saving={saving} onEdit={openEditSubject} onNew={openNewSubject} onArchive={setSubjectToArchive} onMove={moveSubject}/>
+        {studioId&&mode==="writing"&&selectedConductor&&<section className={studioCss.console} aria-label="Console de l’émission">
+          <div className={studioCss.consoleBar}>
+            <div><p className={studioCss.kicker}>Studio de préparation</p><h2>{selectedConductor.presenter_name||"Présentation à préciser"}</h2><p>{subjects.length} séquences · {formatTime(totalDuration)} programmées</p></div>
+            <div className={studioCss.consoleActions}>
+              {canEdit&&<button type="button" className={studioCss.primary} disabled={saving||loading||subjects.some(s=>s.live_state==="antenne")||["clos","archive"].includes(selectedConductor.workflow_state)} onClick={()=>openNewSubject()}>+ Ajouter une séquence</button>}
+              {canEdit&&<button type="button" className={studioCss.secondary} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>{subjects.length?"Variante IA":"Générer le conducteur IA"}</button>}
+              <details className={studioCss.consoleMenu}><summary>Autres actions</summary><div><EditionTools key={studioId} id={studioId} canManage={canEdit} showPolls={false}/></div></details>
+              <details className={studioCss.consoleMenu}><summary>Édition</summary><div><EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={canEdit} studio busy={saving} change={changeEdition}/></div></details>
+            </div>
           </div>
-          <div hidden={studioTab!=="textes"}><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject}/></div>
-          <div hidden={studioTab!=="public"} className="space-y-3"><section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold text-navy">Participation du public</h2><p className="mt-1 text-sm text-slate-600">Recevez les réactions des téléspectateurs et préparez les sondages de cette émission.</p>{canEdit&&<div className="mt-3 flex flex-wrap gap-3"><EditionQR key={studioId} id={studioId}/><EditionPolls id={studioId}/></div>}</section></div>
-          <div hidden={studioTab!=="direct"} className="space-y-3"><section className="rounded-xl border bg-white p-4"><h2 className="text-xl font-bold text-navy">Diffusion de l’émission</h2><p className="mt-1 text-sm text-slate-600">Lancez l’émission depuis le bouton rouge en haut. Pour suivre les séquences et leur chronomètre, ouvrez la régie.</p><div className="mt-3 flex flex-wrap gap-2"><Link className="aos-chip" href={"/production/regie?edition="+encodeURIComponent(selectedId)}>Ouvrir la régie</Link></div></section>{subjects.length>0&&<SequenceTrack key={selectedId} subjects={subjects} start={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.slice(0,5)||""} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)}/>}</div>
-          <div hidden={studioTab!=="public"&&studioTab!=="direct"}><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)} view={studioTab==="public"?"public":"prompter"}/></div>
-        </>}
+          <div className={studioCss.consoleGrid}>
+            <div className={studioCss.consoleRundown}>
+              <StudioRundown subjects={subjects} clock={selectedConductor.planned_start?.slice(0,5)||selectedConductor.name.split(" · ")[1]?.slice(0,5)||""} canEdit={canEdit&&!["clos","archive"].includes(selectedConductor.workflow_state)&&!subjects.some(s=>s.live_state==="antenne")} saving={saving} onEdit={openEditSubject} onNew={openNewSubject} onArchive={setSubjectToArchive} onMove={moveSubject} focusedId={focused?.id} onFocus={setFocusedSequence}/>
+            </div>
+            <div className={studioCss.consoleScripts} id="console-textes"><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["clos","archive"].includes(selectedConductor.workflow_state)} onPatch={patchSubject} focusedId={focused?.id} onFocus={setFocusedSequence}/></div>
+            <aside className={studioCss.consoleSide}>
+              <StudioLiveSummary subjects={studioOrdered} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} conductorId={selectedId}/>
+              <section className={studioCss.audienceControls}><h2>Interactivité</h2><p>Participation du public à cette édition</p>{canEdit&&<div><EditionQR key={studioId} id={studioId}/><EditionPolls id={studioId}/></div>}</section>
+              <PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)} view="console" focusedId={focused?.id}/>
+            </aside>
+          </div>
+        </section>}
         {mode === "writing" && !studioId && (
           <details className="rounded-xl border border-slate-200 bg-white"><summary className="cursor-pointer p-4 font-semibold text-navy">Suivi de production (options avancées)</summary><WritingTable
             clock={selectedConductor?.name.split(" · ")[1]?.slice(0,5)??""}
@@ -752,20 +762,49 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
   );
 }
 
-function StudioRundown({subjects,clock,canEdit,saving,onEdit,onNew,onArchive,onMove}:{subjects:Subject[];clock:string;canEdit:boolean;saving:boolean;onEdit:(s:Subject)=>void;onNew:(s?:Subject)=>void;onArchive:(s:Subject)=>void;onMove:(s:Subject,d:-1|1)=>void}){
-  const ordered=[...subjects].sort((a,b)=>a.position-b.position);
-  const groups:{key:string;title:string;rows:Subject[]}[]=[];
-  for(const s of ordered){const key=s.block_id??"general";const last=groups[groups.length-1];if(last?.key===key)last.rows.push(s);else groups.push({key,title:s.block_title||"Déroulé général",rows:[s]});}
-  const [selected,setSelected]=useState<string|null>(null);
-  const group=groups.find(g=>g.key===selected)??groups[0];
-  let offset=0;const slots=new Map(ordered.map(s=>{const time=at(clock,offset);offset+=s.duration_seconds;return [s.id,time] as const}));
-  return <section className={studioCss.editor}>
-    <aside className={studioCss.blocks}><p className={studioCss.kicker}>PLAN DE L’ÉDITION</p><h2>Thématiques</h2>{groups.map((g,i)=><button type="button" key={g.key+"-"+i} aria-pressed={group===g} onClick={()=>setSelected(g.key)}><span>{String(i+1).padStart(2,"0")}</span><div><b>{g.title}</b><small>{g.rows.length} séquence(s) · {formatTime(g.rows.reduce((n,s)=>n+s.duration_seconds,0))}</small></div></button>)}{canEdit&&<button type="button" onClick={()=>onNew()}>+ Ajouter une séquence</button>}</aside>
-    <div className={studioCss.editorContent}><div className={studioCss.toolbar}><div><p className={studioCss.kicker}>RÉDACTION DU CONDUCTEUR</p><h2>{group?.title??"Préparer l’édition"}</h2></div>{canEdit&&<button className={studioCss.primary} onClick={()=>onNew(group?.rows[0])}>+ Séquence</button>}</div>
-    {!group&&<p className="py-10 text-center text-slate-500">Ajoutez votre première séquence au conducteur.</p>}
-    {group?.rows.map(s=>{const i=ordered.findIndex(x=>x.id===s.id);return <article key={s.id} className={studioCss.editorRow}><div className={studioCss.editorTime}>{slots.get(s.id)}<small>{formatTime(s.duration_seconds)}</small></div><div><small>{readKind(s.title,s.subject_type)} · {s.live_state==="antenne"?"En direct":s.live_state==="termine"?"Diffusée":s.live_state==="saute"?"Sautée":"Enregistrée"}</small><h3>{cleanTitle(s.title,s.subject_type)}</h3>{[s.jri_name,s.camera_source,...s.guest_names].some(Boolean)&&<p>{[s.jri_name,s.camera_source,...s.guest_names].filter(Boolean).join(" · ")}</p>}{s.angle&&<p className="whitespace-pre-wrap text-sm">{s.angle}</p>}{s.studio_notes&&<details><summary>Consignes régie</summary><p className="whitespace-pre-wrap">{s.studio_notes}</p></details>}</div>{canEdit&&<div className={studioCss.editorActions}><button disabled={saving||i===0} onClick={()=>onMove(s,-1)} aria-label="Monter la séquence">↑</button><button disabled={saving||i===ordered.length-1} onClick={()=>onMove(s,1)} aria-label="Descendre la séquence">↓</button><button onClick={()=>onEdit(s)}>Modifier</button><button disabled={saving} onClick={()=>onArchive(s)}>Archiver</button></div>}</article>})}
-    </div>
-  </section>;
+function StudioRundown({subjects,clock,canEdit,saving,onEdit,onNew,onArchive,onMove,focusedId,onFocus}:{subjects:Subject[];clock:string;canEdit:boolean;saving:boolean;onEdit:(s:Subject)=>void;onNew:(s?:Subject)=>void;onArchive:(s:Subject)=>void;onMove:(s:Subject,d:-1|1)=>void;focusedId?:string;onFocus:(id:string)=>void}){
+ const ordered=[...subjects].sort((a,b)=>a.position-b.position);
+ let offset=0;
+ return <section className={studioCss.consoleList} aria-label="Conducteur">
+  <header><div><p className={studioCss.kicker}>Plan de l’édition</p><h2>Conducteur</h2></div><span>{ordered.length} séq.</span></header>
+  <p className={studioCss.panelHint}>Cliquez sur une séquence pour écrire son texte au centre.</p>
+  <div className={studioCss.sequenceList}>
+   {!ordered.length&&<p className={studioCss.panelHint}>Ajoutez votre première séquence.</p>}
+   {ordered.map((s,i)=>{const time=at(clock,offset);offset+=s.duration_seconds;const kind=readKind(s.title,s.subject_type);const selected=s.id===focusedId;const group=s.block_title||"Déroulé général";const newGroup=i===0||group!==(ordered[i-1].block_title||"Déroulé général");return <div key={s.id} className={studioCss.listItem}>
+    {newGroup&&<h3 className={studioCss.groupLabel}>{group}</h3>}
+    <article className={studioCss.consoleSequence} data-selected={selected} data-live={s.live_state==="antenne"}>
+     <button type="button" className={studioCss.sequenceSelect} aria-pressed={selected} onClick={()=>onFocus(s.id)}>
+      <span className={studioCss.sequenceMeta}><span>{String(i+1).padStart(2,"0")} · {kind}</span><span>{time} · {formatTime(s.duration_seconds)}</span></span>
+      <strong>{cleanTitle(s.title,s.subject_type)}</strong>
+      <span className={studioCss.sequenceMeta}><span>{s.live_state==="antenne"?"En direct":s.live_state==="termine"?"Diffusée":s.live_state==="saute"?"Sautée":"Programmée"}</span>{sequenceFields(kind).scriptLabel&&<span>{s.script.trim()?"Texte prêt":"Texte à écrire"}</span>}</span>
+     </button>
+     {selected&&<div className={studioCss.selectedDetails}>{s.angle&&<p>{s.angle}</p>}{[s.jri_name,s.camera_source,...s.guest_names].some(Boolean)&&<p>{[s.jri_name,s.camera_source,...s.guest_names].filter(Boolean).join(" · ")}</p>}{s.studio_notes&&<details><summary>Consignes régie</summary><p>{s.studio_notes}</p></details>}
+      {canEdit&&<div className={studioCss.editorActions}><button type="button" disabled={saving||i===0} onClick={()=>onMove(s,-1)} aria-label="Monter la séquence">↑</button><button type="button" disabled={saving||i===ordered.length-1} onClick={()=>onMove(s,1)} aria-label="Descendre la séquence">↓</button><button type="button" disabled={saving} onClick={()=>onEdit(s)}>Modifier</button><button type="button" disabled={saving} onClick={()=>onArchive(s)}>Archiver</button></div>}
+     </div>}
+    </article></div>})}
+  </div>
+  {canEdit&&<button type="button" className={studioCss.secondary} disabled={saving} onClick={()=>onNew()}>+ Ajouter une séquence</button>}
+ </section>;
+}
+
+function StudioLiveSummary({subjects,target,conductorId}:{subjects:Subject[];target:number|null;conductorId:string}){
+ const active=subjects.find(s=>s.live_state==="antenne"),next=subjects.find(s=>s.live_state==="en_attente"||s.live_state==="pret");
+ const done=subjects.filter(s=>s.live_state==="termine"||s.live_state==="saute").length;
+ const total=subjects.reduce((n,s)=>n+s.duration_seconds,0);
+ const [now,setNow]=useState(()=>Date.now());
+ useEffect(()=>{if(!active?.id)return;setNow(Date.now());const timer=window.setInterval(()=>setNow(Date.now()),1000);return()=>window.clearInterval(timer)},[active?.id]);
+ const elapsed=active?.actual_started_at?Math.max(0,Math.floor((now-Date.parse(active.actual_started_at))/1000)):0;
+ const remaining=active?active.duration_seconds-elapsed:0;
+ const time=(n:number)=>[Math.floor(Math.abs(n)/3600),Math.floor(Math.abs(n)/60)%60,Math.abs(n)%60].map(x=>String(x).padStart(2,"0")).join(":");
+ return <section className={studioCss.consoleLive}>
+  <header><h2>Direct et prompteur</h2><span data-live={!!active}>{active?"En direct":"Hors antenne"}</span></header>
+  <p className={studioCss.kicker}>{active?"Temps restant":"Durée programmée"}</p><strong className={studioCss.liveNumber} data-overrun={remaining<0}>{active?(remaining<0?"+":"")+time(remaining):time(total)}</strong>
+  {active&&<p className={studioCss.liveTitle}>{cleanTitle(active.title,active.subject_type)}</p>}
+  <progress aria-label="Séquences traitées" max={Math.max(1,subjects.length)} value={done}/>
+  <p>{done}/{subjects.length} séquences traitées {target!=null&&total!==target?" · "+(total>target?"Dépassement ":"Reste ")+time(total-target):""}</p>
+  {next&&<div className={studioCss.nextSequence}><small>À suivre</small><b>{cleanTitle(next.title,next.subject_type)}</b></div>}
+  <Link className={studioCss.regieLink} href={"/production/regie?edition="+encodeURIComponent(conductorId)}>Ouvrir la régie ↗</Link>
+ </section>;
 }
 
 function WritingTable({
@@ -1133,7 +1172,7 @@ function LiveControls({
   );
 }
 
-function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch}:{conductorId:string;subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>}){
+function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch,focusedId,onFocus}:{conductorId:string;subjects:Subject[];loading:boolean;saving:boolean;canWrite:boolean;onPatch:(id:string,changes:Record<string,unknown>)=>Promise<Subject|null>;focusedId?:string;onFocus?:(id:string)=>void}){
  const ordered=useMemo(()=>[...subjects].sort((a,b)=>a.position-b.position),[subjects]);
  type Draft={script:string;notes:string;baseScript:string;baseNotes:string};
  const [drafts,setDrafts]=useState<Record<string,Draft>>({});
@@ -1147,6 +1186,10 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch}:{
  const hasConflict=(s:Subject,d:Draft)=>(d.script!==d.baseScript&&s.script!==d.baseScript)||(d.notes!==d.baseNotes&&s.studio_notes!==d.baseNotes);
  const unsaved=Object.values(drafts).filter(isDirty).length;
  const missing=ordered.filter(s=>eligible(s)&&!getDraft(s).script.trim()&&!s.script.trim());
+ const focused=ordered.find(s=>s.id===focusedId);
+ const activeIndex=ordered.findIndex(s=>s.id===focusedId);
+ const compact=!!onFocus;
+ const allScripts=ordered.filter(s=>sequenceFields(readKind(s.title,s.subject_type)).scriptLabel||s.script.trim());
  async function generateScripts(targets:Subject[],replaceExisting=false){
   if(!canWrite||saving||pending.current||!targets.length)return;
   if(replaceExisting&&targets.some(s=>getDraft(s).script.trim())&&!await confirmAction("Remplacer le texte affiché par une proposition IA ? Le texte enregistré restera intact tant que vous ne l’enregistrez pas."))return;
@@ -1186,8 +1229,8 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch}:{
   }catch(e){setMessages(old=>({...old,[s.id]:{error:true,text:e instanceof Error?e.message:"Enregistrement impossible."}}));}
   finally{pending.current=false;setBusy(null);}
  }
- return <section id="textes-presentateur" className="scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6">
-  <header className="mb-4"><h2 className="text-2xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">{canWrite?"Écrivez ou collez vos textes directement sous chaque séquence, puis cliquez sur Enregistrer.":"Consultez les textes de chaque séquence."}</p></header>
+ return <section id="textes-presentateur" className={compact?studioCss.scriptPanel:"scroll-mt-6 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6"}>
+  <header className="mb-3"><h2 className="text-xl font-bold text-navy">Textes du présentateur</h2><p className="mt-1 text-sm text-slate-600">{compact?allScripts.filter(s=>s.script.trim()).length+" / "+allScripts.length+" textes enregistrés":canWrite?"Écrivez ou collez vos textes puis enregistrez.":"Consultez les textes de chaque séquence."}</p></header>
   {canWrite&&ordered.some(eligible)&&<section className="mb-4 space-y-3 rounded-xl border border-blue-200 bg-blue-50 p-4">
    <div><h3 className="text-lg font-bold text-navy">Assistant IA · Textes présentateur</h3><p className="text-sm text-slate-700">L’assistant utilise les thèmes, les séquences, les angles et les durées de votre conducteur.</p></div>
    <details><summary className="cursor-pointer text-sm font-semibold">Ajouter des informations vérifiées (facultatif)</summary><textarea aria-label="Informations vérifiées pour l’assistant IA" className="mt-2 w-full rounded-lg border bg-white p-3" rows={3} maxLength={3000} disabled={aiBusy||busy!==null||saving} value={context} onChange={e=>setContext(e.target.value)} placeholder="Collez les faits, les chiffres confirmés ou les précisions éditoriales ici…"/></details>
@@ -1196,14 +1239,17 @@ function PresenterBoard({conductorId,subjects,loading,saving,canWrite,onPatch}:{
    {aiStatus&&<p role="status" className="text-sm font-semibold text-blue-900">{aiStatus}</p>}{aiError&&<p role="alert" className="text-sm font-semibold text-red-700">{aiError}</p>}
   </section>}
   {unsaved>0&&<p role="status" className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{unsaved} séquence(s) avec des modifications non enregistrées.</p>}
+  {compact&&focused&&<div className={studioCss.scriptNav}><button type="button" disabled={activeIndex<=0} aria-label="Séquence précédente" onClick={()=>onFocus?.(ordered[activeIndex-1].id)}>←</button><label><span>Séquence sélectionnée</span><select value={focused.id} onChange={e=>onFocus?.(e.target.value)}>{ordered.map((s,i)=><option key={s.id} value={s.id}>{i+1}. {cleanTitle(s.title,s.subject_type)}{drafts[s.id]&&isDirty(drafts[s.id])?" · non enregistré":""}</option>)}</select></label><button type="button" disabled={activeIndex<0||activeIndex>=ordered.length-1} aria-label="Séquence suivante" onClick={()=>onFocus?.(ordered[activeIndex+1].id)}>→</button></div>}
+  {compact&&focused&&!sequenceFields(readKind(focused.title,focused.subject_type)).scriptLabel&&!focused.script.trim()&&<p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Cette séquence ne nécessite pas de texte présentateur. Sélectionnez une autre séquence pour rédiger.</p>}
   {!ordered.length?<p className="rounded-lg bg-slate-50 p-5 text-sm">{loading?"Chargement…":"Aucune séquence dans ce conducteur."}</p>:<div className="space-y-4">
    {ordered.map((s,i)=>{
+    if(compact&&s.id!==focusedId)return null;
     if(!sequenceFields(readKind(s.title,s.subject_type)).scriptLabel&&!s.script.trim())return null;
     const d=getDraft(s),dirty=isDirty(d),changed=hasConflict(s,d),locked=busy!==null||saving||aiBusy;
     const message=messages[s.id];
     return <article key={s.id} className="rounded-xl border border-slate-200 p-4">
      <div className="mb-3 flex flex-wrap items-start justify-between gap-2"><div><p className="text-xs font-semibold text-slate-500">Séquence {i+1} · {readKind(s.title,s.subject_type)} · {formatTime(s.duration_seconds)}</p><h3 className="mt-1 text-lg font-bold text-navy">{cleanTitle(s.title,s.subject_type)}</h3></div><span className="text-sm font-semibold text-slate-600">{dirty?"À enregistrer":s.script.trim()?"Texte enregistré":"Aucun texte"}</span></div>
-     <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
+     <label className="block text-sm font-semibold text-navy">Texte à lire à l’antenne<textarea className="mt-2 w-full resize-y rounded-xl border border-slate-300 bg-white p-3 text-base font-normal leading-7 text-slate-900" rows={compact?10:4} maxLength={12000} readOnly={!canWrite||locked} value={d.script} onChange={e=>update(s,{script:e.target.value})} placeholder="Écrivez ou collez le texte ici…"/></label>
      <details className="mt-2 text-sm"><summary className="cursor-pointer font-semibold text-slate-600">Consignes de régie (facultatif)</summary><textarea aria-label={"Consignes de régie, séquence "+(i+1)} className="mt-2 w-full rounded-lg border p-3" rows={3} maxLength={4000} value={d.notes} readOnly={!canWrite||locked} onChange={e=>update(s,{notes:e.target.value})}/></details>
      {changed&&<div role="alert" className="mt-2 rounded-lg bg-amber-50 p-3 text-sm"><p>Un autre collaborateur a modifié ce texte. Votre saisie est conservée.</p><details><summary>Voir la version enregistrée</summary><p className="whitespace-pre-wrap">{s.script}</p><p className="whitespace-pre-wrap">{s.studio_notes}</p></details><button type="button" className="underline" disabled={locked} onClick={async()=>{if(await confirmAction("Remplacer votre saisie par la version enregistrée ?"))setDrafts(old=>{const copy={...old};delete copy[s.id];return copy;})}}>Reprendre la version enregistrée</button></div>}
      <div className="mt-3 flex flex-wrap items-center gap-3">{canWrite&&eligible(s)&&<button type="button" disabled={locked||changed} className="rounded-lg border border-blue-400 bg-blue-50 px-4 py-3 font-bold text-blue-800 disabled:opacity-50" onClick={()=>void generateScripts([s],true)}>{d.script.trim()?"Réécrire avec l’IA":"Générer avec l’IA"}</button>}{canWrite&&<button type="button" disabled={locked||!dirty||changed} className="rounded-lg bg-blue-700 px-5 py-3 font-bold text-white disabled:opacity-50" onClick={()=>void save(s)}>{busy===s.id?"Enregistrement…":"Enregistrer le texte"}</button>}{message&&<p role={message.error?"alert":"status"} className={"text-sm font-semibold "+(message.error?"text-red-700":"text-green-800")}>{message.text}</p>}</div>
