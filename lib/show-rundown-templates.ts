@@ -11,7 +11,7 @@ const pause=(n:number,seconds:number)=>block("Transition "+n,["Publicité","Paus
 const subject=(n:number,seconds=120):Row=>["Reportage","Reportage "+n+" — titre à préciser",seconds];
 const journal=(n:number):Block=>block("Actualité et reportages",...Array.from({length:n},(_,i)=>subject(i+1,180)));
 const debate=(name:string,mins:number):ShowTemplate=>({label:name,source:"Proposition éditoriale à valider",historical:false,minutes:mins,themeCount:1,blocks:[open(5),block("Thématique 1",["Lancement","Présentation — {{1}}",120],["Reportage","Éléments de contexte — {{1}}",240],["Interview","Entretien — {{1}}",600],["Débat","Discussion et analyse — {{1}}",(mins-5-5)*60-120-240-600]),close(5)]});
-const magazine=(name:string,mins:number):ShowTemplate=>({label:name,source:"Proposition éditoriale à valider",historical:false,minutes:mins,themeCount:1,blocks:[open(5),block("Thématique 1",["Reportage","Immersion — {{1}}",300],["Interview","Entretien — {{1}}",(mins-20)*60],["Chronique","Éclairage complémentaire — {{1}}",300],["Plateau","Réactions et perspectives — {{1}}",300]),close(5)]});
+const magazine=(name:string,mins:number):ShowTemplate=>({label:name,source:"Proposition éditoriale à valider",historical:false,minutes:mins,themeCount:1,blocks:[open(5),block("Thématique 1",["Reportage","Immersion — {{1}}",300],["Interview","Entretien — {{1}}",(mins-25)*60],["Chronique","Éclairage complémentaire — {{1}}",300],["Plateau","Réactions et perspectives — {{1}}",300]),close(5)]});
 const le1245:Block[]=[block("Ouverture",["Générique","Générique",15],["Ouverture","Salutations des deux présentateurs",20],["Titres","Titres du journal",25]),...Array.from({length:4},(_,i)=>block("Actualité · sujets "+(i*5+1)+" à "+(i*5+5),...Array.from({length:5},(_,j)=>{const n=i*5+j+1;return [["Lancement","Lancement du sujet "+n+" · voix "+(n%2?1:2),10] as Row,subject(n)]}).flat())),block("Clôture",["Conclusion","Conclusion à deux voix",25],["Générique","Générique de fin",15])];
 const templates:Record<string,ShowTemplate>={
  "mid-info":{label:"Trois dossiers et retours terrain",source:"Mid’Info du 9 décembre et conducteurs des 2, 7, 8 et 16 décembre 2026 ; minutage normalisé",historical:true,minutes:180,themeCount:3,blocks:[open(10),dossier(1,50),pause(1,300),dossier(2,50),pause(2,300),dossier(3,50),close(10)]},
@@ -45,10 +45,14 @@ function fit(weights:number[],target:number):number[]{
  for(let i=0;i<missing;i++)result[order[i].i]++;
  return result;
 }
-export function buildShowTemplate(model:ShowTemplate,minutes:number,themes:readonly string[]=[]):Line[]{
+export function buildShowTemplate(model:ShowTemplate,minutes:number,themes:readonly string[]=[],reportTitles:readonly string[]=[]):Line[]{
  const target=minutes*60;
  const rows=model.blocks.flatMap((b,i)=>b.rows.map(([kind,title,seconds])=>({...line(kind),title:title.replace(/\{\{(\d+)\}\}/g,(_,n)=>themes[Number(n)-1]?.trim().slice(0,100)||"Thématique "+n+" à préciser"),seconds,blockId:"model-"+(i+1),blockTitle:b.title.replace(/^Thématique (\d+)$/,(_,n)=>themes[Number(n)-1]?.trim().slice(0,100)||"Thématique "+n)})));
  // A 12’45 at its regular length retains the precise 10-second launches and 2-minute reports.
  const durations=fit(rows.map(r=>r.seconds),target);
- return rows.map((r,i)=>({...r,seconds:durations[i]}));
+ return rows.map((r,i)=>{
+  const numbered=r.title.match(/^Reportage (\d+) — titre à préciser$/)||r.title.match(/^Lancement du sujet (\d+) · voix [12]$/);
+  const title=numbered?reportTitles[Number(numbered[1])-1]?.trim().slice(0,110):undefined;
+  return {...r,title:title?(r.kind==="Lancement"?"Lancement — "+title+" · voix "+(Number(numbered![1])%2?1:2):title):r.title,seconds:durations[i]};
+ });
 }

@@ -12,6 +12,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     { key: "overview", label: "Vue générale", items: [
       { href: "/dashboard", label: "Tableau de bord" },
       { href: "/administration/actions", label: "Centre d’actions", adminOnly: true },
+      { href: "/administration/centre-de-controle", label: "Centre de contrôle", adminOnly: true },
       { href: "/administration/activite", label: "Activités récentes", adminOnly: true },
       { href: "/administration/notifications", label: "Notifications", adminOnly: true },
     ] },
@@ -93,7 +94,7 @@ export function getDeskNavigationSections(appRole:AppRole|null,roles:RoleKey[],d
  if(["directeur_information","redacteur_en_chef","chef_edition"].includes(scope)){
   for(const p of ["/veille","/redaction/suivi","/redaction?tab=conferences","/redaction?tab=decisions","/redaction?tab=missions","/redaction/repertoire","/production/edition","/production/conducteurs","/production/emissions","/rapports","/rapports/journalistes","/production/regie","/production/presentateur","/production/public","/production/invites","/numerique","/cms","/archives"])paths.add(p);
  }
- paths.add("/dashboard");paths.add("/roles/"+scope);
+ paths.add("/roles/"+scope);
  const sections=getNavigationSections(viewRole,[scope],denied).map(s=>({...s,items:s.items.filter(i=>paths.has(i.href))})).filter(s=>s.items.length);
  const stations:NavigationItem[]=(["accueil","maquillage","plateau"] as GuestStation[]).filter(st=>paths.has("/production/scanner/"+st)&&canAccessGuestStation(viewRole,[scope],st,denied)).map(st=>({href:"/production/scanner/"+st,label:"Scanner · "+st,station:st}));
  if(stations.length)sections.push({key:"poste",label:"Poste de contrôle",items:stations});

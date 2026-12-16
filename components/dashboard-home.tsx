@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useState} from "react";
+import {useRouter} from "next/navigation";
 import {AdminOverview} from "@/components/admin-overview";
 import {RoleDashboard} from "@/components/role-dashboard";
 import {CentralIndicators} from "@/components/central-indicators";
@@ -28,6 +29,7 @@ export function DashboardHome(){
  const primary=useTeamStore(s=>s.roleMetier);
  const loaded=useTeamStore(s=>s.loaded);
  const [choice,select]=useState("");
+ const router=useRouter();
  if(!loaded)return <p role="status" className="p-6">Chargement de votre espace de travail…</p>;
  if(!account||account==="en_attente")return <p role="status" className="p-6">Accès au tableau de bord en attente.</p>;
  const admin=account==="admin";
@@ -39,7 +41,7 @@ export function DashboardHome(){
  return <>
  <div className="mx-4 mt-4 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 sm:mx-8">
  <label htmlFor="dashboard-role" className="text-sm font-bold text-navy">Tableau de bord</label>
- <select id="dashboard-role" value={current} onChange={e=>select(e.target.value)} className="min-h-11 min-w-0 max-w-full rounded-lg border px-3 py-2 font-semibold">
+ <select id="dashboard-role" value={current} onChange={e=>{const value=e.target.value;const role=available.find(r=>r.key===value);if(role)router.push("/roles/"+role.key);else select(value)}} className="min-h-11 min-w-0 max-w-full rounded-lg border px-3 py-2 font-semibold">
  {options.map(r=><option key={r.key} value={r.key}>{r.label}</option>)}
  </select>
  {selected&&<Link href={"/roles/"+selected.key} className="ml-auto text-sm font-bold text-blue-700">Lien direct vers cet espace →</Link>}

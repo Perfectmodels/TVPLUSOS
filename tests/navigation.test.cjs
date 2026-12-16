@@ -94,7 +94,7 @@ test("Les opérations qui ne répondent pas expirent explicitement", async () =>
   assert.equal(await withTimeout(Promise.resolve("ok"), 100, "Timeout"), "ok");
 });
 
-test("Le menu expose des pages réelles, y compris le suivi et le répertoire", () => {
+test("Le menu administrateur expose uniquement les outils de gouvernance et des pages réelles", () => {
   const React = require("react"); const { renderToStaticMarkup } = require("react-dom/server");
   const state = { appRole: "admin", roleMetiers: [], userId: "self" };
   const { Sidebar } = load("components/sidebar.tsx", {
@@ -107,13 +107,13 @@ test("Le menu expose des pages réelles, y compris le suivi et le répertoire", 
     "@/components/animated-tv-eye": { AnimatedTvEye: () => null },
   });
   const html = renderToStaticMarkup(React.createElement(Sidebar));
-  assert.ok(html.includes('href="/redaction/suivi"')); assert.ok(html.includes('href="/redaction/repertoire"')); assert.ok(html.includes('href="/rapports"'));
+  assert.ok(!html.includes('href="/redaction/suivi"')); assert.ok(!html.includes('href="/production/conducteurs"')); assert.ok(html.includes('href="/rapports"')); assert.ok(html.includes('href="/administration/centre-de-controle"'));
   for (const [, href] of html.matchAll(/href="([^"#]+)"/g)) {
     const cleanPath = href.split("?")[0];
     const route = cleanPath.startsWith("/production/scanner/") ? "/production/scanner/[station]" : cleanPath.startsWith("/administration/") ? "/administration/[section]" : cleanPath;
     assert.ok(fs.existsSync(path.join(root, "app", route, "page.tsx")), `Page absente : ${href}`);
   }
-  assert.ok(html.indexOf('aria-controls="main-navigation"') < html.indexOf('alt="TV+ Afrique"'));
+  assert.ok(html.indexOf('aria-controls="main-navigation"') < html.indexOf('alt="TV+ AOS"'));
 });
 
 test("Les widgets partagent le canal temps réel jusqu'au dernier démontage", async () => {
