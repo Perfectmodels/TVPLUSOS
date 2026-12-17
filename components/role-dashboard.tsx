@@ -7,6 +7,7 @@ import { canAccessGuestStation, type GuestStation } from "@/lib/production";
 import {getNavigationSections} from "@/lib/navigation";
 import {ROLE_DESKS} from "@/lib/role-desks";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
+import { JriDesk, FieldInbox } from "@/components/jri-desk";
 import { RoleOperationalDashboard } from "@/components/role-operational-dashboard";
 import { MembersTable } from "@/components/members-table";
 import { PageHeader } from "@/components/page-header";
@@ -282,6 +283,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   };
 
   if (appRole !== "admin" && !roleMetiers.includes(config.key)) return null;
+  if (["journaliste","correspondant"].includes(config.key)) return <JriDesk/>;
 
   return (
     <>
@@ -301,6 +303,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
       />
 
       <div className="space-y-5 p-4 sm:p-6">
+        {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&<FieldInbox/>}
         <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={[...links.keys()]} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         <div className="grid items-start gap-5 lg:grid-cols-2">
           <section aria-label="Accès aux outils métier" className="rounded-2xl border border-slate-200 bg-white p-5">

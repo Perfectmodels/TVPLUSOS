@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { ActivityChart } from "@/components/activity-chart";
 import { authenticatedRequest } from "@/lib/api-client";
 import { groupTotal, type ControlGroup, type ControlSnapshot, type ServiceCheck } from "@/lib/admin-control";
+import { ProductivityDesk, FieldInbox } from "@/components/jri-desk";
 import { CONTENT_KINDS, NEWSROOM_STAGES, workDay } from "@/lib/newsroom";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 
@@ -81,6 +82,7 @@ export function AdminControlCenter() {
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Inventaire de la base, toutes dates">
       {([{label:"Conducteurs enregistrés",value:data?.inventory?.editions,href:"/production/conducteurs"},{label:"Séquences enregistrées",value:data?.inventory?.sequences,href:"/production/edition"},{label:"Messages du public",value:data?.inventory?.messages,href:"/production/public"},{label:"Comptes de connexion",value:data?.inventory?.accounts,href:"/collaborateurs"}]).map(m=><Link key={m.label} href={m.href} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{m.label} · Toutes dates</p><strong className="mt-2 block text-3xl text-navy">{m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}
     </section>
+    <ProductivityDesk/><FieldInbox/>
     <div className="desk-middle">
         <section className="desk-actions"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-blue-600">À traiter</p><h2 className="mt-1 text-lg font-bold text-navy">Centre d’actions</h2></div><Link href="/administration/actions" className="text-sm font-semibold text-blue-700">Tout voir →</Link></div>
           {loading ? <p className="mt-5 text-sm text-slate-500">Chargement des priorités…</p> : !data ? <p className="mt-5 text-sm text-slate-500">Les priorités sont indisponibles.</p> : !priorities.length ? <p className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Aucune demande en attente dans les sources disponibles.</p> : <ul className="mt-4 divide-y divide-slate-100">{priorities.map((group) => <li key={group.key}><Link href={`/administration/dossiers?group=${group.key}`} className="flex items-center justify-between gap-3 py-3"><span className="text-sm font-semibold text-slate-700">{group.label}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{group.total}</span></Link></li>)}</ul>}

@@ -11,12 +11,12 @@ const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const record=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==="object"&&!Array.isArray(v);
 const fields="id,title,proposal_angle,proposal_examples,proposed_by,proposed_at,decision_status,decision_at,stage,version";
 type Context={params:{conferenceId:string}};
-type ConferenceContext = {response:NextResponse}|{auth:AdminContext;conference:{id:string;starts_at:string;status:string};manager:boolean};
+type ConferenceContext = {response:NextResponse}|{auth:AdminContext;conference:{id:string;starts_at:string;status:string;conference_type:string};manager:boolean};
 async function context(request:Request,id:string):Promise<ConferenceContext>{
   const auth=await authorizeProduction(request,"editorial",["tasks"]);
   if("response" in auth)return auth;
   if(!uuid.test(id))return {response:fail("Conférence introuvable.",404)};
-  const {data:conference,error}=await auth.client.from("editorial_conferences").select("id,starts_at,status").eq("id",id).is("archived_at",null).maybeSingle();
+  const {data:conference,error}=await auth.client.from("editorial_conferences").select("id,starts_at,status,conference_type").eq("id",id).is("archived_at",null).maybeSingle();
   if(error)return {response:fail(error.message,500)};
   if(!conference)return {response:fail("Conférence introuvable.",404)};
   const manager=canManageEditorial(auth.appRole,auth.roleMetiers);
@@ -31,7 +31,9 @@ export async function GET(request:Request,{params}:Context){
   const c=await context(request,params.conferenceId);
   if("response" in c)return c.response;
   const {auth,manager}=c;
-  let query=auth.client.from("newsroom_items").select(fields).eq("conference_id",params.conferenceId).order("proposed_at").limit(501);
+  let query=auth.client.from("newsroom_items").select(fields).order("proposed_at").limit(501);
+  const pool=c.conference.conference_type==="generale"&&["planifiee","ouverte","en_cours"].includes(c.conference.status);
+  query=pool?query.or(`conference_id.eq.${params.conferenceId},and(conference_id.is.null,work_date.eq.${workDay(new Date(c.conference.starts_at))},channel.eq.antenne,kind.eq.reportage,stage.eq.propose)`):query.eq("conference_id",params.conferenceId);
   if(!manager)query=query.eq("proposed_by",auth.userId);
   const result=await query;
   if(result.error)return fail("Propositions indisponibles. Vérifiez la migration 0026 : "+result.error.message,500);
@@ -92,14 +94,16 @@ export async function PATCH(request:Request,{params}:Context){
   if(!["ouverte","en_cours","cloturee"].includes(conference.status))return fail("Cette conférence ne peut pas être arbitrée.",409);
   const body:unknown=await request.json().catch(()=>null);
   if(!record(body)||Object.keys(body).some(k=>!["id","version","action"].includes(k))||typeof body.id!=="string"||!uuid.test(body.id)||!Number.isInteger(body.version)||!["validate","idea","reopen"].includes(String(body.action)))return fail("Arbitrage invalide.");
-  const {data:item,error}=await auth.client.from("newsroom_items").select("id,stage,proposed_by,version,decision_status").eq("id",body.id).eq("conference_id",conference.id).maybeSingle();
+  const {data:item,error}=await auth.client.from("newsroom_items").select("id,stage,proposed_by,version,decision_status,conference_id,work_date,kind,channel").eq("id",body.id).maybeSingle();
   if(error)return fail(error.message,500);
-  if(!item)return fail("Proposition introuvable.",404);
+  if(!item||!(item.conference_id===conference.id||(!item.conference_id&&conference.conference_type==="generale"&&item.work_date===workDay(new Date(conference.starts_at))&&item.kind==="reportage"&&item.channel==="antenne"&&["ouverte","en_cours"].includes(conference.status))))return fail("Proposition introuvable.",404);
   if(item.stage!=="propose")return fail("Un reportage déjà en production ne peut pas être déclassé.",409);
-  const update:Record<string,unknown>={updated_by:auth.userId};
+  const update:Record<string,unknown>={updated_by:auth.userId,conference_id:conference.id};
   if(body.action==="validate"){update.stage="affecte";update.assigned_to=item.proposed_by;}
   else update.decision_status=body.action==="idea"?"idee":"a_arbitrer";
-  const saved=await auth.client.from("newsroom_items").update(update).eq("id",item.id).eq("version",body.version).eq("stage","propose").select(fields).maybeSingle();
+  let write=auth.client.from("newsroom_items").update(update).eq("id",item.id).eq("version",body.version).eq("stage","propose");
+  write=item.conference_id?write.eq("conference_id",conference.id):write.is("conference_id",null);
+  const saved=await write.select(fields).maybeSingle();
   if(saved.error)return fail(saved.error.message,500);
   if(!saved.data)return fail("Proposition modifiée par un autre utilisateur. Actualisez.",409);
   return NextResponse.json({proposal:saved.data});
