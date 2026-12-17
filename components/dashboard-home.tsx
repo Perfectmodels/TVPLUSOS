@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import {useState} from "react";
+import {ProductivityDesk} from "@/components/jri-desk";
 import {AdminControlCenter} from "@/components/admin-control-center";
 import {RoleDashboard} from "@/components/role-dashboard";
 import {CentralIndicators} from "@/components/central-indicators";
@@ -44,6 +45,6 @@ export function DashboardHome(){
  </select>
  {selected&&<Link href={"/roles/"+selected.key} className="ml-auto text-sm font-bold text-blue-700">Lien direct vers cet espace →</Link>}
  </div>
- {selected?<RoleDashboard key={selected.key} config={selected}/>:current==="activity"?<div className="p-5 sm:p-8"><CentralIndicators/></div>:admin?<AdminControlCenter/>:<Attendance hr={account==="rh"}/>}
+ {selected?<RoleDashboard key={selected.key} config={selected}/>:current==="activity"?<div className="p-5 sm:p-8"><CentralIndicators/></div>:admin?<AdminControlCenter/>:<><Attendance hr={account==="rh"}/>{account==="rh"&&<div className="p-4 sm:p-8"><ProductivityDesk/></div>}</>}
  </>;
 }
