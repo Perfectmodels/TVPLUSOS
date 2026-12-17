@@ -7,7 +7,7 @@ const fail=(error:string,status=400)=>NextResponse.json({error},{status});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fields="id,title,proposal_angle,proposal_examples,decision_status,decision_at,stage,version,assigned_to,proposed_by,work_date,proposed_at,conference_id,kind,channel,published_at,published_url";
 const tomorrow=()=>workDay(new Date(Date.now()+86400000));
-async function access(request:Request){
+async function access(request:Request):Promise<({response:NextResponse}|(import('@/lib/admin-api').AdminContext & {manager:boolean;reporter:boolean}))>{
  const a=await authorizeProduction(request,"newsroom");if("response" in a)return a;
  const manager=canManageEditorial(a.appRole,a.roleMetiers);
  const reporter=a.roleMetiers.some(r=>r==="journaliste"||r==="correspondant");
@@ -20,7 +20,7 @@ export async function GET(request:Request){
  if(inbox&&!a.manager)return fail("Accès réservé à la rédaction.",403);
  const db=a.client,today=workDay();
  if(inbox){
-  const result=await db.from("newsroom_field_messages").select("id,item_id,author_id,body,kind,created_at,newsroom_items(title,proposal_angle,assigned_to),profiles(nom)").order("created_at",{ascending:false}).limit(100);
+  const result=await db.from("newsroom_field_messages").select("id,item_id,author_id,body,kind,created_at,newsroom_items(title,proposal_angle,assigned_to,version,stage),profiles(nom)").order("created_at",{ascending:false}).limit(100);
   if(result.error)return fail("Messages terrain indisponibles. Vérifiez la migration JRI.",503);
   return NextResponse.json({messages:result.data??[]});
  }

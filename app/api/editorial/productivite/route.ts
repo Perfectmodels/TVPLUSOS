@@ -12,6 +12,7 @@ type Edition={id:string;presenter_name:string;air_date:string;workflow_state:str
 type Profile={id:string;nom:string;role_metiers:string[]|null;role_metier:string|null};
 export async function GET(request:Request){
  const a=await authorizeUser(request);if("response" in a)return a.response;
+ if(a.appRole==='en_attente')return fail('Compte en attente.',403);
  const manager=a.appRole==="admin"||a.appRole==="rh"||canManageEditorial(a.appRole,a.roleMetiers);
  const jri=a.roleMetiers.some(r=>r==="journaliste"||r==="correspondant");
  if(!manager&&(!jri||a.deniedModules.includes("newsroom")))return fail("Accès non autorisé.",403);

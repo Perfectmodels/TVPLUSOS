@@ -38,7 +38,12 @@ export async function GET(request:Request,{params}:Context){
   const result=await query;
   if(result.error)return fail("Propositions indisponibles. Vérifiez la migration 0026 : "+result.error.message,500);
   if((result.data??[]).length>500)return fail("Plus de 500 propositions : utilisez un rapport paginé.",422);
-  return NextResponse.json({proposals:result.data??[]});
+  const rows=result.data??[];
+  const ids=Array.from(new Set(rows.map(r=>r.proposed_by)));
+  const names=ids.length?await auth.client.from("profiles").select("id,nom").in("id",ids):{data:[],error:null};
+  if(names.error)return fail("Identité des journalistes indisponible.",503);
+  const byId=new Map((names.data??[]).map(p=>[p.id,p.nom]));
+  return NextResponse.json({proposals:rows.map(r=>({...r,proposer_name:byId.get(r.proposed_by)??"Journaliste"}))});
 }
 export async function POST(request:Request,{params}:Context){
   const c=await context(request,params.conferenceId);
