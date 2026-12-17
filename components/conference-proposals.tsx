@@ -29,7 +29,7 @@ export function ConferenceProposals({id,status,participants,manager,userId}:{id:
  <summary>Conducteur de rédaction · Propositions et arbitrage</summary>
  <div className={css.workspace}>
   <header className={css.top}><div><small>Conférence de rédaction</small><h3>Des idées aux reportages</h3><p>Présence → Proposition → Arbitrage → Affectation</p></div><button type="button" className={css.secondary} disabled={locked} onClick={()=>void load()}>Actualiser</button></header>
-  {error&&<p role="alert" className={css.error}>{error}</p>}{notice&&<p role="status" className={css.notice}>{notice}</p>}
+  {error&&<p role="alert" className={css.error}>{error}</p>}
   <div className={css.metrics}>{([["À arbitrer","a_arbitrer"],["Validées","validee"],["Idées conservées","idee"]] as const).map(([label,key])=><div key={key}><span>{label}</span><strong>{loaded?rows.filter(r=>r.decision_status===key).length:"—"}</strong></div>)}</div>
   <div className={css.grid}>
    <section className={css.panel}><h4>Propositions du jour et soumissions anticipées</h4><label className={css.label}>Afficher<select value={filter} onChange={e=>setFilter(e.target.value)}><option value="all">Toutes les propositions</option><option value="a_arbitrer">À arbitrer</option><option value="validee">Validées</option><option value="idee">Idées conservées</option></select></label>

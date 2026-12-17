@@ -1,4 +1,5 @@
 import {NextResponse} from "next/server";
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import {authorizeProduction} from "@/lib/admin-api";
 import {canManageEditorial} from "@/lib/editorial";
 import {workDay,isWorkDate,nextStage,type NewsroomItem} from "@/lib/newsroom";
@@ -32,7 +33,7 @@ export async function GET(request:Request){
  const messages=ids.length?await db.from("newsroom_field_messages").select("id,item_id,author_id,body,kind,created_at").in("item_id",ids).order("created_at",{ascending:false}).limit(300):{data:[],error:null};
  return NextResponse.json({items:result.data??[],messages:messages.data??[],messagesUnavailable:!!messages.error,userId:a.userId,today,tomorrow:tomorrow()});
 }
-export async function POST(request:Request){
+async function mutate(request:Request){
  const a=await access(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);
  if(!b||typeof b!=="object")return fail("Requête invalide.");
@@ -65,3 +66,5 @@ export async function POST(request:Request){
  const save=await a.client.from("newsroom_items").update({stage:next,updated_by:a.userId}).eq("id",item.id).eq("version",b.version).select("id").maybeSingle();
  return save.error||!save.data?fail("Étape non enregistrée. Actualisez.",409):NextResponse.json({item:save.data});
 }
+
+export const POST=withActionFeedback(mutate,(input)=>{switch(input.action){case "propose":return {kind:"success",title:"Proposition transmise",description:"La rédaction pourra l’examiner lors de la conférence."};case "message":return {kind:"success",title:input.kind==="reponse"?"Réponse transmise":"Message transmis à la rédaction",description:"Votre échange est enregistré avec le reportage."};case "angle":return {kind:"success",title:"Angle éditorial actualisé",description:"Le JRI retrouve la nouvelle consigne dans son espace."};case "advance":return {kind:"success",title:"Avancement enregistré",description:"L’étape est horodatée par le serveur."};default:return "Action enregistrée";}});

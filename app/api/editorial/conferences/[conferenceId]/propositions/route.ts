@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import {withActionFeedback} from "@/lib/server-action-feedback";
 import { authorizeProduction, type AdminContext } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
 import { normalizeRoleMetiers } from "@/lib/types";
@@ -45,7 +46,7 @@ export async function GET(request:Request,{params}:Context){
   const byId=new Map((names.data??[]).map(p=>[p.id,p.nom]));
   return NextResponse.json({proposals:rows.map(r=>({...r,proposer_name:byId.get(r.proposed_by)??"Journaliste"}))});
 }
-export async function POST(request:Request,{params}:Context){
+async function propose(request:Request,{params}:Context){
   const c=await context(request,params.conferenceId);
   if("response" in c)return c.response;
   const {auth,conference,manager}=c;
@@ -91,7 +92,7 @@ export async function POST(request:Request,{params}:Context){
   if(error)return fail(error.message,500);
   return NextResponse.json({proposal:data},{status:201});
 }
-export async function PATCH(request:Request,{params}:Context){
+async function arbitrate(request:Request,{params}:Context){
   const c=await context(request,params.conferenceId);
   if("response" in c)return c.response;
   const {auth,conference,manager}=c;
@@ -113,3 +114,6 @@ export async function PATCH(request:Request,{params}:Context){
   if(!saved.data)return fail("Proposition modifiée par un autre utilisateur. Actualisez.",409);
   return NextResponse.json({proposal:saved.data});
 }
+
+export const POST=withActionFeedback(propose,(b)=>b.action==="suggest"?{kind:"info",title:"Suggestion éditoriale disponible"}:"Proposition transmise à l’arbitrage");
+export const PATCH=withActionFeedback(arbitrate,(b)=>b.action==="validate"?{kind:"success",title:"Sujet validé et affecté",description:"Le JRI peut retrouver sa mission."}:b.action==="idea"?"Idée conservée":"Proposition remise à l’arbitrage");

@@ -1,0 +1,8 @@
+# Recette isolée TV+ AOS — JRI
+Ne pas fusionner dans main, ne pas promouvoir un déploiement. Le déploiement automatique de cette branche est désactivé jusqu'à ce qu'une base isolée soit configurée.
+1. Créer une branche Supabase de test (aucune donnée réelle copiée), vérifier que newsroom_items, newsroom_stage_events, profiles et editorial_conferences existent, ainsi que proposal_angle et decision_status.
+2. Appliquer uniquement sur cette branche la migration supabase/migrations/20261217194500_jri_field_messages.sql. RLS activée, aucune lecture/écriture anonyme ou authentifiée directe, droits service_role limités à SELECT/INSERT. Ne pas modifier la production.
+3. Configurer les variables NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY et SUPABASE_SERVICE_ROLE_KEY pour la branche Git de test dans Vercel Preview uniquement. Créer des comptes de recette JRI, responsable rédaction et RH dans la base isolée.
+4. Vérifier le projet Vercel relié au dépôt Perfectmodels/TVPLUSOS. Réactiver le déploiement de la branche seulement après vérification de l'URL Supabase et des variables Preview. Déployer sans cible production.
+5. Vérifier npm ci, npx tsc --noEmit, npm run build et le workflow GitHub. Tester sur mobile : proposer demain, ouvrir conférence du jour, arbitrer, contrôler le JRI, avancer terrain et montage, envoyer un message, modifier angle, vérifier les statistiques et permissions. Tester deux JRI distincts, session expirée, réseau interrompu, préférence réduction des animations. Aucune donnée réelle.
+6. Vérifier après test l'état du déploiement et arrêter la branche de base si elle n'est plus utilisée (coût horaire).
