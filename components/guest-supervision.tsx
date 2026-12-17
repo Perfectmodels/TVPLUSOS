@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 
 import {confirmAction} from "@/components/action-confirmation";
@@ -13,7 +14,6 @@ import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { canManageGuests, GUEST_STAGES, type GuestStage } from "@/lib/production";
-import { useTeamStore } from "@/lib/store";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { notify } from "@/components/toast-viewport";
 
@@ -70,8 +70,7 @@ function stageIndex(stage: GuestStage) {
 }
 
 export function GuestSupervision() {
-  const appRole = useTeamStore((state) => state.appRole);
-  const roleMetiers = useTeamStore((state) => state.roleMetiers);
+  const {appRole,roles:roleMetiers,denied}=useDashboardViewPermissions();
   const canManage = canManageGuests(appRole, roleMetiers);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [date, setDate] = useState(() => workDay());
@@ -90,8 +89,8 @@ export function GuestSupervision() {
   const [speakerId,speaker]=useState("");
   const [conductorId,edition]=useState("");
   const [station,scan]=useState<GuestStation|null>(null);
-  const stations=(["accueil","maquillage","plateau"] as const).filter(s=>canAccessGuestStation(appRole,roleMetiers,s));
-  useEffect(()=>{const s=new URLSearchParams(location.search).get("poste");if(isGuestStation(s)&&canAccessGuestStation(appRole,roleMetiers,s))scan(s)},[appRole,roleMetiers]);
+  const stations=(["accueil","maquillage","plateau"] as const).filter(s=>canAccessGuestStation(appRole,roleMetiers,s,denied));
+  useEffect(()=>{const s=new URLSearchParams(location.search).get("poste");if(isGuestStation(s)&&canAccessGuestStation(appRole,roleMetiers,s,denied))scan(s)},[appRole,roleMetiers,denied]);
   function choose(p?:Person){
     speaker(p?.id??"");setName(p?.name??"");setPhone(p?.phone??"");setEmail(p?.email??"");
     document.getElementById("invitation-tv")?.scrollIntoView({behavior:"smooth",block:"center"});

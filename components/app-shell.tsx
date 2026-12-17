@@ -6,6 +6,10 @@ import { BrandLoader } from "@/components/brand-loader";
 import { BreakingAlert } from "@/components/breaking-alert";
 import { canAccessProductionModule } from "@/lib/production";
 import { Sidebar } from "@/components/sidebar";
+import { DashboardSwitcher } from "@/components/dashboard-switcher";
+import { DashboardRoleProvider } from "@/components/dashboard-role-context";
+import { canOpenRole, dashboardOwnsPath, roleDashboardTools, roleFromPath } from "@/lib/dashboard-navigation";
+import type {RoleKey} from "@/lib/types";
 import { supabase } from "@/lib/supabase";
 import { useTeamStore } from "@/lib/store";
 import { withTimeout } from "@/lib/async-timeout";
@@ -20,6 +24,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const roles=useTeamStore(s=>s.roleMetiers);
   const denied=useTeamStore(s=>s.deniedModules);
   const userId=useTeamStore(s=>s.userId);
+  const [scope,setScope]=useState<{role:RoleKey;userId:string}|null>(null);
+  const routeRole=roleFromPath(pathname);
+  const retainedRole=scope&&scope.userId===userId&&canOpenRole(appRole,roles,scope.role)&&dashboardOwnsPath(scope.role,pathname,roleDashboardTools(appRole,roles,scope.role,denied))?scope.role:null;
+  const activeRole=routeRole&&canOpenRole(appRole,roles,routeRole)?routeRole:retainedRole;
+  const alertRole=activeRole?"pointeur":appRole;
+  const alertAssignments=activeRole?[activeRole]:roles;
+  useEffect(()=>{
+    if(routeRole&&userId&&canOpenRole(appRole,roles,routeRole)){
+      setScope(old=>old?.role===routeRole&&old.userId===userId?old:{role:routeRole,userId});
+    }else if(!retainedRole)setScope(null);
+  },[routeRole,userId,appRole,roles,retainedRole]);
   const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
   const [initializationError, setInitializationError] = useState<string | null>(null);
   const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/inscription" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"));
@@ -128,8 +143,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
-      <Sidebar />
-      {userId&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(appRole,roles,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
+      <Sidebar activeRole={activeRole} />
+      {userId&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(alertRole,alertAssignments,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
       <video aria-hidden="true" className="aos-motion-eye" autoPlay muted loop playsInline preload="auto" poster="/images/tvplus-eye.webp" src="/media/tvplus-eye.mp4" />
       <main id="contenu-principal" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 overflow-x-clip md:min-h-screen">
         {(initializationError || error) && (
@@ -137,7 +152,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             Erreur de synchronisation : {initializationError || error}
           </div>
         )}
-        {children}
+        <DashboardSwitcher activeRole={activeRole}/>
+        <DashboardRoleProvider role={activeRole}>{children}</DashboardRoleProvider>
       </main>
     </div>
   );

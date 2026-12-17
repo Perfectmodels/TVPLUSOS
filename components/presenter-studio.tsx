@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 import Link from "next/link";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -7,7 +8,6 @@ import {workDay} from "@/lib/newsroom";
 import {cleanTitle,readKind,sequenceFields} from "@/lib/rundown";
 import {canAccessProductionModule,type SubjectType} from "@/lib/production";
 import {hasBusinessRole} from "@/lib/types";
-import {useTeamStore} from "@/lib/store";
 import {PresenterDesk} from "./presenter-desk";
 import css from "./presenter-studio.module.css";
 type Edition={id:string;name:string;air_date:string;workflow_state:string;planned_start?:string|null;presenter_name?:string};
@@ -18,7 +18,7 @@ const dateLabel=(d:string)=>new Date(d+"T12:00:00+01:00").toLocaleDateString("fr
 const title=(s:Sequence)=>cleanTitle(s.title,s.subject_type);
 const isClosed=(e:Edition)=>["clos","archive"].includes(e.workflow_state);
 export function PresenterStudio(){
- const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers),denied=useTeamStore(s=>s.deniedModules);
+ const {appRole,roles,denied}=useDashboardViewPermissions();
  const canWrite=appRole==="admin"||["directeur_information","redacteur_en_chef","chef_edition","presentateur"].some(r=>hasBusinessRole(roles,r as "directeur_information"|"redacteur_en_chef"|"chef_edition"|"presentateur"));
  const canOpenConductor=canAccessProductionModule(appRole,roles,"writing",denied);
  const [editions,setEditions]=useState<Edition[]>([]),[id,setId]=useState(""),[detail,setDetail]=useState<Detail|null>(null),[listBusy,setListBusy]=useState(true),[listError,setListError]=useState("");

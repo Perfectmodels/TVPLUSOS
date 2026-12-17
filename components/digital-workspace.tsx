@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
@@ -45,8 +46,7 @@ const label = (values: readonly { value: string; label: string }[], value: strin
   values.find((item) => item.value === value)?.label ?? value;
 
 export function DigitalWorkspace() {
-  const appRole = useTeamStore((state) => state.appRole);
-  const roleMetiers = useTeamStore((state) => state.roleMetiers);
+  const {appRole,roles:roleMetiers}=useDashboardViewPermissions();
   const userId = useTeamStore((state) => state.userId);
   const canManage = canManageEditorial(appRole, roleMetiers);
   const canDraft = canManage || hasBusinessRole(roleMetiers, "community_manager");

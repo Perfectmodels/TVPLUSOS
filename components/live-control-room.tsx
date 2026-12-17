@@ -1,11 +1,11 @@
 "use client";
+import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import {confirmAction} from "@/components/action-confirmation";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
 import {useNewsroomRealtime} from "@/lib/use-newsroom-realtime";
-import {useTeamStore} from "@/lib/store";
 import {canControlLive,type SubjectType} from "@/lib/production";
 import {cleanTitle,readKind,at} from "@/lib/rundown";
 import {plannedSeconds} from "@/lib/show-catalog";
@@ -18,7 +18,7 @@ type Detail={conductor:Edition;subjects:Sequence[];serverNow?:number};
 const format=(s:number)=>[Math.floor(Math.abs(s)/3600),Math.floor(Math.abs(s)/60)%60,Math.floor(Math.abs(s))%60].map(n=>String(n).padStart(2,"0")).join(":");
 const label={en_attente:"Prêt",pret:"Prêt",antenne:"En direct",termine:"Diffusé",saute:"Sauté"};
 export function LiveControlRoom(){
- const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers);
+ const {appRole,roles}=useDashboardViewPermissions();
  const control=canControlLive(appRole,roles);
  const [editions,setEditions]=useState<Edition[]>([]),[id,setId]=useState(""),[detail,setDetail]=useState<Detail|null>(null),[clock,setClock]=useState(Date.now()),[offset,setOffset]=useState(0),[error,setError]=useState(""),[busy,setBusy]=useState(false),[stale,setStale]=useState(false);
  const requestId=useRef(0),running=useRef(false),root=useRef<HTMLDivElement>(null);

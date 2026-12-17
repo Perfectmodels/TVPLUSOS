@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import {confirmAction} from "@/components/action-confirmation";
 import {LaunchEditionButton} from "./launch-edition-button";
@@ -6,7 +7,6 @@ import {EditionQR} from "./edition-qr";
 import Link from "next/link";
 import {useEffect,useState,useCallback,useRef} from "react";
 import {useNewsroomRealtime} from "@/lib/use-newsroom-realtime";
-import {useTeamStore} from "@/lib/store";
 import {canAccessProductionModule} from "@/lib/production";
 import {useRouter} from "next/navigation";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -20,7 +20,7 @@ const duration=(seconds:number)=>{const n=Math.max(0,Math.floor(seconds/60));ret
 const hour=(r:Edition)=>r.planned_start?.slice(0,5)||r.name.match(/\d{2}:\d{2}/)?.[0]||"";
 export function ConductorLibrary(){
  const router=useRouter();
- const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers),denied=useTeamStore(s=>s.deniedModules);
+ const {appRole,roles,denied}=useDashboardViewPermissions();
  const canPresenter=canAccessProductionModule(appRole,roles,"presenter",denied);
  const [summaries,setSummaries]=useState<Record<string,Summary>>({}),[summaryError,setSummaryError]=useState(false),[summaryRefresh,setSummaryRefresh]=useState(0);
  const listVersion=useRef(0);

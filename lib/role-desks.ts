@@ -5,8 +5,13 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "Arbitrez les priorités et contrôlez les éditions avant diffusion.",
     "/production/supervision",
     "/redaction?tab=decisions",
+    "/redaction?tab=conferences",
+    "/redaction/suivi",
     "/production/conducteurs",
-    "/rapports/journalistes"
+    "/rapports",
+    "/rapports/journalistes",
+    "/veille",
+    "/cms"
   ],
   "president_directeur_general": [
     "Direction générale",
@@ -23,7 +28,10 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "/redaction/suivi",
     "/redaction?tab=missions",
     "/production/supervision",
-    "/production/conducteurs"
+    "/production/conducteurs",
+    "/redaction?tab=decisions",
+    "/redaction/repertoire",
+    "/veille"
   ],
   "chef_edition": [
     "Préparation de l’édition",
@@ -32,7 +40,10 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "/production/edition",
     "/production/invites",
     "/production/regie",
-    "/production/supervision"
+    "/production/presentateur",
+    "/production/supervision",
+    "/redaction?tab=conferences",
+    "/redaction?tab=missions"
   ],
   "journaliste": [
     "Reportages et sujets",
@@ -48,6 +59,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "Préparez vos remontées du terrain et transmettez vos sujets à la rédaction.",
     "/redaction/suivi",
     "/redaction?tab=missions",
+    "/production/edition",
     "/cms",
     "/veille"
   ],
@@ -55,8 +67,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "Conduite du direct",
     "Vérifiez l’ordre des séquences et coordonnez le passage à l’antenne.",
     "/production/regie",
-    "/production/edition",
-    "/production/presentateur"
+    "/production/edition"
   ],
   "community_manager": [
     "Diffusion numérique",

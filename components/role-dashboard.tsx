@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
-import { canAccessGuestStation, type GuestStation } from "@/lib/production";
-import {getNavigationSections} from "@/lib/navigation";
+import { canAccessProductionModule } from "@/lib/production";
+import {canOpenRole,roleDashboardTools} from "@/lib/dashboard-navigation";
+import {RoleToolPanel} from "@/components/role-tool-panel";
+import {RolePrimaryModule} from "@/components/role-primary-module";
+import {AccessDenied} from "@/components/access-denied";
 import {ROLE_DESKS} from "@/lib/role-desks";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { JriDesk, FieldInbox } from "@/components/jri-desk";
@@ -87,19 +88,26 @@ const STATUS_STYLE: Record<WorkflowStatus, string> = {
   termine: "bg-emerald-50 text-emerald-700",
 };
 
-export function RoleDashboard({ config }: { config: RoleConfig }) {
-  const router = useRouter();
+export function RoleDashboard({config}:{config:RoleConfig}){
+ const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers),denied=useTeamStore(s=>s.deniedModules),loaded=useTeamStore(s=>s.loaded);
+ if(!loaded)return <p role="status" className="p-6">Chargement du tableau de bord…</p>;
+ if(!canOpenRole(appRole,roles,config.key))return <AccessDenied/>;
+ const tools=roleDashboardTools(appRole,roles,config.key,denied);
+ if(config.key==="journaliste"||config.key==="correspondant"){
+  if(!canAccessProductionModule("pointeur",[config.key],"newsroom",denied))return <AccessDenied/>;
+  return <><JriDesk key={config.key} role={config.key}/><div className="px-4 pb-6 sm:px-7"><RoleToolPanel role={config.key} tools={tools}/></div></>;
+ }
+ return <WorkspaceRoleDashboard key={config.key} config={config}/>;
+}
+
+function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const members = useTeamStore((state) => state.members);
   const pointages = useTeamStore((state) => state.pointages);
   const denied=useTeamStore(state=>state.deniedModules);
-  const [heading,intro,...paths]=ROLE_DESKS[config.key];
-  const allowed=getNavigationSections(appRole,[config.key],denied).flatMap(s=>s.items);
-  const links=new Map(allowed.map(item=>[item.href,item.label] as const));
-  for(const station of ["accueil","maquillage","plateau"] as GuestStation[]){
-    if(canAccessGuestStation(appRole,[config.key],station,denied))links.set("/production/scanner/"+station,"Scanner · "+station);
-  }
+  const [,intro]=ROLE_DESKS[config.key];
+  const tools=roleDashboardTools(appRole,roleMetiers,config.key,denied);
   const workspace = WORKSPACES[config.key];
   const [items, setItems] = useState<WorkspaceItem[]>([]);
   const [assignees, setAssignees] = useState<WorkspaceAssignee[]>([]);
@@ -115,6 +123,7 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   const [search, setSearch] = useState("");
   const [typeFilter,setTypeFilter]=useState("all");
   const [refreshKey,setRefreshKey]=useState(0);
+  const refreshDashboard=useCallback(()=>setRefreshKey(k=>k+1),[]);
   const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -159,10 +168,8 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
   useEffect(() => {
     if (appRole === "admin" || roleMetiers.includes(config.key)) {
       void loadWorkspace(0, false);
-    } else {
-      router.replace("/equipes");
     }
-  }, [appRole, config.key, loadWorkspace, roleMetiers, router]);
+  }, [appRole, config.key, loadWorkspace, roleMetiers]);
 
   const team = members.filter((member) => (member.fonctionsMetier??[member.role]).includes(config.key));
   const activeTeam = team.filter((member) => member.statut === "actif");
@@ -282,14 +289,13 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
     }
   };
 
-  if (appRole !== "admin" && !roleMetiers.includes(config.key)) return null;
-  if (["journaliste","correspondant"].includes(config.key)) return <JriDesk/>;
+  if (!canOpenRole(appRole,roleMetiers,config.key)) return <AccessDenied/>;
 
   return (
     <>
       <PageHeader
-        eyebrow={`Espace métier · ${config.label}`}
-        title={heading}
+        eyebrow="Tableau de bord métier"
+        title={config.key==="president_directeur_general"?"Direction générale":config.label}
         description={intro}
         actions={
           <button
@@ -297,22 +303,17 @@ export function RoleDashboard({ config }: { config: RoleConfig }) {
             onClick={openCreateForm}
             className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3"
           >
-            + Nouvelle tâche
+            + Nouvelle tâche métier
           </button>
         }
       />
 
       <div className="space-y-5 p-4 sm:p-6">
-        {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&<FieldInbox/>}
-        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={[...links.keys()]} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
-        <div className="grid items-start gap-5 lg:grid-cols-2">
-          <section aria-label="Accès aux outils métier" className="rounded-2xl border border-slate-200 bg-white p-5">
-            <h2 className="mb-3 text-lg font-bold text-navy">Accès rapides</h2>
-            <div className="grid gap-2">
-            {paths.filter(path=>links.has(path)).map((path,i)=><Link key={path} href={path} className={"flex min-h-12 items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-bold "+(i===0?"bg-blue-700 text-white hover:bg-blue-800":"bg-slate-50 text-navy hover:bg-blue-50")}>{links.get(path)}<span aria-hidden="true">→</span></Link>)}
-            {!paths.some(path=>links.has(path))&&<p>Les tâches de votre espace sont disponibles ci-dessous.</p>}
-            </div>
-          </section>
+        <RoleToolPanel role={config.key} tools={tools}/>
+        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
+        {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
+        <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>
+        <div className="grid items-start gap-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">{config.dashboard.focusTitle}</h2>
             <button disabled={loading||loadingMore} onClick={()=>void loadWorkspace(0,false)} className="rounded-lg border px-3 py-2 text-sm font-semibold text-blue-800">Actualiser</button></div>

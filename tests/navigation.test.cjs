@@ -141,3 +141,52 @@ test("Les restrictions ne donnent jamais de nouveaux droits et s'appliquent aux 
  assert.equal("response" in await authorization("admin",[],["cms"]).authorizeProduction(request(),"cms"),false);
  assert.equal((await authorization("pointeur",["secretariat"],["guests"]).authorizeGuestStation(request(),"accueil")).response.status,403);
 });
+
+
+test("Les 15 rôles disposent d’une route de tableau de bord distincte", () => {
+ const {ROLE_KEYS}=load("lib/types.ts");
+ const {dashboardOptions,roleFromPath,defaultDashboard}=load("lib/dashboard-navigation.ts");
+ const options=dashboardOptions("admin",[]);
+ const roleOptions=options.filter(o=>o.href.startsWith("/roles/"));
+ assert.equal(roleOptions.length,ROLE_KEYS.length);
+ assert.equal(new Set(roleOptions.map(o=>o.href)).size,ROLE_KEYS.length);
+ for(const role of ROLE_KEYS){
+  assert.equal(roleFromPath("/roles/"+role),role);
+  assert.equal(defaultDashboard("pointeur",[role],role),"/roles/"+role);
+ }
+ assert.equal(defaultDashboard("admin",[],null),"/dashboard");
+ assert.equal(defaultDashboard("rh",[],null),"/dashboard/rh");
+ assert.equal(roleFromPath("/roles/inconnu"),null);
+ assert.equal(dashboardOptions("en_attente",["journaliste"]).length,0);
+});
+test("La consultation admin d’un rôle reprend exactement les outils de ce rôle, sans privilèges supplémentaires",()=>{
+ const {ROLE_KEYS}=load("lib/types.ts");
+ const {roleDashboardTools,roleDashboardSections,canOpenRole,dashboardOptions}=load("lib/dashboard-navigation.ts");
+ for(const role of ROLE_KEYS){
+  const admin=roleDashboardTools("admin",[],role);
+  assert.ok(admin.length>0,role);
+  assert.deepEqual(admin,roleDashboardTools("pointeur",[role],role));
+  assert.equal(admin.some(t=>t.adminOnly||t.personnel),false);
+  assert.equal(roleDashboardSections("admin",[],role)[0].items[0].href,"/roles/"+role);
+ }
+ assert.equal(canOpenRole("pointeur",["presentateur"],"president_directeur_general"),false);
+ assert.deepEqual(roleDashboardTools("pointeur",["presentateur"],"president_directeur_general"),[]);
+ assert.equal(dashboardOptions("pointeur",["presentateur"]).some(o=>o.href==="/roles/president_directeur_general"),false);
+ const dg=roleDashboardTools("admin",[],"president_directeur_general");
+ assert.ok(dg.some(t=>t.href==="/rapports"));assert.ok(!dg.some(t=>t.href==="/production/conducteurs"));
+ const presenter=roleDashboardTools("admin",[],"presentateur");
+ assert.ok(presenter.some(t=>t.href==="/production/presentateur"));assert.ok(!presenter.some(t=>t.href==="/production/regie"));
+ const realisateur=roleDashboardTools("admin",[],"realisateur");assert.ok(realisateur.some(t=>t.href==="/production/regie"));
+ assert.ok(!realisateur.some(t=>t.href==="/production/presentateur"));
+ const makeup=roleDashboardTools("admin",[],"maquilleuse");
+ assert.ok(makeup.some(t=>t.href==="/production/scanner/maquillage"));assert.ok(!makeup.some(t=>t.href==="/production/scanner/accueil"));
+ assert.ok(!roleDashboardTools("pointeur",["presentateur"],"presentateur",["presenter"]).some(t=>t.module==="presenter"));
+});
+test("La navigation dans les outils conserve le poste métier et la sortie ne conserve pas un contexte obsolète",()=>{
+ const {roleDashboardTools,dashboardOwnsPath}=load("lib/dashboard-navigation.ts");
+ const tools=roleDashboardTools("admin",[],"chef_edition");
+ assert.ok(dashboardOwnsPath("chef_edition","/production/conducteurs/abc",tools));
+ assert.ok(dashboardOwnsPath("chef_edition","/roles/chef_edition",tools));
+ assert.equal(dashboardOwnsPath("chef_edition","/dashboard",tools),false);
+ assert.equal(dashboardOwnsPath("chef_edition","/administration/permissions",tools),false);
+});

@@ -9,5 +9,5 @@ export function generateStaticParams() {
 export default function RolePage({ params }: { params: { role: string } }) {
   const config = ROLES.find((r) => r.key === params.role);
   if (!config) notFound();
-  return <RoleDashboard config={config} />;
+  return <RoleDashboard key={config.key} config={config} />;
 }

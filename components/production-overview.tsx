@@ -1,4 +1,5 @@
 "use client";
+import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
@@ -97,8 +98,7 @@ const timeLabel = (value: string | null) =>
 
 export function ProductionOverview({ title = "Tableau de bord" }: { title?: string }) {
   const userName = useTeamStore((state) => state.nomUtilisateur);
-  const appRole = useTeamStore((state) => state.appRole);
-  const roles = useTeamStore((state) => state.roleMetiers);
+  const {appRole,roles,denied}=useDashboardViewPermissions();
   const [date, setDate] = useState(workDay);
   const [search, setSearch] = useState("");
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -331,9 +331,9 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
         <BroadcastBoard />
         <CentralIndicators />
         <section aria-label="Accès aux opérations" className="flex flex-wrap gap-3">
-          {canAccessProductionModule(appRole, roles, "writing") && <Link href="/production/conducteurs" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Gérer les émissions et sujets →</Link>}
-          {canAccessProductionModule(appRole, roles, "cms") && <Link href="/cms" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Créer et gérer les articles →</Link>}
-          {canAccessProductionModule(appRole, roles, "tasks") && <Link href="/redaction" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Conférences et affectations →</Link>}
+          {canAccessProductionModule(appRole, roles, "writing",denied) && <Link href="/production/conducteurs" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Gérer les émissions et sujets →</Link>}
+          {canAccessProductionModule(appRole, roles, "cms",denied) && <Link href="/cms" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Créer et gérer les articles →</Link>}
+          {canAccessProductionModule(appRole, roles, "tasks",denied) && <Link href="/redaction" className="rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-semibold text-navy">Conférences et affectations →</Link>}
         </section>
         {overview && !loading && <ActivityChart title="Avancement des sujets du jour" description={`Répartition des ${overview.subjectsCount} sujets du ${date}, selon leur dernière étape enregistrée.`} values={SUBJECT_WORKFLOW.map((stage) => ({ label: stage.label, value: overview.schedule.filter((entry) => entry.workflow_state === stage.value).length, color: stage.value === "diffuse" ? "bg-emerald-600" : "bg-blue-600" }))} />}
 
