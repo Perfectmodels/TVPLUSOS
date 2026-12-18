@@ -3,9 +3,10 @@ import { authorizeProduction } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
 import { CONFERENCE_STATUSES, CONFERENCE_TYPES, isEnumValue } from "@/lib/governance";
 import { notifyUsers } from "@/lib/notifications";
+import { isConferenceJournalist } from "@/lib/conference-journalists";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ATTENDANCE = ["invite", "confirme", "present", "absent"] as const;
+const ATTENDANCE = ["invite", "confirme", "present", "absent", "excuse"] as const;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -43,6 +44,16 @@ export async function POST(request: Request) {
   const eventIds = Array.from(new Set((body.eventIds ?? []) as string[]));
   const moderatorId = typeof body.moderatorId === "string" ? body.moderatorId : authorization.userId;
   const conferenceParticipantIds = Array.from(new Set([...participantIds, moderatorId]));
+  // General editorial meetings include active JRI by default.
+  if (body.conferenceType === "generale") {
+    const roster = await authorization.client.from("profiles")
+      .select("id,role_metier,role_metiers").neq("role","en_attente")
+      .or("role_metier.in.(journaliste,correspondant),role_metiers.ov.{journaliste,correspondant}");
+    if (roster.error) return NextResponse.json({ error: "Liste des JRI indisponible." }, { status: 503 });
+    for (const profile of roster.data ?? []) {
+      if (isConferenceJournalist(profile.role_metiers, profile.role_metier) && !conferenceParticipantIds.includes(profile.id)) conferenceParticipantIds.push(profile.id);
+    }
+  }
   const userIds = conferenceParticipantIds;
   const { data: profiles, error: profileError } = await authorization.client
     .from("profiles")
@@ -125,8 +136,32 @@ export async function PATCH(request: Request) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
   }
-  if (!isRecord(body) || Object.keys(body).some((key) => !["conferenceId", "status", "profileId", "attendance"].includes(key))) {
+  if (!isRecord(body) || Object.keys(body).some((key) => !["conferenceId", "status", "profileId", "attendance", "addJournalists"].includes(key))) {
     return NextResponse.json({ error: "Les informations de mise à jour sont invalides." }, { status: 400 });
+  }
+
+  if (body.addJournalists !== undefined) {
+    if (body.addJournalists !== true || Object.keys(body).some(key => !["conferenceId","addJournalists"].includes(key)) ||
+        typeof body.conferenceId !== "string" || !UUID.test(body.conferenceId)) {
+      return NextResponse.json({ error: "Conférence invalide." }, { status: 400 });
+    }
+    const conferenceId = body.conferenceId;
+    const conference = await authorization.client.from("editorial_conferences")
+      .select("id,status").eq("id",conferenceId).is("archived_at",null).maybeSingle();
+    if (conference.error) return NextResponse.json({ error: "Conférence indisponible." }, { status: 503 });
+    if (!conference.data || !["planifiee","ouverte","en_cours"].includes(conference.data.status)) {
+      return NextResponse.json({ error: "Cette conférence ne peut plus recevoir de participants." }, { status: 409 });
+    }
+    const roster = await authorization.client.from("profiles").select("id,role_metier,role_metiers")
+      .neq("role","en_attente").or("role_metier.in.(journaliste,correspondant),role_metiers.ov.{journaliste,correspondant}");
+    if (roster.error) return NextResponse.json({ error: "Liste des JRI indisponible." }, { status: 503 });
+    const ids = (roster.data ?? []).filter(p => isConferenceJournalist(p.role_metiers,p.role_metier)).map(p => p.id);
+    if (!ids.length) return NextResponse.json({ added: 0 });
+    const added = await authorization.client.from("editorial_conference_participants")
+      .upsert(ids.map(profileId => ({ conference_id:conferenceId, profile_id:profileId, attendance:"invite" })),
+        { onConflict:"conference_id,profile_id", ignoreDuplicates:true }).select("profile_id");
+    if (added.error) return NextResponse.json({ error: "Impossible d’inscrire les JRI." }, { status: 500 });
+    return NextResponse.json({ added: added.data?.length ?? 0 });
   }
 
   if (body.profileId !== undefined || body.attendance !== undefined) {

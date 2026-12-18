@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import {withActionFeedback} from "@/lib/server-action-feedback";
 import { authorizeProduction, type AdminContext } from "@/lib/admin-api";
 import { canManageEditorial } from "@/lib/editorial";
-import { normalizeRoleMetiers } from "@/lib/types";
+import { isConferenceJournalist } from "@/lib/conference-journalists";
 import { workDay } from "@/lib/newsroom";
 export const dynamic="force-dynamic";
 export const maxDuration=45;
@@ -46,6 +46,18 @@ export async function GET(request:Request,{params}:Context){
   const byId=new Map((names.data??[]).map(p=>[p.id,p.nom]));
   return NextResponse.json({proposals:rows.map(r=>({...r,proposer_name:byId.get(r.proposed_by)??"Journaliste"}))});
 }
+async function journalistEligibility(auth:AdminContext,conferenceId:string,journalistId:string,manager:boolean):Promise<{response:NextResponse}|{profile:{id:string;nom:string};attendance:string|null}> {
+  if(!manager&&journalistId!==auth.userId)return {response:fail("Vous ne pouvez proposer qu’en votre nom.",403)};
+  const [participant,profile]=await Promise.all([
+    auth.client.from("editorial_conference_participants").select("attendance").eq("conference_id",conferenceId).eq("profile_id",journalistId).maybeSingle(),
+    auth.client.from("profiles").select("id,nom,role_metiers,role_metier").eq("id",journalistId).neq("role","en_attente").maybeSingle(),
+  ]);
+  if(participant.error||profile.error)return {response:fail("Profil ou présence indisponible.",503)};
+  if(!profile.data||!isConferenceJournalist(profile.data.role_metiers,profile.data.role_metier))return {response:fail("Sélectionnez un journaliste ou correspondant actif.")};
+  if(!manager&&participant.data?.attendance!=="present")return {response:fail("Votre présence doit être confirmée par la rédaction.",409)};
+  return {profile:profile.data,attendance:participant.data?.attendance??null};
+}
+
 async function propose(request:Request,{params}:Context){
   const c=await context(request,params.conferenceId);
   if("response" in c)return c.response;
@@ -54,10 +66,8 @@ async function propose(request:Request,{params}:Context){
   const body:unknown=await request.json().catch(()=>null);
   if(record(body)&&body.action==="suggest"){
     if(Object.keys(body).some(k=>!["action","journalistId","title","angle","examples"].includes(k))||typeof body.journalistId!=="string"||!uuid.test(body.journalistId)||typeof body.title!=="string"||!body.title.trim()||body.title.length>200||typeof body.angle!=="string"||body.angle.length>2000||typeof body.examples!=="string"||body.examples.length>4000)return fail("Renseignez un titre de sujet valide.");
-    if(!manager&&body.journalistId!==auth.userId)return fail("Vous ne pouvez proposer qu’en votre nom.",403);
-    const participant=await auth.client.from("editorial_conference_participants").select("attendance").eq("conference_id",conference.id).eq("profile_id",body.journalistId).maybeSingle();
-    if(participant.error)return fail("Présence indisponible.",503);
-    if(participant.data?.attendance!=="present")return fail("Le journaliste doit être pointé présent.",409);
+    const eligibility=await journalistEligibility(auth,conference.id,body.journalistId,manager);
+    if("response" in eligibility)return eligibility.response;
     const key=process.env.GROQ_API_KEY?.trim();if(!key)return fail("L’assistant IA n’est pas configuré.",503);
     if(generating.has(auth.userId))return fail("Une génération est déjà en cours.",429);
     generating.add(auth.userId);
@@ -76,21 +86,22 @@ async function propose(request:Request,{params}:Context){
     typeof body.title!=="string"||!body.title.trim()||body.title.trim().length>200||
     typeof body.angle!=="string"||body.angle.length>2000||
     typeof body.examples!=="string"||body.examples.length>4000)return fail("Vérifiez le journaliste, le titre, l’angle et les exemples.");
-  if(!manager&&body.journalistId!==auth.userId)return fail("Vous ne pouvez proposer qu’en votre nom.",403);
-  const [participant,profile]=await Promise.all([
-    auth.client.from("editorial_conference_participants").select("attendance").eq("conference_id",conference.id).eq("profile_id",body.journalistId).maybeSingle(),
-    auth.client.from("profiles").select("id,role_metiers,role_metier").eq("id",body.journalistId).neq("role","en_attente").maybeSingle(),
-  ]);
-  if(participant.error||profile.error)return fail(participant.error?.message??profile.error?.message??"Profil indisponible.",500);
-  if(participant.data?.attendance!=="present")return fail("Le journaliste doit être pointé présent.",409);
-  if(!profile.data||!normalizeRoleMetiers(profile.data.role_metiers,profile.data.role_metier).some(r=>r==="journaliste"||r==="correspondant"))return fail("Sélectionnez un journaliste ou correspondant actif.");
+  const eligibility=await journalistEligibility(auth,conference.id,body.journalistId,manager);
+  if("response" in eligibility)return eligibility.response;
+  // Record on behalf of a JRI without falsifying attendance.
+  if(manager&&!eligibility.attendance){
+    const enrolled=await auth.client.from("editorial_conference_participants")
+      .upsert({conference_id:conference.id,profile_id:body.journalistId,attendance:"invite"},
+        {onConflict:"conference_id,profile_id",ignoreDuplicates:true});
+    if(enrolled.error)return fail("Impossible d’inscrire le journaliste à cette conférence.",500);
+  }
   const {data,error}=await auth.client.from("newsroom_items").insert({
     title:body.title.trim(),kind:"reportage",channel:"antenne",work_date:workDay(new Date(conference.starts_at)),
     conference_id:conference.id,proposed_by:body.journalistId,updated_by:auth.userId,
     proposal_angle:body.angle.trim(),proposal_examples:body.examples.trim()
   }).select(fields).single();
   if(error)return fail(error.message,500);
-  return NextResponse.json({proposal:data},{status:201});
+  return NextResponse.json({proposal:{...data,proposer_name:eligibility.profile.nom}},{status:201});
 }
 async function arbitrate(request:Request,{params}:Context){
   const c=await context(request,params.conferenceId);
