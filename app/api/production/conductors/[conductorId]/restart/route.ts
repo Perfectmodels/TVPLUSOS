@@ -30,7 +30,7 @@ async function restart(request:Request,{params}:{params:{conductorId:string}}){
  const b=await request.json().catch(()=>null);
  if(!b||b.confirm!==true||!(b.eventId===null||typeof b.eventId==="string"&&uuid.test(b.eventId)))return fail("Confirmation de relance invalide.");
  const stop=b.action==="stop";
- const r=await a.client.rpc(stop?"stop_saved_tv_edition":"restart_saved_tv_edition",{p_edition:id,p_actor:a.userId,p_expected_event:b.eventId,p_allow_closed:mayReopen(a)});
+ const r=await a.client.rpc(stop?"stop_saved_tv_edition":"aos_restart_air",{p_edition:id,p_actor:a.userId,p_expected_event:b.eventId,p_allow_closed:mayReopen(a)});
  if(r.error)return fail(r.error.code==="23514"?r.error.message:"Action non confirmée. Vérifiez l’état du direct.",r.error.code==="23514"?409:503);
  if(!r.data||(stop?r.data.stopped!==true:typeof r.data.subjectId!=="string"))return fail("Action non confirmée.",502);
  return response(r.data);

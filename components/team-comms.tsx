@@ -9,7 +9,7 @@ const names={general:"Général",terrain:"Rédaction et terrain",studio:"Product
 type Room=keyof typeof names;
 const endpoint="/api/team-comms";
 
-export function TeamComms({userId,reviewer}:{userId:string;reviewer:boolean}){
+export function TeamComms({userId,reviewer,liveScreen}:{liveScreen:boolean;userId:string;reviewer:boolean}){
  const [conductor,setConductor]=useState("");
  const [severity,setSeverity]=useState("attention");
  const [room,setRoom]=useState<Room>("general");
@@ -29,7 +29,7 @@ export function TeamComms({userId,reviewer}:{userId:string;reviewer:boolean}){
  const chatPath="/api/production/conductors/"+encodeURIComponent(conductor)+"/chat";
  const pending=feeds.alert?.items.filter(m=>m.state==="pending").length||0;
  const refresh=useCallback(async()=>{
-   if(!open&&!reviewer)return;
+   if(!open&&(!reviewer||liveScreen))return;
    const seq=++version.current;
    const target=open&&!direct?room:"alert";
    try{
@@ -42,7 +42,7 @@ export function TeamComms({userId,reviewer}:{userId:string;reviewer:boolean}){
     setFeeds(old=>({...old,[target]:data}));
     setOffline(false);
    }catch{if(seq===version.current)setOffline(true)}
- },[room,open,reviewer,direct,chatPath]);
+ },[room,open,reviewer,direct,chatPath,liveScreen]);
  useEffect(()=>{
    void refresh();
    const tick=()=>{if(!document.hidden)void refresh()};
@@ -92,12 +92,12 @@ export function TeamComms({userId,reviewer}:{userId:string;reviewer:boolean}){
  return <>
   <div className={styles.dock}>
     <button type="button" onClick={()=>show(alert||scoped?"general":room)}>Chat équipes</button>
-    <button type="button" onClick={()=>show("alert")}>Alerte info {reviewer&&pending>0?"· "+pending:""}</button>
+    {!liveScreen&&reviewer&&pending>0&&<button type="button" onClick={()=>show("alert")}>À valider · {pending}</button>}
   </div>
   <dialog className={styles.panel} ref={panel} aria-label="Communication interne" onClose={()=>{setOpen(false);setConductor("");if(scoped)setRoom("general")}}>
    <header><strong>{alert?"Alerte info":"Chat équipes"}</strong><button type="button" aria-label="Fermer" onClick={()=>panel.current?.close()}>×</button></header>
    <select aria-label="Choisir un salon" disabled={busy} value={room} onChange={e=>show(e.target.value as Room)}>
-    {Object.entries(names).filter(([k])=>k==="edition"?!!conductor:k==="direct"?reviewer:true).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+    {Object.entries(names).filter(([k])=>k==="edition"?!!conductor:k==="direct"?reviewer&&!liveScreen:k!=="alert"||!liveScreen).map(([key,label])=><option key={key} value={key}>{label}</option>)}
    </select>
    <small>{scoped?"Discussion privée de l’édition sélectionnée.":direct?"Envoi interne immédiat. Seule une alerte urgente ouvre une fenêtre.":alert?"Après validation, tous les postes antenne habilités reçoivent une fenêtre interne. Aucun envoi au public.":"Salon ouvert à tous les collaborateurs connectés."}</small>
    {offline&&<p role="alert">Synchronisation interrompue. Nouvelle tentative automatique.</p>}

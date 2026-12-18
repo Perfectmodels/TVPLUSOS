@@ -74,3 +74,48 @@
 @container (min-width:760px){.consoleGrid{grid-template-columns:minmax(235px, .92fr) minmax(0,1.55fr)}.consoleSide{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}.consoleSide>*:last-child{grid-column:1/-1}}
 @container (min-width:1080px){.consoleGrid{grid-template-columns:minmax(245px,.95fr) minmax(0,1.5fr) minmax(235px,.8fr)}.consoleSide{grid-column:auto;grid-template-columns:minmax(0,1fr)}.consoleSide>*:last-child{grid-column:auto}}
 @container (max-width:759px){.scriptPanel{max-height:none}.sequenceList{max-height:360px}.consoleMenu>div{position:static;width:min(340px,82vw)}}
+
+.room{container-type:inline-size;padding:12px;gap:10px;grid-template-columns:minmax(0,1fr)}
+.room summary{cursor:pointer;font-size:13px;color:#b6cde6}
+.airGrid{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(302px,1fr);grid-template-rows:auto minmax(0,1fr);gap:12px;align-items:start}
+.airAside{grid-column:2;grid-row:1/3;display:grid;gap:10px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.airGrid .controlGrid{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}
+.airGrid .monitor,.airGrid .preview,.airGrid .rundown,.airAlerts{padding:13px;border-radius:15px;min-width:0}
+.airGrid .monitor h2,.airGrid .preview h2{font-size:clamp(17px,1.65cqw,25px);margin:8px 0}
+.airGrid .monitor>div:is(.countdown,.finalSeconds,.overtime){font-size:clamp(28px,4.4cqw,68px);margin:8px 0;letter-spacing:-.045em}
+.airGrid .preview .notes{max-height:14vh;overflow:auto;white-space:pre-wrap;line-height:1.35}
+.airGrid .preview hr{margin:8px 0}
+.airGrid .liveButtons{gap:6px;margin-top:10px;flex-wrap:wrap}
+.airGrid .liveButtons button{font-size:12px;min-height:36px;padding:7px 10px}
+.airGrid .rundown{max-height:clamp(230px,36dvh,650px);overflow:auto;scrollbar-color:#446b91 #112238}
+.airGrid .toolbar{position:sticky;top:-13px;z-index:2;background:#112238;padding:8px}
+.airGrid .sequence{grid-template-columns:25px 64px minmax(0,1fr) 70px auto;gap:7px;padding:8px;font-size:12px}
+.airGrid .sequence h3{font-size:15px}
+.airGrid .sequence>div>p{display:none}
+.airAlerts{background:linear-gradient(130deg,#192e46,#101d30);border:1px solid #344d68;display:grid;gap:9px;font-size:13px;overflow-wrap:anywhere}
+.airAlerts h2,.airAlerts h3{font-weight:700;color:white}
+.airLine{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.airLine button,.airAlerts button{border-radius:9px;background:#25456a;padding:7px 10px;color:white;font-size:12px;font-weight:650}
+.airAlerts>.airLine:first-child button,.airAlerts form button{background:#c82744}
+.airLine select,.airAlerts input,.airAlerts textarea{min-width:0;max-width:100%;border:1px solid #486381;border-radius:8px;background:#09182b;color:white;padding:7px;font-size:14px}
+.airLine select{flex:1}
+.airAlerts form{display:grid;gap:6px}
+.airFeed{max-height:20dvh;overflow:auto;display:grid;gap:6px}
+.airFeed article{border-left:3px solid #ffaa33;background:#ffffff0a;padding:8px;white-space:pre-wrap}
+.airFeed article[data-urgent=true]{border-color:#ff536b;background:#ff41651a}
+@media(prefers-reduced-motion:no-preference){
+ .airFeed article,.airGrid .activeSequence{animation:airFocus .38s ease-out}
+}
+@keyframes airFocus{from{opacity:.45;translate:0 5px}to{opacity:1;translate:0 0}}
+@container(max-width:960px){
+ .airGrid{grid-template-columns:minmax(0,1fr)}
+ .airAside{grid-column:1;grid-row:auto;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+}
+@container(max-width:620px){
+ .airGrid .controlGrid,.airAside{grid-template-columns:minmax(0,1fr)}
+ .airGrid .sequence{grid-template-columns:22px minmax(0,1fr) 68px}
+ .airGrid .sequence>span:nth-child(2){display:none}
+ .airGrid .sequence>span:last-child{grid-column:2/-1}
+}
+
+:global(html:fullscreen) .room{position:fixed;inset:0;z-index:60;overflow:auto;min-height:0}

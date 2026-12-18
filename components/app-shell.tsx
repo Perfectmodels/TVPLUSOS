@@ -18,6 +18,7 @@ import { withTimeout } from "@/lib/async-timeout";
 
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const liveScreen=["/production/regie","/production/presentateur","/roles/realisateur","/roles/presentateur"].includes(pathname);
   const router = useRouter();
   const load = useTeamStore((s) => s.load);
   const error = useTeamStore((s) => s.error);
@@ -146,8 +147,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     <AccountGuard key={userId}><div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
       <Sidebar activeRole={activeRole} />
-      {userId&&<TeamComms key={"team-"+userId} userId={userId} reviewer={canAccessProductionModule(alertRole,alertAssignments,"overview",denied)}/>}
-      {userId&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(alertRole,alertAssignments,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
+      {userId&&<TeamComms liveScreen={liveScreen} key={"team-"+userId} userId={userId} reviewer={canAccessProductionModule(alertRole,alertAssignments,"overview",denied)}/>}
+      {userId&&!liveScreen&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(alertRole,alertAssignments,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
       <video aria-hidden="true" className="aos-motion-eye" autoPlay muted loop playsInline preload="auto" poster="/images/tvplus-eye.webp" src="/media/tvplus-eye.mp4" />
       <main id="contenu-principal" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 pb-20 overflow-x-clip md:min-h-screen">
         {(initializationError || error) && (
