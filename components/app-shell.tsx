@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import {AccountGuard} from "./account-guard";
 import { BrandLoader } from "@/components/brand-loader";
 import { BreakingAlert } from "@/components/breaking-alert";
 import { canAccessProductionModule } from "@/lib/production";
@@ -141,7 +142,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
+    <AccountGuard key={userId}><div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
       <Sidebar activeRole={activeRole} />
       {userId&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(alertRole,alertAssignments,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
@@ -155,6 +156,6 @@ export function AppShell({ children }: { children: ReactNode }) {
         <DashboardSwitcher activeRole={activeRole}/>
         <DashboardRoleProvider role={activeRole}>{children}</DashboardRoleProvider>
       </main>
-    </div>
+    </div></AccountGuard>
   );
 }

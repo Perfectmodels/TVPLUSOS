@@ -13,6 +13,7 @@ const running=new Set<string>();
 async function generate(request:Request,{params}:{params:{conductorId:string}}){
  const a=await authorizeProduction(request,["writing","presenter"]);if("response" in a)return a.response;
  if(a.appRole!=="admin"&&!["directeur_information","redacteur_en_chef","chef_edition","presentateur"].some(role=>hasBusinessRole(a.roleMetiers,role as "presentateur"|"chef_edition"|"redacteur_en_chef"|"directeur_information")))return fail("Vous ne pouvez pas rédiger les textes présentateur.",403);
+ if(a.presentedIds?.includes(params.conductorId)===false)return fail("Édition non attribuée.",403);
  if(!assignmentUUID.test(params.conductorId))return fail("Conducteur introuvable.",404);
  const raw=await request.text();if(raw.length>16000)return fail("Informations trop longues.",413);
  let b;try{b=JSON.parse(raw)}catch{return fail("Requête invalide.");}

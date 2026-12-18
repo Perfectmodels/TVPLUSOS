@@ -47,7 +47,7 @@ export async function PATCH(
   if (body.roleMetiers !== undefined || body.roleMetier !== undefined) {
     const roleMetiers = body.roleMetiers === undefined
       ? body.roleMetier === null ? [] : isRoleKey(body.roleMetier) ? [body.roleMetier] : null
-      : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 15 && body.roleMetiers.every(isRoleKey)
+      : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 16 && body.roleMetiers.every(isRoleKey)
         ? Array.from(new Set(body.roleMetiers as RoleKey[]))
         : null;
     if (roleMetiers === null) {
@@ -107,11 +107,15 @@ export async function PATCH(
     }
   }
 
-  const { data, error } = await authorization.client
-    .from("profiles")
-    .update({ ...updates, modified_by: authorization.userId })
-    .eq("id", params.userId)
+  const current=await authorization.client.from("profiles").select("nom,role,role_metier,role_metiers").eq("id",params.userId).single();
+  if(!current.data)return NextResponse.json({error:"Profil introuvable."},{status:404});
+  const result=params.userId===authorization.userId
+    ?await authorization.client.from("profiles").update({nom:updates.nom??current.data.nom,modified_by:authorization.userId}).eq("id",params.userId)
+    :await authorization.client.rpc("tv_sync_account",{uid:params.userId,actor:authorization.userId,mail:null,full_name:updates.nom??current.data.nom,level_key:updates.role??current.data.role,jobs:updates.role_metiers??normalizeRoleMetiers(current.data.role_metiers,current.data.role_metier),must_change:null});
+  if(result.error)return NextResponse.json({error:"Synchronisation du profil impossible."},{status:409});
+  const {data,error}=await authorization.client.from("profiles")
     .select("id, nom, role, role_metier, role_metiers, created_at")
+    .eq("id", params.userId)
     .maybeSingle();
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Ce compte est introuvable." }, { status: 404 });

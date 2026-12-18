@@ -10,6 +10,7 @@ const names:Record<ProductionModule,string>={newsroom:"Suivi rédaction et digit
 export default function Page(){
  const [accounts,setAccounts]=useState<Account[]>([]),[page,setPage]=useState(1),[total,setTotal]=useState(0),[selected,setSelected]=useState(""),[detail,setDetail]=useState<Detail|null>(null),[denied,setDenied]=useState<ProductionModule[]>([]),[reason,setReason]=useState(""),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const list=useCallback(async()=>{setLoading(true);setError("");try{const r=await authenticatedRequest("/api/admin/permissions?page="+page) as {accounts:Account[];total:number};setAccounts(r.accounts);setTotal(r.total)}catch(e){setError(e instanceof Error?e.message:"Comptes indisponibles.")}finally{setLoading(false)}},[page]);
+ useEffect(()=>{setSelected(new URLSearchParams(location.search).get("account")||"")},[]);
  useEffect(()=>{void list()},[list]);
  const load=useCallback(async(id:string,signal?:AbortSignal)=>{if(!id)return;setDetail(null);setError("");try{const r=await authenticatedRequest("/api/admin/permissions?account="+encodeURIComponent(id),{signal}) as Detail;if(!signal?.aborted){setDetail(r);setDenied(r.restriction?.denied_modules??[]);setReason("")}}catch(e){if(!signal?.aborted)setError(e instanceof Error?e.message:"Droits indisponibles.")}},[]);
  useEffect(()=>{const c=new AbortController();if(selected)void load(selected,c.signal);else setDetail(null);return()=>c.abort()},[selected,load]);

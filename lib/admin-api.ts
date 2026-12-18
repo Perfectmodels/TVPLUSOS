@@ -10,6 +10,8 @@ import {
 } from "@/lib/production";
 
 export type AdminContext = {
+  presentedIds?: string[];
+  changeRequired?: boolean;
   client: SupabaseClient;
   userId: string;
   appRole: AppRole;
@@ -20,7 +22,7 @@ export type AdminContext = {
 
 export type Authorization = AdminContext | { response: NextResponse };
 
-export async function authorizeUser(request: Request): Promise<Authorization> {
+export async function authorizeUser(request: Request, allowChange=false): Promise<Authorization> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const publishableKey =
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
@@ -93,12 +95,19 @@ export async function authorizeUser(request: Request): Promise<Authorization> {
       },
     });
 
+    const {session_id:sid}=JSON.parse(Buffer.from(token.split(".")[1],"base64url").toString());
+    const check=await client.rpc("tv_access_state",{uid:userData.user.id,sid});
+    if(check.error||!check.data)return {response:NextResponse.json({error:"Contrôle de session indisponible."},{status:503})};
+    if(!check.data.allowed||profile.role==="en_attente")return {response:NextResponse.json({error:"Session révoquée."},{status:401})};
+    if(check.data.change&&!allowChange)return {response:NextResponse.json({error:"Changement du mot de passe obligatoire."},{status:403})};
     const roleMetiers = normalizeRoleMetiers(profile.role_metiers, profile.role_metier);
-    const access=profile.role==="admin"||profile.role==="en_attente"?{data:null,error:null}:await client.from("account_module_restrictions").select("denied_modules").eq("account_id",userData.user.id).maybeSingle();
+    const access=profile.role==="admin"?{data:null,error:null}:await client.from("account_module_restrictions").select("denied_modules").eq("account_id",userData.user.id).maybeSingle();
     if(access.error)return {response:NextResponse.json({error:"Vérification des restrictions impossible."},{status:503})};
     const deniedModules=normalizeDeniedModules(access.data?.denied_modules);
     return {
       client,
+      presentedIds:profile.role!=="admin" && roleMetiers.includes("presentateur") && !roleMetiers.some(r=>["directeur_information","redacteur_en_chef","chef_edition","president_directeur_general","realisateur"].includes(r)) ? (check.data.presented??[]) : undefined,
+      changeRequired:check.data.change,
       deniedModules,
       userId: userData.user.id,
       appRole: profile.role,

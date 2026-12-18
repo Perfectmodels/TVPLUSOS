@@ -154,6 +154,7 @@ export const ROLES: RoleConfig[] = [
       ],
     },
   },
+ {key:"monteur",label:"Monteur",description:"Montage des reportages et livraison des sujets.",missions:["Monter les sujets","Livrer les fichiers"],indicateurs:[],dashboard:{agendaTitle:"Montage",focusTitle:"Livraisons",agenda:[],focus:[]}},
   {
     key: "realisateur",
     label: "Réalisateur",

@@ -6,6 +6,7 @@ export async function POST(request:Request){
  const b=await request.json().catch(()=>null);
  if(!b||typeof b.edition!=="string"||!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(b.edition)||!["open","close","read"].includes(b.action))return NextResponse.json({error:"Édition ou action invalide."},{status:400});
  const auth=await authorizeProduction(request,b.action==="read"?["writing","presenter"]:"writing");if("response" in auth)return auth.response;
+ if(auth.presentedIds?.includes(b.edition)===false)return NextResponse.json({error:"Édition non attribuée."},{status:403});
  const c=await auth.client.from("production_conductors").select("id,air_date").eq("id",b.edition).is("archived_at",null).maybeSingle();
  if(c.error||!c.data)return NextResponse.json({error:"Édition introuvable."},{status:404});
  if(b.action==="close"){

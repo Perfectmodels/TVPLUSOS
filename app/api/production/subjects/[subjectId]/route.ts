@@ -100,14 +100,14 @@ async function handlePATCH(
 
   const { data: current, error: currentError } = await authorization.client
     .from("production_subjects")
-    .select("id, jri_id, workflow_state,title,subject_type,responsible_member_id,booked_speaker_ids,updated_at")
+    .select("id, conductor_id, jri_id, workflow_state,title,subject_type,responsible_member_id,booked_speaker_ids,updated_at")
     .eq("id", params.subjectId)
     .is("archived_at", null)
     .maybeSingle();
   if (currentError) return NextResponse.json({ error: currentError.message }, { status: 500 });
   if (!current) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
   // A multi-role presenter may edit scripts on any visible sequence, while reporter-only fields still require assignment.
-  const requiresAssignment=isJournalist&&(!(isPresenter||isRealisator)||"angle" in body||"workflowState" in body);
+  const requiresAssignment=authorization.presentedIds?.includes(current.conductor_id)===false || isJournalist&&(!(isPresenter||isRealisator)||"angle" in body||"workflowState" in body);
   const member=requiresAssignment?await responsibleMemberFor(authorization).catch(()=>undefined):null;
   if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
   if (requiresAssignment && !ownsSubject(current,authorization.userId,member)) {

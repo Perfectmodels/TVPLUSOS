@@ -6,6 +6,7 @@ import { authorizeAdmin } from "@/lib/admin-api";
 const PAGE_SIZE = 50;
 
 type ProfileRow = {
+  matricule:string;
   id: string;
   nom: string;
   role: AppRole;
@@ -39,7 +40,7 @@ export async function GET(request: Request) {
     const profilesResult = ids.length
       ? await authorization.client
           .from("profiles")
-          .select("id, nom, role, role_metier, role_metiers, created_at")
+          .select("id, nom, role, role_metier, role_metiers, created_at, matricule")
           .in("id", ids)
       : { data: [], error: null };
 
@@ -53,7 +54,7 @@ export async function GET(request: Request) {
     const accounts = data.users.map((user) => {
       const profile = profiles.get(user.id);
       return {
-        id: user.id,
+        id: user.id, matricule:profile?.matricule,
         email: user.email ?? "",
         nom:
           profile?.nom ||
@@ -107,7 +108,7 @@ export async function POST(request: Request) {
   const nom = typeof body.nom === "string" ? body.nom.trim() : "";
   const roleMetiers: RoleKey[] | null = body.roleMetiers === undefined
     ? body.roleMetier === null ? [] : isRoleKey(body.roleMetier) ? [body.roleMetier] : []
-    : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 15 && body.roleMetiers.every(isRoleKey)
+    : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 16 && body.roleMetiers.every(isRoleKey)
       ? Array.from(new Set(body.roleMetiers as RoleKey[]))
       : null;
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -152,20 +153,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const { data: profile, error: profileError } = await authorization.client
-      .from("profiles")
-      .update({
-        nom,
-        role: body.role,
-        role_metier: roleMetiers[0] ?? null,
-        role_metiers: roleMetiers,
-        modified_by: authorization.userId,
-      })
-      .eq("id", data.user.id)
-      .select("id, nom, role, role_metier, role_metiers, created_at")
-      .single();
-
-    if (profileError) {
+    const sync=await authorization.client.rpc("tv_sync_account",{uid:data.user.id,actor:authorization.userId,mail:email,full_name:nom,level_key:body.role,jobs:roleMetiers,must_change:direct?body.forceChange===true:null});
+    const {data:profile,error:profileError}=sync.error?{data:null,error:sync.error}:await authorization.client.from("profiles").select("id,nom,role,role_metier,role_metiers,created_at,matricule").eq("id",data.user.id).single();
+    if (profileError || !profile) {
       let rollbackError: string | null = null;
       try {
         const rollback = await authorization.client.auth.admin.deleteUser(data.user.id);
@@ -176,8 +166,8 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           error: rollbackError
-            ? `Le compte a été créé, mais son profil n’a pas pu être configuré (${profileError.message}). La suppression automatique a échoué (${rollbackError}) ; supprimez manuellement l’invitation ${email}.`
-            : `Création annulée : impossible de configurer le profil (${profileError.message}).`,
+            ? `Le compte a été créé, mais son profil n’a pas pu être configuré (${profileError?.message}). La suppression automatique a échoué (${rollbackError}) ; supprimez manuellement l’invitation ${email}.`
+            : `Création annulée : impossible de configurer le profil (${profileError?.message}).`,
         },
         { status: 500 },
       );
@@ -191,7 +181,7 @@ export async function POST(request: Request) {
       {
         auditWarning: !!audit.error,
         account: {
-          id: profile.id,
+          id: profile.id, matricule:profile.matricule,
           email: data.user.email ?? email,
           nom: profile.nom,
           role: profile.role,

@@ -5,7 +5,7 @@ import {isRoleKey,type RoleKey} from "@/lib/types";
 import {responsibleMemberFor,ownsSubject} from "@/lib/staff-account";
 import {workDay} from "@/lib/newsroom";
 export const dynamic="force-dynamic";
-const modules:Record<RoleKey,ProductionModule>={directeur_information:"overview",president_directeur_general:"reports",redacteur_en_chef:"writing",chef_edition:"writing",journaliste:"timeline",correspondant:"timeline",realisateur:"presenter",community_manager:"digital",presentateur:"presenter",maquilleuse:"guests",regie_son_image:"guests",secretariat:"guests",juriste:"tasks",documentaliste:"archives",pole_innovation_tech:"tasks"};
+const modules:Record<RoleKey,ProductionModule>={directeur_information:"overview",president_directeur_general:"reports",redacteur_en_chef:"writing",chef_edition:"writing",journaliste:"timeline",correspondant:"timeline",monteur:"tasks",realisateur:"presenter",community_manager:"digital",presentateur:"presenter",maquilleuse:"guests",regie_son_image:"guests",secretariat:"guests",juriste:"tasks",documentaliste:"archives",pole_innovation_tech:"tasks"};
 const detailedRoles:RoleKey[]=["directeur_information","president_directeur_general","redacteur_en_chef","chef_edition","realisateur","presentateur","community_manager","regie_son_image","journaliste","correspondant"];
 const response=(data:object,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private,no-store"}});
 export async function GET(request:Request){
@@ -22,7 +22,7 @@ export async function GET(request:Request){
   a.client.from("production_conductors").select("id").eq("workflow_state","transfere_antenne").eq("air_date",workDay()).is("archived_at",null).order("updated_at",{ascending:false}).limit(12)
  ]);
  if(live.error||standby.error)return response({error:"Suivi antenne indisponible."},503);
- const ids=Array.from(new Set([...(live.data??[]).map(s=>s.conductor_id),...(standby.data??[]).map(s=>s.id)]));
+ const ids=Array.from(new Set([...(live.data??[]).map(s=>s.conductor_id),...(standby.data??[]).map(s=>s.id)])).filter(id=>reporter||a.presentedIds?.includes(id)!==false);
  if(!ids.length)return response({editions:[],serverNow:Date.now()});
  const [editions,subjects]=await Promise.all([
   a.client.from("production_conductors").select("id,name,air_date,workflow_state,updated_at").in("id",ids).is("archived_at",null).not("workflow_state","in","(clos,archive)"),

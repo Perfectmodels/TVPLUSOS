@@ -15,7 +15,7 @@ export async function GET(request:Request,{params}:{params:{conductorId:string}}
  if(error)return NextResponse.json({error:error.message},{status:500});
  if(!edition)return NextResponse.json({error:"Conducteur introuvable."},{status:404});
  const manager=auth.appRole==="admin"||(["president_directeur_general","directeur_information","redacteur_en_chef","chef_edition"] as const).some(role=>hasBusinessRole(auth.roleMetiers,role));
- if(!manager&&!canAccessProductionModule(auth.appRole,auth.roleMetiers,"presenter",auth.deniedModules)&&(hasBusinessRole(auth.roleMetiers,"journaliste")||hasBusinessRole(auth.roleMetiers,"correspondant"))){
+ if(auth.presentedIds?.includes(id)===false || !manager&&!canAccessProductionModule(auth.appRole,auth.roleMetiers,"presenter",auth.deniedModules)&&(hasBusinessRole(auth.roleMetiers,"journaliste")||hasBusinessRole(auth.roleMetiers,"correspondant"))){
   const member=await responsibleMemberFor(auth).catch(()=>undefined);
   if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
   const assigned=await db.from("production_subjects").select("id").eq("conductor_id",id).or(assignmentFilter(auth.userId,member)).is("archived_at",null).limit(1);

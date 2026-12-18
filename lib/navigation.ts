@@ -48,7 +48,8 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
       ...ROLES.filter((role) => roles.includes(role.key)).map((role) => ({ href: `/roles/${role.key}`, label: `Espace ${role.label}` })),
     ] },
     { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
-    { key: "systeme", label: "Administration système", items: [
+    { key: "systeme", label: "Administration", items: [
+      {href:"/collaborateurs?tab=accounts",label:"Collaborateurs et comptes",adminOnly:true},
       { href: "/administration/systeme", label: "Configuration et services", adminOnly: true },
       { href: "/administration/emissions", label: "Catalogue des émissions", adminOnly: true },
       { href: "/administration/permissions", label: "Permissions personnalisées", adminOnly: true },

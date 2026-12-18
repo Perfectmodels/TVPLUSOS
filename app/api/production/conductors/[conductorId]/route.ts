@@ -63,7 +63,8 @@ export async function GET(
     hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
     hasBusinessRole(authorization.roleMetiers, "chef_edition");
   const isReporter = (hasBusinessRole(authorization.roleMetiers, "journaliste") ||
-    hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canAccessProductionModule(authorization.appRole,authorization.roleMetiers,"presenter",authorization.deniedModules);
+    hasBusinessRole(authorization.roleMetiers, "correspondant")) && (!canAccessProductionModule(authorization.appRole,authorization.roleMetiers,"presenter",authorization.deniedModules) || authorization.presentedIds?.includes(params.conductorId)===false);
+  if(!isReporter && authorization.presentedIds?.includes(params.conductorId)===false)return NextResponse.json({error:"Édition non attribuée."},{status:403});
   const member=isReporter&&!canReviewAll?await responsibleMemberFor(authorization).catch(()=>undefined):null;
   if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
   const visibleRows =

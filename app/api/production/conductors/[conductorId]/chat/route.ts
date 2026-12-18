@@ -8,7 +8,7 @@ async function access(request:Request,id:string):Promise<{response:NextResponse}
  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return {response:fail("Édition introuvable.",404)};
  const c=await a.client.from("production_conductors").select("id,workflow_state").eq("id",id).is("archived_at",null).maybeSingle();
  if(c.error||!c.data)return {response:fail("Édition indisponible.",404)};
- if(!canAccessProductionModule(a.appRole,a.roleMetiers,"writing")&&!canAccessProductionModule(a.appRole,a.roleMetiers,"presenter")){
+ if(a.presentedIds?.includes(id)===false || !canAccessProductionModule(a.appRole,a.roleMetiers,"writing")&&!canAccessProductionModule(a.appRole,a.roleMetiers,"presenter")){
   const member=await responsibleMemberFor(a).catch(()=>undefined);
   if(member===undefined)return {response:fail("Liaison indisponible.",503)};
   const row=await a.client.from("production_subjects").select("id").eq("conductor_id",id).is("archived_at",null).or(assignmentFilter(a.userId,member)).limit(1);

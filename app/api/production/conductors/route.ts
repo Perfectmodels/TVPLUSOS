@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     query=query.not("archived_at","is",null).neq("workflow_state","archive");
   }else if(canReviewAll && new URL(request.url).searchParams.get("archives")==="1") query=query.eq("workflow_state","archive");
   else query=query.is("archived_at",null);
-  if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll && !canAccessProductionModule(authorization.appRole,authorization.roleMetiers,"presenter",authorization.deniedModules)) {
+  if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll && (authorization.presentedIds || !canAccessProductionModule(authorization.appRole,authorization.roleMetiers,"presenter",authorization.deniedModules))) {
     const member=await responsibleMemberFor(authorization).catch(()=>undefined);
     if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
     const { data: assignments, error: assignmentError } = await authorization.client
@@ -58,8 +58,12 @@ export async function GET(request: Request) {
     const assignedConductorIds = Array.from(
       new Set((assignments ?? []).map((assignment) => assignment.conductor_id)),
     );
+    assignedConductorIds.push(...(authorization.presentedIds??[]));
     if (!assignedConductorIds.length) return NextResponse.json({ conductors: [] });
     query = query.in("id", assignedConductorIds);
+  } else if(authorization.presentedIds){
+    if(!authorization.presentedIds.length)return NextResponse.json({conductors:[]});
+    query=query.in("id",authorization.presentedIds);
   }
   const { data, error } = await query;
 

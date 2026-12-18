@@ -5,6 +5,7 @@ export const ROLE_KEYS = [
   "chef_edition",
   "journaliste",
   "correspondant",
+  "monteur",
   "realisateur",
   "community_manager",
   "presentateur",

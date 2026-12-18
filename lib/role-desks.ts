@@ -63,6 +63,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "/cms",
     "/veille"
   ],
+  "monteur":["Montage","Suivez vos travaux de montage."],
   "realisateur": [
     "Conduite du direct",
     "Vérifiez l’ordre des séquences et coordonnez le passage à l’antenne.",

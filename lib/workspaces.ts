@@ -130,6 +130,7 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
       { key: "contact", label: "Source / contact", placeholder: "Référence de terrain" },
     ],
   },
+  monteur:{title:"Montage",description:"Montage et livraison des sujets",collectionLabel:"Montages",types:[{value:"montage",label:"Montage"}],fields:[]},
   realisateur: {
     title: "Espace réalisation",
     description: "Suivez les éléments techniques et les séquences nécessaires à la conduite du direct.",
