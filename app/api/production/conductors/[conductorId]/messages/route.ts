@@ -22,7 +22,7 @@ export async function GET(request:Request,{params}:{params:{conductorId:string}}
   if(assigned.error)return NextResponse.json({error:assigned.error.message},{status:500});
   if(!assigned.data?.length)return NextResponse.json({error:"Accès à cette édition refusé."},{status:403});
  }
- const {data,error:messageError}=await db.from("production_public_messages").select("id,name,recipient,body,created_at").eq("conductor_id",id).order("created_at",{ascending:false}).order("id").limit(100);
- if(messageError)return NextResponse.json({error:"Registre des messages indisponible. Vérifiez la migration 0027 et l’import des messages."},{status:503});
- return NextResponse.json({messages:data??[]},{headers:{"Cache-Control":"private, no-store"}});
+ const {data,error:readError}=await db.rpc("read_tv_audience",{p_edition:id,p_list:false});
+ if(readError||!Array.isArray(data?.messages))return NextResponse.json({error:"Lecture des réactions indisponible."},{status:503});
+ return NextResponse.json({messages:data.messages},{headers:{"Cache-Control":"private, no-store"}});
 }
