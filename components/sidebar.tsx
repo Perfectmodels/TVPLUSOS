@@ -30,7 +30,23 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
   const drawer = useRef<HTMLElement>(null);
   const denied=useTeamStore(s=>s.deniedModules);
   const primary=useTeamStore(s=>s.roleMetier);
-  const sections = activeRole ? roleDashboardSections(appRole,roleMetiers,activeRole,denied) : getNavigationSections(appRole, roleMetiers,denied);
+  const available = activeRole ? roleDashboardSections(appRole,roleMetiers,activeRole,denied) : getNavigationSections(appRole, roleMetiers,denied);
+  // Keep direct shortcuts in search and in role-specific dashboards.
+  const grouped=!activeRole&&!needle;
+  const sections=grouped?available.map(section=>({...section,items:section.items
+    .filter(item=>!["/redaction?tab=decisions","/redaction?tab=missions"].includes(item.href)
+      && !(appRole==="admin"&&item.href==="/collaborateurs"))
+    .map(item=>{
+      if(item.href==="/redaction?tab=conferences")return {...item,label:"Conférences, décisions et missions"};
+      if(item.href==="/collaborateurs?tab=accounts")return {...item,label:"Personnel, comptes et droits"};
+      return item;
+    })
+  })).filter(section=>section.items.length):available;
+  const matches=(href:string)=>{
+    if(grouped&&href==="/redaction?tab=conferences")return pathname==="/redaction";
+    if(grouped&&href==="/collaborateurs?tab=accounts")return pathname==="/collaborateurs";
+    return isNavigationItemActive(href,pathname,queryTab);
+  };
   const homeHref=activeRole?"/roles/"+activeRole:defaultDashboard(appRole,roleMetiers,primary);
   const visible=needle?sections.map(section=>({...section,items:section.items.filter(item=>clean(section.label+" "+item.label).includes(needle))})).filter(section=>section.items.length):sections;
   useEffect(() => {
@@ -81,14 +97,14 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
       {needle&&!visible.length&&<p role="status" className="px-2 pb-3 text-sm">Aucun outil trouvé.</p>}
       <p className="nav-caption mb-3 px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">{activeRole ? "Espace métier" : appRole === "admin" ? "Administration générale" : "Mon espace de travail"}</p>{appRole !== "admin" && <NotificationCenter />}</div>
       <nav aria-label="Espaces de travail" className="space-y-1">{visible.map((section) => {
-        const active = section.items.some((item) => isNavigationItemActive(item.href, pathname, queryTab));
+        const active = section.items.some((item) => matches(item.href));
         const route = JSON.stringify([pathname, queryTab, activeRole]);
         const open = !!needle || (expanded?.route === route ? expanded.key === section.key : active || (sections.length === 1));
         return <div key={section.key} data-current={active}><button disabled={!!needle} type="button" title={section.label} aria-label={section.label} aria-controls={`nav-${section.key}`} aria-expanded={open} onClick={() => {
           if (collapsed && window.matchMedia("(min-width: 768px)").matches) { toggleCollapsed(); setExpanded({route,key:section.key}); }
           else setExpanded({route,key:open ? null : section.key});
         }} className={cn("sidebar-section-button flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition-colors", active ? "bg-blue-500/15 text-blue-100" : "text-slate-300 hover:bg-white/5 hover:text-white")}><NavigationIcon name={section.key} /><span className="sidebar-expanded-only min-w-0 flex-1">{section.label}</span><span aria-hidden="true" className="nav-angle sidebar-expanded-only"/></button>
-          <div hidden={!open} id={`nav-${section.key}`} className="sidebar-submenu my-1 ml-5 space-y-0.5 border-l border-white/10 pl-3">{section.items.map((item) => { const selected = isNavigationItemActive(item.href, pathname, queryTab); return <Link key={item.href} href={item.href} onClick={() => selectLink(item.href)} aria-current={selected ? "page" : undefined} className={cn("block min-h-10 rounded-lg px-3 py-2.5 text-xs leading-5", selected ? "bg-white/10 font-bold text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>{item.label}</Link>; })}</div>
+          <div hidden={!open} id={`nav-${section.key}`} className="sidebar-submenu my-1 ml-5 space-y-0.5 border-l border-white/10 pl-3">{section.items.map((item) => { const selected = matches(item.href); return <Link key={item.href} href={item.href} onClick={() => selectLink(item.href)} aria-current={selected ? "page" : undefined} className={cn("block min-h-10 rounded-lg px-3 py-2.5 text-xs leading-5", selected ? "bg-white/10 font-bold text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>{item.label}</Link>; })}</div>
         </div>;
       })}</nav>
       {supabase && <button type="button" onClick={async () => { await supabase?.auth.signOut(); router.replace("/login"); }} aria-label="Se déconnecter" title="Se déconnecter" className="nav-exit mt-auto flex min-h-12 items-center justify-center gap-2 border-t border-white/10 pt-4 text-xs text-slate-400 hover:text-white"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" strokeWidth="1.8"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg><span className="sidebar-expanded-only">Se déconnecter</span></button>}
