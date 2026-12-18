@@ -26,7 +26,7 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  const inbox=useRef<HTMLElement>(null),seen=useRef<Set<string>|null>(null);
  const sorted=[...sequences].sort((a,b)=>a.position-b.position);
  const active=sorted.find(s=>s.live_state==="antenne");
- const chosen=(follow&&active?active:sorted.find(s=>s.id===picked))??sorted.find(s=>s.script.trim())??sorted[0];
+ const chosen=(follow&&(active||focusedId)?active??sorted.find(s=>s.id===focusedId):sorted.find(s=>s.id===picked))??sorted.find(s=>s.script?.trim())??sorted[0];
  const content=message?[(message.name||"Anonyme")+" : ",message.body].join("\n\n"):chosen?.script||"Aucun script enregistré pour cette séquence.";
  const source=message?"Message du public":chosen?heading(chosen):"Aucune séquence";
  const sourceKey=message?"message:"+message.id:"sequence:"+(chosen?.id??"");
@@ -68,7 +68,7 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  function showMessage(m:Message){setMessage(m);setFollow(false);show()}
  const filtered=messages.filter(m=>[m.name,m.recipient,m.body].join(" ").toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr")));
  return <section className={css.desk+(view==="console"?" "+css.consoleDesk:"")} aria-label="Espace présentateur">
- <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="console"?"Messages et prompteur":view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="console"?"Déplaçable et redimensionnable":view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);if(view==="console"&&!active&&focusedId){setPicked(focusedId);setFollow(false)}else setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
+ <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="console"?"Messages et prompteur":view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="console"?"Déplaçable et redimensionnable":view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);if(view==="console"&&focusedId&&active&&active.id!==focusedId){setPicked(focusedId);setFollow(false)}else setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
  <div className={view==="both"?css.grid:"space-y-3"}>{view!=="public"&&view!=="console"&&<section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
  {active&&<p className={css.live}>● À l’antenne · {heading(active)}</p>}
  <div className={css.scriptList}>{sorted.length?sorted.map(s=><button className={css.scriptRow} key={s.id} onClick={()=>choose(s.id)}><span><small>{s.block_title||"Séquence"}{s.live_state==="antenne"?" · EN DIRECT":""}</small><b>{heading(s)}</b></span><span>{s.script.trim()?"Lire ↗":"Non rédigé"}</span></button>):<p>Aucune séquence dans ce conducteur.</p>}</div>

@@ -1,0 +1,63 @@
+.tv-desk .aos-switch {
+  display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;
+}
+.aos-switch [role=group] {
+  display:flex; padding:4px; background:#e3ebf5; border-radius:15px; max-width:100%;
+}
+.tv-desk .aos-switch [aria-pressed] {
+  background:transparent; color:#384f6c; border:0; border-radius:11px;
+  padding:0 clamp(9px,1.5vw,22px); min-height:42px; font-size:13px; font-weight:650;
+}
+.tv-desk .aos-switch [aria-pressed=true] {
+  background:linear-gradient(120deg,#102447,#15448e); color:white; box-shadow:0 3px 8px #102b5830;
+}
+.aos-switch form { min-width:0; flex:1 1 315px }
+.aos-switch input { min-width:0; flex:1 }
+.tv-desk .aos-panel {display:grid; grid-template-columns:minmax(0,1fr); gap:16px}
+.tv-desk .aos-panel>* {min-width:0}
+#main-navigation .sidebar-submenu [aria-current=page] {
+  background:linear-gradient(100deg,#2464bb70,#2464bb20); box-shadow:inset 3px 0 #6ccfff;
+}
+.tv-desk :is(a,button):focus-visible, #main-navigation :is(a,button):focus-visible {
+  outline:3px solid #399bff; outline-offset:2px;
+}
+@keyframes aos-enter {
+  from {opacity:0; translate:0 9px}
+  to {opacity:1; translate:0 0}
+}
+@keyframes aos-sweep {
+  from {transform:translateX(-130%) skewX(-22deg)}
+  to {transform:translateX(390%) skewX(-22deg)}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .tv-desk .desk-top>*, .aos-panel>*, #main-navigation .sidebar-submenu:not([hidden]) {
+    animation:aos-enter 360ms cubic-bezier(.2,.8,.2,1) backwards;
+  }
+  .tv-desk .desk-top>:nth-child(2),.aos-panel>:nth-child(2){animation-delay:45ms}
+  .tv-desk .desk-top>:nth-child(3),.aos-panel>:nth-child(3){animation-delay:90ms}
+  .tv-desk .desk-top>:nth-child(4){animation-delay:135ms}
+  .tv-desk .desk-top>:nth-child(5){animation-delay:180ms}
+  .tv-desk .desk-camera {overflow:hidden}
+  .tv-desk .desk-camera::after {
+    content:""; position:absolute; inset:0 auto 0 0; width:38%; pointer-events:none;
+    background:linear-gradient(90deg,transparent,#b2ebff33,transparent);
+    animation:aos-sweep 1250ms 250ms cubic-bezier(.3,.1,.2,1) both;
+  }
+  .tv-desk .desk-stat,.aos-switch button,#main-navigation .sidebar-submenu a {
+    transition:translate 220ms cubic-bezier(.2,.8,.2,1), box-shadow 220ms, background-color 180ms, color 180ms;
+  }
+  @media (hover:hover) {
+    .tv-desk .desk-stat:hover {translate:0 -3px;box-shadow:0 12px 24px #132e551a}
+    .aos-switch button:hover {translate:0 -1px}
+    #main-navigation .sidebar-submenu a:hover {translate:3px 0}
+  }
+}
+@media (prefers-reduced-motion:reduce) {
+  .tv-desk .desk-camera video {display:none}
+  .tv-desk .desk-camera {background:url('/images/tvplus-eye.webp') center/cover no-repeat}
+  .tv-desk .desk-top *, #main-navigation * {transition:none!important; animation:none!important}
+}
+.tv-desk .aos-panel[hidden] {display:none}
+@media (min-width:1100px) {
+  .tv-desk .aos-panel .desk-middle {grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}
+}

@@ -3,7 +3,7 @@ import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import { BroadcastBoard } from "./broadcast-board";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { KpiCard } from "@/components/kpi-card";
 import { CentralIndicators } from "@/components/central-indicators";
 import { ActivityChart } from "@/components/activity-chart";
@@ -106,11 +106,6 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [severityFilter, setSeverityFilter] = useState("all");
-  const [alertOpen, setAlertOpen] = useState(false);
-  const [alertTitle, setAlertTitle] = useState("");
-  const [alertDetail, setAlertDetail] = useState("");
-  const [alertSeverity, setAlertSeverity] = useState<"attention" | "urgent">("attention");
-  const [alertSaving, setAlertSaving] = useState(false);
   const [scheduleFilter, setScheduleFilter] = useState<"all" | "direct" | "pending">("all");
 
   const loadOverview = useCallback(async () => {
@@ -163,28 +158,11 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
       .includes(query),
   );
 
-  const saveAlert = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setAlertSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      await authenticatedRequest("/api/production/alerts", {
-        method: "POST",
-        body: JSON.stringify({ title: alertTitle, detail: alertDetail, severity: alertSeverity }),
-      });
-      setAlertTitle("");
-      setAlertDetail("");
-      setAlertSeverity("attention");
-      setAlertOpen(false);
-      setNotice("L’alerte a été enregistrée.");
-      await loadOverview();
-    } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Impossible d’enregistrer l’alerte.");
-    } finally {
-      setAlertSaving(false);
-    }
-  };
+  useEffect(()=>{
+    const refresh=()=>void loadOverview();
+    window.addEventListener("aos:alerts-updated",refresh);
+    return()=>window.removeEventListener("aos:alerts-updated",refresh);
+  },[loadOverview]);
 
   const resolveAlert = async (alert: ProductionAlert) => {
     setError(null);
@@ -268,7 +246,7 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
           </div>
           <button
             type="button"
-            onClick={() => setAlertOpen(true)}
+            onClick={() => window.dispatchEvent(new CustomEvent("aos:communication",{detail:{direct:true}}))}
             className="rounded-xl bg-navy px-5 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-blue-900"
           >
             Créer une alerte <span aria-hidden="true">→</span>
@@ -501,41 +479,6 @@ export function ProductionOverview({ title = "Tableau de bord" }: { title?: stri
         </section>
       </main>
 
-      {alertOpen && (
-        <div role="dialog" aria-modal="true" aria-labelledby="create-alert-title" className="fixed inset-0 z-30 flex items-center justify-center bg-slate-950/60 p-4">
-          <form onSubmit={saveAlert} className="w-full max-w-lg space-y-4 rounded-2xl bg-white p-6 shadow-2xl">
-            <div>
-              <h2 id="create-alert-title" className="text-xl font-black text-navy">Créer une alerte</h2>
-              <p className="mt-1 text-sm text-slate-500">Signalez un point de production à l’équipe autorisée.</p>
-            </div>
-            <label className="block space-y-1.5 text-sm font-semibold text-slate-700">
-              Titre
-              <input required maxLength={120} value={alertTitle} onChange={(event) => setAlertTitle(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
-            </label>
-            <label className="block space-y-1.5 text-sm font-semibold text-slate-700">
-              Détail
-              <textarea rows={3} maxLength={1000} value={alertDetail} onChange={(event) => setAlertDetail(event.target.value)} className="w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
-            </label>
-            <label className="block space-y-1.5 text-sm font-semibold text-slate-700">
-              Niveau
-              <select value={alertSeverity} onChange={(event) => setAlertSeverity(event.target.value === "urgent" ? "urgent" : "attention")} className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal">
-                <option value="attention">À suivre</option>
-                <option value="urgent">Urgent</option>
-              </select>
-            </label>
-            <aside data-priority={alertSeverity} className="p-4 rounded-xl break-words">
-              <small>Aperçu interne · {alertSeverity==="urgent"?"Urgent":"À suivre"}</small>
-              <h3 className="font-bold">{alertTitle||"Titre de l’alerte"}</h3><p>{alertDetail}</p>
-            </aside>
-            <div className="flex justify-end gap-3">
-              <button type="button" onClick={() => setAlertOpen(false)} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700">Annuler</button>
-              <button type="submit" disabled={alertSaving} className="rounded-lg bg-navy px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-                {alertSaving ? "Enregistrement…" : "Créer l’alerte"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   );
 }
