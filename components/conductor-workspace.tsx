@@ -746,7 +746,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             onLiveAction={controlLive}
           />
         )}
-        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject}/><EditionQR key={selectedId} id={selectedId} canManage={canEdit}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
+        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject}/><EditionQR key={selectedId} id={selectedId} canManage={canEdit}/><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></>}
       </div>
       <ConfirmDialog
         open={!!subjectToArchive}

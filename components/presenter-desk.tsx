@@ -1,5 +1,6 @@
 "use client";
 import {useCallback,useEffect,useRef,useState,type PointerEvent as ReactPointerEvent} from "react";
+import {notify} from "./toast-viewport";
 import {createPortal} from "react-dom";
 import {authenticatedRequest} from "@/lib/api-client";
 import {useNewsroomRealtime} from "@/lib/use-newsroom-realtime";
@@ -21,6 +22,7 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  const [follow,setFollow]=useState(true),[picked,setPicked]=useState(""),[message,setMessage]=useState<Message|null>(null);
  const [font,setFont]=useState(32),[speed,setSpeed]=useState(40),[playing,setPlaying]=useState(false),[mirror,setMirror]=useState(false);
  const reader=useRef<HTMLDivElement>(null),gesture=useRef<Gesture|null>(null),previous=useRef<PromptRect|null>(null),request=useRef(0),pending=useRef(false),queued=useRef(false);
+ const inbox=useRef<HTMLElement>(null),seen=useRef<Set<string>|null>(null);
  const sorted=[...sequences].sort((a,b)=>a.position-b.position);
  const active=sorted.find(s=>s.live_state==="antenne");
  const chosen=(follow&&active?active:sorted.find(s=>s.id===picked))??sorted.find(s=>s.script.trim())??sorted[0];
@@ -29,11 +31,24 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  const sourceKey=message?"message:"+message.id:"sequence:"+(chosen?.id??"");
  useEffect(()=>{setMounted(true);setRect(initialRect());const resize=()=>setRect(r=>bounds(r));window.addEventListener("resize",resize);return()=>window.removeEventListener("resize",resize)},[]);
  const load=useCallback(async function load(){if(pending.current){queued.current=true;return}pending.current=true;const token=++request.current;setLoading(true);setError("");
-  try{const r=await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(conductorId)+"/messages") as {messages:Message[]};if(token===request.current)setMessages(r.messages);}
+  try{const r=await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(conductorId)+"/messages") as {messages:Message[]};if(token===request.current){
+    const previous=seen.current;
+    const incoming=previous?r.messages.filter(m=>!previous.has(m.id)):[];
+    seen.current=new Set(r.messages.map(m=>m.id));
+    setMessages(r.messages);
+    if(incoming.length&&view!=="prompter"){
+      const count=incoming.length;
+      notify({id:"audience-"+conductorId,kind:"info",title:count===1?"Nouveau message du public":count+" nouveaux messages du public",
+        description:incoming[0].name||"Anonyme",actionLabel:"Voir",action:()=>{
+          setQuery("");inbox.current?.scrollIntoView({block:"center",behavior:"smooth"});
+          const list=inbox.current?.querySelector("article")?.parentElement;if(list)list.scrollTop=0;
+        }});
+    }
+  }}
   catch(e){if(token===request.current)setError(e instanceof Error?e.message:"Messages indisponibles.");}
   finally{if(token===request.current){pending.current=false;setLoading(false);if(queued.current){queued.current=false;void load()}}}
- },[conductorId]);
- useEffect(()=>{pending.current=false;queued.current=false;setMessages([]);void load();return()=>{++request.current;pending.current=false;queued.current=false}},[load]);
+ },[conductorId,view]);
+ useEffect(()=>{pending.current=false;queued.current=false;seen.current=null;setMessages([]);void load();return()=>{++request.current;pending.current=false;queued.current=false}},[load]);
  useNewsroomRealtime(()=>void load(),["production_public_messages"]);
  useEffect(()=>{const focus=()=>void load();const timer=window.setInterval(()=>{if(!document.hidden)void load()},5000);window.addEventListener("focus",focus);return()=>{window.removeEventListener("focus",focus);window.clearInterval(timer)}},[load]);
  useEffect(()=>{setPlaying(false);if(reader.current)reader.current.scrollTop=0},[sourceKey]);
@@ -52,11 +67,11 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  function showMessage(m:Message){setMessage(m);setFollow(false);show()}
  const filtered=messages.filter(m=>[m.name,m.recipient,m.body].join(" ").toLocaleLowerCase("fr").includes(query.toLocaleLowerCase("fr")));
  return <section className={css.desk+(view==="console"?" "+css.consoleDesk:"")} aria-label="Espace présentateur">
- <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="console"?"Prompteur flottant":view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="console"?"Déplaçable et redimensionnable":view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);if(view==="console"&&!active&&focusedId){setPicked(focusedId);setFollow(false)}else setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
+ <header className={css.header}><div><small>TV+ AOS / ASSISTANCE ANTENNE</small><h2>{view==="console"?"Messages et prompteur":view==="public"?"Messages des téléspectateurs":view==="prompter"?"Prompteur":"Scripts et messages du public"}</h2><p>{view==="console"?"Déplaçable et redimensionnable":view==="public"?"Consultez les réactions et choisissez les messages à lire à l’antenne.":"Lisez les textes enregistrés sans quitter cette édition."}</p></div>{view!=="public"&&<button className={css.primary} onClick={()=>{if(!open&&!minimized){setMessage(null);if(view==="console"&&!active&&focusedId){setPicked(focusedId);setFollow(false)}else setFollow(true)}show()}}>{open?"Afficher le prompteur":"Ouvrir le prompteur ↗"}</button>}</header>
  <div className={view==="both"?css.grid:"space-y-3"}>{view!=="public"&&view!=="console"&&<section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
  {active&&<p className={css.live}>● À l’antenne · {heading(active)}</p>}
  <div className={css.scriptList}>{sorted.length?sorted.map(s=><button className={css.scriptRow} key={s.id} onClick={()=>choose(s.id)}><span><small>{s.block_title||"Séquence"}{s.live_state==="antenne"?" · EN DIRECT":""}</small><b>{heading(s)}</b></span><span>{s.script.trim()?"Lire ↗":"Non rédigé"}</span></button>):<p>Aucune séquence dans ce conducteur.</p>}</div>
- </section>}{view!=="prompter"&&<section className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length} · Actualisation automatique</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>
+ </section>}{view!=="prompter"&&<section ref={inbox} className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length} · Actualisation automatique</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>
  <input className={css.search} aria-label="Rechercher dans les messages" placeholder="Rechercher un nom ou un message" value={query} onChange={e=>setQuery(e.target.value)}/>
  {error&&<p role="alert" className={css.error}>{error}</p>}
  {!loading&&!error&&!filtered.length&&<p className={css.empty}>{messages.length?"Aucun résultat.":"Aucun message associé à cette édition."}</p>}
