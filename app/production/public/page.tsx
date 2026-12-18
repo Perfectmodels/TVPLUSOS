@@ -16,12 +16,12 @@ export default function AudiencePage(){
  const load=useCallback(async function load(){
   if(pending.current){queued.current=true;return}
   pending.current=true;const token=++generation.current;
-  try{const d=await authenticatedRequest("/api/production/public?edition="+encodeURIComponent(edition)) as Data;if(token!==generation.current)return;setData(d);setError("");setLastUpdated(new Date().toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville"}))}
+  try{const d=await authenticatedRequest("/api/production/public?edition="+encodeURIComponent(edition)+"&t="+Date.now(),{timeoutMs:8000}) as Data;if(token!==generation.current)return;setData(d);setError("");setLastUpdated(new Date().toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville"}))}
   catch(e){if(token===generation.current)setError(e instanceof Error?e.message:"Chargement impossible.")}
   finally{if(token===generation.current){pending.current=false;if(queued.current){queued.current=false;void load()}}}
  },[edition]);
  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("edition");if(id)setEdition(id);},[]);
- useEffect(()=>{pending.current=false;queued.current=false;setData(null);setLastUpdated("");void load();const focus=()=>{if(!document.hidden)void load()};const timer=window.setInterval(focus,5000);window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);return()=>{++generation.current;pending.current=false;queued.current=false;window.clearInterval(timer);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus)}},[load]);
+ useEffect(()=>{pending.current=false;queued.current=false;setData(null);setLastUpdated("");void load();const focus=()=>{if(!document.hidden)void load()};const timer=window.setInterval(focus,2000);window.addEventListener("focus",focus);document.addEventListener("visibilitychange",focus);return()=>{++generation.current;pending.current=false;queued.current=false;window.clearInterval(timer);window.removeEventListener("focus",focus);document.removeEventListener("visibilitychange",focus)}},[load]);
  useNewsroomRealtime(()=>void load(),["production_public_messages","production_alerts"]);
  return <><PageHeader eyebrow="Antenne · TV+ Afrique" title="Messages du public et alertes info" description="Réactions reçues pendant les émissions." actions={<div className="flex gap-2"><button className="aos-chip" onClick={()=>void load()}>Actualiser</button>{admin&&<Link className="aos-chip" href="/production/public/contacts">Contacts WhatsApp</Link>}</div>}/><div className="space-y-4 p-5">
  {error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}

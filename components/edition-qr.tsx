@@ -6,6 +6,7 @@ export function EditionQR({id,canManage=true,expanded=false}:{id:string;canManag
  const [qr,setQr]=useState(""),[url,setUrl]=useState(""),[busy,setBusy]=useState(false),[msg,setMsg]=useState("");
  const [open,setOpen]=useState(expanded),[closed,setClosed]=useState(false),[copied,setCopied]=useState(false);
  const pending=useRef(false),generation=useRef(0);
+ useEffect(()=>{setQr("");setUrl("");setMsg("")},[id]);
  const show=useCallback(async(action:"read"|"open"|"close")=>{
   if(pending.current)return;
   pending.current=true;const request=++generation.current;
