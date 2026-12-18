@@ -25,7 +25,7 @@ export async function GET(request:Request){
   if(result.error)return fail("Messages terrain indisponibles. Vérifiez la migration JRI.",503);
   return NextResponse.json({messages:result.data??[]});
  }
- let q=db.from("newsroom_items").select(fields).eq("channel","antenne").eq("kind","reportage").or("proposed_by.eq."+a.userId+",assigned_to.eq."+a.userId).or("stage.neq.publie,work_date.gte."+today.slice(0,7)+"-01").order("work_date",{ascending:false}).order("id").limit(501);
+ const q=db.from("newsroom_items").select(fields).eq("channel","antenne").eq("kind","reportage").or("proposed_by.eq."+a.userId+",assigned_to.eq."+a.userId).or("stage.neq.publie,work_date.gte."+today.slice(0,7)+"-01").order("work_date",{ascending:false}).order("id").limit(501);
  const result=await q;
  if(result.error)return fail("Sujets indisponibles.",503);
  if((result.data??[]).length>500)return fail("Trop de sujets actifs : contactez la rédaction.",422);
