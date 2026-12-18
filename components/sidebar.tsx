@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import "./desk-motion.css";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -21,7 +22,7 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [expanded, setExpanded] = useState<{route:string; key:string|null} | null>(null);
   const [queryTab, setQueryTab] = useState<string | null>(null);
   const [filter,setFilter]=useState("");
   const clean=(value:string)=>value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
@@ -81,10 +82,11 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
       <p className="nav-caption mb-3 px-2 text-[10px] font-bold uppercase tracking-widest text-slate-500">{activeRole ? "Espace métier" : appRole === "admin" ? "Administration générale" : "Mon espace de travail"}</p>{appRole !== "admin" && <NotificationCenter />}</div>
       <nav aria-label="Espaces de travail" className="space-y-1">{visible.map((section) => {
         const active = section.items.some((item) => isNavigationItemActive(item.href, pathname, queryTab));
-        const open = !!needle || (expanded[section.key] ?? (active || !!activeRole));
+        const route = JSON.stringify([pathname, queryTab, activeRole]);
+        const open = !!needle || (expanded?.route === route ? expanded.key === section.key : active || (sections.length === 1));
         return <div key={section.key} data-current={active}><button disabled={!!needle} type="button" title={section.label} aria-label={section.label} aria-controls={`nav-${section.key}`} aria-expanded={open} onClick={() => {
-          if (collapsed && window.matchMedia("(min-width: 768px)").matches) { toggleCollapsed(); setExpanded((current) => ({ ...current, [section.key]: true })); }
-          else setExpanded((current) => ({ ...current, [section.key]: !open }));
+          if (collapsed && window.matchMedia("(min-width: 768px)").matches) { toggleCollapsed(); setExpanded({route,key:section.key}); }
+          else setExpanded({route,key:open ? null : section.key});
         }} className={cn("sidebar-section-button flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-[13px] font-semibold transition-colors", active ? "bg-blue-500/15 text-blue-100" : "text-slate-300 hover:bg-white/5 hover:text-white")}><NavigationIcon name={section.key} /><span className="sidebar-expanded-only min-w-0 flex-1">{section.label}</span><span aria-hidden="true" className="nav-angle sidebar-expanded-only"/></button>
           <div hidden={!open} id={`nav-${section.key}`} className="sidebar-submenu my-1 ml-5 space-y-0.5 border-l border-white/10 pl-3">{section.items.map((item) => { const selected = isNavigationItemActive(item.href, pathname, queryTab); return <Link key={item.href} href={item.href} onClick={() => selectLink(item.href)} aria-current={selected ? "page" : undefined} className={cn("block min-h-10 rounded-lg px-3 py-2.5 text-xs leading-5", selected ? "bg-white/10 font-bold text-white" : "text-slate-400 hover:bg-white/5 hover:text-white")}>{item.label}</Link>; })}</div>
         </div>;

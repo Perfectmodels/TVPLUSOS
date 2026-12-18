@@ -1,5 +1,6 @@
 "use client";
 
+import "./desk-motion.css";
 import { EditorialTrend } from "./editorial-trend";
 import { BroadcastBoard } from "./broadcast-board";
 
@@ -25,6 +26,7 @@ export function AdminControlCenter() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
+  const [view,setView] = useState(0);
   const latest=useRef(0);
   const load = useCallback(async () => {
     const token=++latest.current;
@@ -60,7 +62,7 @@ export function AdminControlCenter() {
   return <div className="tv-desk">
     <header className="desk-nav">
       <h1>Tableau de bord</h1>
-      <nav><Link href="/production/conducteurs">Conducteurs</Link><Link href="/production/public">Public</Link><Link href="/administration/notifications">Notifications</Link></nav>
+      <nav><Link href="/production/conducteurs">Conducteurs</Link><Link href="/production/public">Messages du public</Link><Link href="/administration/notifications">Notifications</Link></nav>
       <input type="date" aria-label="Journée de supervision" value={date} onChange={event=>{if(event.target.value)setDate(event.target.value)}}/>
       <button type="button" aria-label="Actualiser" title="Actualiser" disabled={loading} onClick={()=>void load()}>↻</button>
     </header>
@@ -68,37 +70,52 @@ export function AdminControlCenter() {
       <section className="desk-hero">
         <div className="desk-camera" aria-hidden="true"><video aria-hidden="true" className="desk-eye-film" autoPlay muted loop playsInline preload="auto" poster="/images/tvplus-eye.webp" src="/media/tvplus-eye.mp4" /></div>
         <small>TV+ Afrique · Régie éditoriale</small>
-        <h2>Vue générale</h2>
-        <div className="desk-stats">{metrics.slice(0,2).map(m=><Link href={m.href} key={m.filter} title={m.hint}>{m.label}<strong>{loading?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}</div>
-        <Link href="/production/public">Messages du public et alertes info →</Link>
+        <h2>Suivi de l’antenne</h2>
+        <div className="desk-stats">{metrics.slice(0,2).map(m=><Link href={m.href} key={m.filter} title={m.hint}>{m.label}<strong>{loading&&!data?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}</div>
+        <Link href="/administration/actions">Ouvrir le centre d’actions →</Link>
       </section>
       {metrics.slice(2).map((m,i)=><Link className="desk-stat" key={m.filter} href={m.href} title={m.hint}>
         <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={glyphs[i+2]}/></svg>
-        <span><strong>{loading?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong>{m.label}</span>
+        <span><strong>{loading&&!data?"…":m.value==null?"—":<AnimatedCount value={m.value}/>}</strong>{m.label}</span>
       </Link>)}
     </div>
       {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error} <button onClick={() => void load()} className="ml-2 font-bold underline">Réessayer</button></div>}
       {!!warnings.length && <p role="status" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Sources indisponibles : {warnings.map((group) => group.label).join(", ")}. Les autres informations restent consultables.</p>}
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Inventaire de la base, toutes dates">
-      {([{label:"Conducteurs enregistrés",value:data?.inventory?.editions,href:"/production/conducteurs"},{label:"Séquences enregistrées",value:data?.inventory?.sequences,href:"/production/edition"},{label:"Messages du public",value:data?.inventory?.messages,href:"/production/public"},{label:"Comptes de connexion",value:data?.inventory?.accounts,href:"/collaborateurs"}]).map(m=><Link key={m.label} href={m.href} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{m.label} · Toutes dates</p><strong className="mt-2 block text-3xl text-navy">{m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}
-    </section>
-    <ProductivityDesk/><FieldInbox/>
+    <div className="aos-switch">
+      <div role="group" aria-label="Vue du tableau de bord">
+        {["Priorités", "Terrain", "Bilans"].map((label,index)=>
+          <button key={label} type="button" aria-pressed={view===index} onClick={()=>setView(index)}>{label}</button>)}
+      </div>
+      <form className="flex w-full gap-2 lg:max-w-md" onSubmit={(event: FormEvent) => { event.preventDefault(); if (search.trim()) router.push(`/administration/recherche?q=${encodeURIComponent(search.trim())}`); }}><label className="sr-only" htmlFor="control-search">Recherche globale</label><input id="control-search" value={search} onChange={(event) => setSearch(event.target.value)} className={field} placeholder="Collaborateur, sujet, émission, article…" maxLength={100} /><button className="rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Chercher</button></form>
+    </div>
+    <div className="aos-panel" hidden={view!==0}>
     <div className="desk-middle">
         <section className="desk-actions"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-blue-600">À traiter</p><h2 className="mt-1 text-lg font-bold text-navy">Centre d’actions</h2></div><Link href="/administration/actions" className="text-sm font-semibold text-blue-700">Tout voir →</Link></div>
-          {loading ? <p className="mt-5 text-sm text-slate-500">Chargement des priorités…</p> : !data ? <p className="mt-5 text-sm text-slate-500">Les priorités sont indisponibles.</p> : !priorities.length ? <p className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Aucune demande en attente dans les sources disponibles.</p> : <ul className="mt-4 divide-y divide-slate-100">{priorities.map((group) => <li key={group.key}><Link href={`/administration/dossiers?group=${group.key}`} className="flex items-center justify-between gap-3 py-3"><span className="text-sm font-semibold text-slate-700">{group.label}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{group.total}</span></Link></li>)}</ul>}
+          {loading&&!data ? <p className="mt-5 text-sm text-slate-500">Chargement des priorités…</p> : !data ? <p className="mt-5 text-sm text-slate-500">Les priorités sont indisponibles.</p> : !priorities.length ? <p className="mt-5 rounded-lg bg-emerald-50 p-4 text-sm text-emerald-800">Aucune demande en attente dans les sources disponibles.</p> : <ul className="mt-4 divide-y divide-slate-100">{priorities.map((group) => <li key={group.key}><Link href={`/administration/dossiers?group=${group.key}`} className="flex items-center justify-between gap-3 py-3"><span className="text-sm font-semibold text-slate-700">{group.label}</span><span className="rounded-full bg-amber-50 px-3 py-1 text-sm font-bold text-amber-800">{group.total}</span></Link></li>)}</ul>}
         </section>
       <EditorialTrend date={date} onDate={setDate} version={data?.generatedAt}/>
     </div>
-    <div className="desk-details">
-      <form className="flex w-full gap-2 lg:max-w-md" onSubmit={(event: FormEvent) => { event.preventDefault(); if (search.trim()) router.push(`/administration/recherche?q=${encodeURIComponent(search.trim())}`); }}><label className="sr-only" htmlFor="control-search">Recherche globale</label><input id="control-search" value={search} onChange={(event) => setSearch(event.target.value)} className={field} placeholder="Collaborateur, sujet, émission, article…" maxLength={100} /><button className="rounded-xl bg-blue-600 px-4 text-sm font-semibold text-white hover:bg-blue-500">Chercher</button></form>
+      <div className="desk-details">
       <BroadcastBoard/>
       <div className="grid gap-4 xl:grid-cols-2">
         {!data || data.pipeline.every((entry) => entry.value === null) ? <section className="rounded-xl border border-slate-200 bg-white p-5"><h2 className="font-bold text-navy">Pipeline des sujets</h2><p className="mt-4 text-sm text-slate-500">{loading ? "Chargement du pipeline…" : "Le pipeline est temporairement indisponible."}</p></section> : <ActivityChart title="Pipeline des sujets" description="Répartition réelle des sujets non archivés dans les conducteurs. Le suivi rédactionnel conserve son propre registre." values={(data?.pipeline ?? []).filter((stage): stage is { label: string; value: number } => stage.value !== null)} />}
       <ControlRecordGroup group={groups.find((group) => group.key === "emissions")} title={`Programmation du ${controlDate(date)}`} loading={loading} />
       </div>
-      <div className="grid gap-6 xl:grid-cols-2"><AdminServices compact /><RecentActivity compact /></div>
-      <p className="text-xs text-slate-500">Journée et dates en UTC+1. Les compteurs de sujets et demandes couvrent les dossiers actifs ; les émissions sont filtrées sur la journée sélectionnée. {data && `Actualisé à ${new Date(data.generatedAt).toLocaleTimeString("fr-FR")}.`}</p>
+      </div>
     </div>
+    <div className="aos-panel" hidden={view!==1}>
+        <h2 className="text-lg font-bold">Messages et suivi des équipes</h2>
+        <FieldInbox/>
+        <ProductivityDesk/>
+    </div>
+    <div className="aos-panel" hidden={view!==2}>
+        <h2 className="text-lg font-bold">Inventaire et activité</h2>
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Inventaire de la base, toutes dates">
+      {([{label:"Conducteurs enregistrés",value:data?.inventory?.editions,href:"/production/conducteurs"},{label:"Séquences enregistrées",value:data?.inventory?.sequences,href:"/production/edition"},{label:"Messages du public",value:data?.inventory?.messages,href:"/production/public"},{label:"Comptes de connexion",value:data?.inventory?.accounts,href:"/collaborateurs"}]).map(m=><Link key={m.label} href={m.href} className="rounded-xl border border-slate-200 bg-white p-4"><p className="text-xs font-bold text-slate-500">{m.label} · Toutes dates</p><strong className="mt-2 block text-3xl text-navy">{m.value==null?"—":<AnimatedCount value={m.value}/>}</strong></Link>)}
+    </section>
+      <div className="grid gap-6 xl:grid-cols-2"><AdminServices compact /><RecentActivity compact /></div>
+    </div>
+      <p className="text-xs text-slate-500">Journée et dates en UTC+1. Les compteurs de sujets et demandes couvrent les dossiers actifs ; les émissions sont filtrées sur la journée sélectionnée. {data && `Actualisé à ${new Date(data.generatedAt).toLocaleTimeString("fr-FR")}.`}</p>
   </div>;
 }
 
