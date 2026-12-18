@@ -46,7 +46,7 @@ export async function GET(
   const { data: subjects, error: subjectsError } = await authorization.client
     .from("production_subjects")
     .select(
-      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title, responsible_member_id, responsible_name, booked_speaker_ids",
+      "id, conductor_id, title, angle, show_name, subject_type, jri_id, editorial_event_id, workflow_state, delivered_at, broadcast_at, duration_seconds, guest_names, script, studio_notes, camera_source, presenter_ready, position, created_at, updated_at, live_state, actual_started_at, actual_ended_at, actual_duration_seconds, block_id, block_title, responsible_member_id, responsible_name, booked_speaker_ids, hidden_at",
     )
     .eq("conductor_id", params.conductorId)
     .is("archived_at", null)

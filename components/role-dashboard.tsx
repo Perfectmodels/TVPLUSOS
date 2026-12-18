@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { canAccessProductionModule } from "@/lib/production";
 import {canOpenRole,roleDashboardTools} from "@/lib/dashboard-navigation";
 import {RoleToolPanel} from "@/components/role-tool-panel";
+import {RoleAntennaStatus} from "@/components/role-antenna-status";
 import {RolePrimaryModule} from "@/components/role-primary-module";
 import {AccessDenied} from "@/components/access-denied";
 import {ROLE_DESKS} from "@/lib/role-desks";
@@ -95,7 +96,7 @@ export function RoleDashboard({config}:{config:RoleConfig}){
  const tools=roleDashboardTools(appRole,roles,config.key,denied);
  if(config.key==="journaliste"||config.key==="correspondant"){
   if(!canAccessProductionModule("pointeur",[config.key],"newsroom",denied))return <AccessDenied/>;
-  return <><JriDesk key={config.key} role={config.key}/><div className="px-4 pb-6 sm:px-7"><RoleToolPanel role={config.key} tools={tools}/></div></>;
+  return <><div className="px-4 pt-4 sm:px-7"><RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/></div><JriDesk key={config.key} role={config.key}/><div className="px-4 pb-6 sm:px-7"><RoleToolPanel role={config.key} tools={tools}/></div></>;
  }
  return <WorkspaceRoleDashboard key={config.key} config={config}/>;
 }
@@ -309,6 +310,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       />
 
       <div className="space-y-5 p-4 sm:p-6">
+        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
         <RoleToolPanel role={config.key} tools={tools}/>
         <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
