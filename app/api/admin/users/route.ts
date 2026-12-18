@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
+import { validAccountPassword, ACCOUNT_PASSWORD_HINT } from "@/lib/account-password";
 import { authorizeAdmin } from "@/lib/admin-api";
 
 const PAGE_SIZE = 50;
@@ -97,6 +98,11 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
   }
 
+  const direct = body.password !== undefined;
+  if (direct && !validAccountPassword(body.password)) {
+    return NextResponse.json({ error: ACCOUNT_PASSWORD_HINT }, { status: 400 });
+  }
+
   const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
   const nom = typeof body.nom === "string" ? body.nom.trim() : "";
   const roleMetiers: RoleKey[] | null = body.roleMetiers === undefined
@@ -129,15 +135,19 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { data, error } = await authorization.client.auth.admin.inviteUserByEmail(email, {
-      data: { nom },
-    });
+    const { data, error } = direct
+      ? await authorization.client.auth.admin.createUser({
+          email, password: body.password as string, email_confirm: true, user_metadata: { nom },
+        })
+      : await authorization.client.auth.admin.inviteUserByEmail(email, {
+          data: { nom }, redirectTo: "https://tvplusaos.com/auth/callback",
+        });
     if (error) {
-      return NextResponse.json({ error: error.message }, { status: 400 });
+      return NextResponse.json({ error: error.code === "email_exists" || error.code === "user_already_exists" ? "Un compte existe déjà pour cette adresse e-mail." : "Création refusée. Vérifiez les informations et les exigences de sécurité." }, { status: 400 });
     }
     if (!data.user) {
       return NextResponse.json(
-        { error: "Supabase n’a pas retourné le compte invité." },
+        { error: "Supabase n’a pas retourné le compte créé." },
         { status: 502 },
       );
     }
@@ -173,8 +183,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const audit = await authorization.client.from("activity_log").insert({
+      actor_id: authorization.userId, role_key: "administration", entity_id: profile.id,
+      action: "create", summary: direct ? "Création directe d’un compte utilisateur" : "Invitation d’un compte utilisateur",
+    });
     return NextResponse.json(
       {
+        auditWarning: !!audit.error,
         account: {
           id: profile.id,
           email: data.user.email ?? email,
@@ -188,13 +203,11 @@ export async function POST(request: Request) {
       },
       { status: 201 },
     );
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       {
         error:
-          error instanceof Error
-            ? `Impossible d’inviter ce compte : ${error.message}`
-            : "Impossible d’inviter ce compte.",
+          "Impossible de confirmer la création du compte. Vérifiez la liste avant de réessayer.",
       },
       { status: 502 },
     );

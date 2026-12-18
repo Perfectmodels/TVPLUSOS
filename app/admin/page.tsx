@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { KpiCard } from "@/components/kpi-card";
 import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -424,6 +425,7 @@ export default function AdminPage() {
         <section className="rounded-card border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
           <div className="mb-5">
             <h2 className="text-lg font-bold text-navy">Inviter un utilisateur</h2>
+            <Link href="/collaborateurs?tab=accounts" className="mt-2 inline-block font-semibold text-blue-700 underline">Créer un compte avec mot de passe ou réinitialiser un accès →</Link>
             <p className="mt-1 text-sm text-slate-500">
               Un e-mail d’invitation sera envoyé pour définir son accès.
             </p>

@@ -1,6 +1,7 @@
 import {responsibleMemberFor,ownsSubject} from "@/lib/staff-account";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
+import { canAccessProductionModule } from "@/lib/production";
 import { hasBusinessRole } from "@/lib/types";
 
 const UUID =
@@ -61,8 +62,8 @@ export async function GET(
     hasBusinessRole(authorization.roleMetiers, "directeur_information") ||
     hasBusinessRole(authorization.roleMetiers, "redacteur_en_chef") ||
     hasBusinessRole(authorization.roleMetiers, "chef_edition");
-  const isReporter = hasBusinessRole(authorization.roleMetiers, "journaliste") ||
-    hasBusinessRole(authorization.roleMetiers, "correspondant");
+  const isReporter = (hasBusinessRole(authorization.roleMetiers, "journaliste") ||
+    hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canAccessProductionModule(authorization.appRole,authorization.roleMetiers,"presenter",authorization.deniedModules);
   const member=isReporter&&!canReviewAll?await responsibleMemberFor(authorization).catch(()=>undefined):null;
   if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
   const visibleRows =

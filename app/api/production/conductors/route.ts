@@ -7,6 +7,7 @@ import {readCatalog} from "@/lib/show-catalog-server";
 import { editionName } from "@/lib/show-catalog";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
+import { canAccessProductionModule } from "@/lib/production";
 import { hasBusinessRole } from "@/lib/types";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,7 +44,7 @@ export async function GET(request: Request) {
     query=query.not("archived_at","is",null).neq("workflow_state","archive");
   }else if(canReviewAll && new URL(request.url).searchParams.get("archives")==="1") query=query.eq("workflow_state","archive");
   else query=query.is("archived_at",null);
-  if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll) {
+  if ((hasBusinessRole(authorization.roleMetiers, "journaliste") || hasBusinessRole(authorization.roleMetiers, "correspondant")) && !canReviewAll && !canAccessProductionModule(authorization.appRole,authorization.roleMetiers,"presenter",authorization.deniedModules)) {
     const member=await responsibleMemberFor(authorization).catch(()=>undefined);
     if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
     const { data: assignments, error: assignmentError } = await authorization.client

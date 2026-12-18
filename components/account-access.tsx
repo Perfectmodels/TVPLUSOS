@@ -40,7 +40,7 @@ export function AccountAccess({requestLink=false}:{requestLink?:boolean}){
   try{
    if(!supabase)throw Error();
    if(step==="request"){
-    const {error}=await supabase.auth.resetPasswordForEmail(String(f.get("email")).trim(),{redirectTo:"https://v2.tvplusaos.com/auth/callback"});
+    const {error}=await supabase.auth.resetPasswordForEmail(String(f.get("email")).trim(),{redirectTo:"https://tvplusaos.com/auth/callback"});
     if(error)throw error;
     setStep("sent");
    }else if(step==="change"){

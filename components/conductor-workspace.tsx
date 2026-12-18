@@ -706,7 +706,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             <div className={studioCss.consoleScripts} id="console-textes"><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject} focusedId={focused?.id} onFocus={setFocusedSequence}/></div>
             <aside className={studioCss.consoleSide}>
               <StudioLiveSummary subjects={studioOrdered} target={selectedConductor.planned_duration_seconds||plannedSeconds(selectedConductor.name)} conductorId={selectedId}/>
-              <section className={studioCss.audienceControls}><h2>Interactivité</h2><p>Participation du public à cette édition</p>{canEdit&&<div><EditionQR key={studioId} id={studioId}/><EditionPolls id={studioId}/></div>}</section>
+              <section className={studioCss.audienceControls}><h2>Interactivité</h2><p>Participation du public à cette édition</p><div><EditionQR key={studioId} id={studioId} canManage={canEdit}/>{canEdit&&<EditionPolls id={studioId}/>}</div></section>
               <PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)} view="console" focusedId={focused?.id}/>
             </aside>
           </div>
@@ -746,7 +746,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             onLiveAction={controlLive}
           />
         )}
-        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
+        {mode==="presenter"&&!studioId&&selectedConductor&&<><PresenterBoard key={selectedId} conductorId={selectedId} subjects={subjects.filter(s=>s.conductor_id===selectedId)} loading={loading} saving={saving} canWrite={canWriteText&&!["archive","verrouille"].includes(selectedConductor.workflow_state)} retrospective={selectedConductor.workflow_state==="clos"} onPatch={patchSubject}/><EditionQR key={selectedId} id={selectedId} canManage={canEdit}/><details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold text-navy">Ouvrir le prompteur et les messages du public</summary><PresenterDesk key={selectedId} conductorId={selectedId} sequences={subjects.filter(s=>s.conductor_id===selectedId)}/></details></>}
       </div>
       <ConfirmDialog
         open={!!subjectToArchive}

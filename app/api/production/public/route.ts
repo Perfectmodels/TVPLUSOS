@@ -11,5 +11,5 @@ export async function GET(request:Request){
  if(id)messages=messages.eq("conductor_id",id);
  const [e,a,m]=await Promise.all([db.from("production_conductors").select("id,name,air_date").is("archived_at",null).order("air_date",{ascending:false}).limit(100),db.from("production_alerts").select("id,title,detail,severity").eq("status","active").order("created_at",{ascending:false}).limit(100),messages]);
  if(e.error||a.error)return NextResponse.json({error:e.error?.message??a.error?.message},{status:500});
- return NextResponse.json({editions:e.data??[],alerts:a.data??[],messages:m.data??[],messageCount:m.error?null:m.count,messagesUnavailable:!!m.error});
+ return NextResponse.json({editions:e.data??[],alerts:a.data??[],messages:m.data??[],messageCount:m.error?null:m.count,messagesUnavailable:!!m.error},{headers:{"Cache-Control":"private, no-store"}});
 }

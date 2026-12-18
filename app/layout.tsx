@@ -9,7 +9,7 @@ import { ToastViewport } from "@/components/toast-viewport";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl || "https://v2.tvplusaos.com"),
+  metadataBase: new URL(siteUrl || "https://tvplusaos.com"),
   title: "TV+ AOS | Système éditorial de TV+ Afrique",
   description:
     "TV+ AOS, le système opérationnel éditorial, audiovisuel et numérique de TV+ Afrique.",

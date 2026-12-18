@@ -20,7 +20,7 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  const [open,setOpen]=useState(false),[minimized,setMinimized]=useState(false),[mounted,setMounted]=useState(false),[rect,setRect]=useState<PromptRect>({x:8,y:8,w:520,h:410}),[maximized,setMaximized]=useState(false);
  const [follow,setFollow]=useState(true),[picked,setPicked]=useState(""),[message,setMessage]=useState<Message|null>(null);
  const [font,setFont]=useState(32),[speed,setSpeed]=useState(40),[playing,setPlaying]=useState(false),[mirror,setMirror]=useState(false);
- const reader=useRef<HTMLDivElement>(null),gesture=useRef<Gesture|null>(null),previous=useRef<PromptRect|null>(null),request=useRef(0),pending=useRef(false);
+ const reader=useRef<HTMLDivElement>(null),gesture=useRef<Gesture|null>(null),previous=useRef<PromptRect|null>(null),request=useRef(0),pending=useRef(false),queued=useRef(false);
  const sorted=[...sequences].sort((a,b)=>a.position-b.position);
  const active=sorted.find(s=>s.live_state==="antenne");
  const chosen=(follow&&active?active:sorted.find(s=>s.id===picked))??sorted.find(s=>s.script.trim())??sorted[0];
@@ -28,14 +28,14 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  const source=message?"Message du public":chosen?heading(chosen):"Aucune séquence";
  const sourceKey=message?"message:"+message.id:"sequence:"+(chosen?.id??"");
  useEffect(()=>{setMounted(true);setRect(initialRect());const resize=()=>setRect(r=>bounds(r));window.addEventListener("resize",resize);return()=>window.removeEventListener("resize",resize)},[]);
- const load=useCallback(async()=>{if(pending.current)return;pending.current=true;const token=++request.current;setLoading(true);setError("");
+ const load=useCallback(async function load(){if(pending.current){queued.current=true;return}pending.current=true;const token=++request.current;setLoading(true);setError("");
   try{const r=await authenticatedRequest("/api/production/conductors/"+encodeURIComponent(conductorId)+"/messages") as {messages:Message[]};if(token===request.current)setMessages(r.messages);}
   catch(e){if(token===request.current)setError(e instanceof Error?e.message:"Messages indisponibles.");}
-  finally{if(token===request.current){pending.current=false;setLoading(false);}}
+  finally{if(token===request.current){pending.current=false;setLoading(false);if(queued.current){queued.current=false;void load()}}}
  },[conductorId]);
- useEffect(()=>{pending.current=false;setMessages([]);void load();return()=>{++request.current;pending.current=false}},[load]);
+ useEffect(()=>{pending.current=false;queued.current=false;setMessages([]);void load();return()=>{++request.current;pending.current=false;queued.current=false}},[load]);
  useNewsroomRealtime(()=>void load(),["production_public_messages"]);
- useEffect(()=>{const focus=()=>void load();const timer=window.setInterval(()=>{if(!document.hidden)void load()},15000);window.addEventListener("focus",focus);return()=>{window.removeEventListener("focus",focus);window.clearInterval(timer)}},[load]);
+ useEffect(()=>{const focus=()=>void load();const timer=window.setInterval(()=>{if(!document.hidden)void load()},5000);window.addEventListener("focus",focus);return()=>{window.removeEventListener("focus",focus);window.clearInterval(timer)}},[load]);
  useEffect(()=>{setPlaying(false);if(reader.current)reader.current.scrollTop=0},[sourceKey]);
  useEffect(()=>{if(!playing||!open)return;const el=reader.current;if(!el)return;let last=0,frame=0,position=el.scrollTop;
   const tick=(now:number)=>{if(last){position+=Math.min(100,now-last)*speed/1000;el.scrollTop=position;if(el.scrollTop>=el.scrollHeight-el.clientHeight-1){setPlaying(false);return;}}last=now;frame=requestAnimationFrame(tick)};
@@ -56,7 +56,7 @@ export function PresenterDesk({conductorId,sequences,view="both",focusedId}:{con
  <div className={view==="both"?css.grid:"space-y-3"}>{view!=="public"&&view!=="console"&&<section className={css.panel}><div className={css.panelHead}><h3>Scripts présentateur</h3><span>{sorted.filter(s=>s.script.trim()).length} / {sorted.length}</span></div>
  {active&&<p className={css.live}>● À l’antenne · {heading(active)}</p>}
  <div className={css.scriptList}>{sorted.length?sorted.map(s=><button className={css.scriptRow} key={s.id} onClick={()=>choose(s.id)}><span><small>{s.block_title||"Séquence"}{s.live_state==="antenne"?" · EN DIRECT":""}</small><b>{heading(s)}</b></span><span>{s.script.trim()?"Lire ↗":"Non rédigé"}</span></button>):<p>Aucune séquence dans ce conducteur.</p>}</div>
- </section>}{view!=="prompter"&&<section className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length}</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>
+ </section>}{view!=="prompter"&&<section className={css.panel}><div className={css.panelHead}><h3>Messages du public</h3><span>{messages.length} · Actualisation automatique</span><button onClick={()=>void load()} disabled={loading}>{loading?"Chargement…":"Actualiser"}</button></div>
  <input className={css.search} aria-label="Rechercher dans les messages" placeholder="Rechercher un nom ou un message" value={query} onChange={e=>setQuery(e.target.value)}/>
  {error&&<p role="alert" className={css.error}>{error}</p>}
  {!loading&&!error&&!filtered.length&&<p className={css.empty}>{messages.length?"Aucun résultat.":"Aucun message associé à cette édition."}</p>}

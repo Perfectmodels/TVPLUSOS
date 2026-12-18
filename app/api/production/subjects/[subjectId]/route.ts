@@ -106,9 +106,11 @@ async function handlePATCH(
     .maybeSingle();
   if (currentError) return NextResponse.json({ error: currentError.message }, { status: 500 });
   if (!current) return NextResponse.json({ error: "Ce sujet est introuvable." }, { status: 404 });
-  const member=isJournalist?await responsibleMemberFor(authorization).catch(()=>undefined):null;
+  // A multi-role presenter may edit scripts on any visible sequence, while reporter-only fields still require assignment.
+  const requiresAssignment=isJournalist&&(!(isPresenter||isRealisator)||"angle" in body||"workflowState" in body);
+  const member=requiresAssignment?await responsibleMemberFor(authorization).catch(()=>undefined):null;
   if(member===undefined)return NextResponse.json({error:"Liaison du personnel indisponible."},{status:503});
-  if (isJournalist && !ownsSubject(current,authorization.userId,member)) {
+  if (requiresAssignment && !ownsSubject(current,authorization.userId,member)) {
     return NextResponse.json({ error: "Ce sujet ne vous est pas affecté." }, { status: 403 });
   }
 
@@ -250,7 +252,7 @@ async function handlePATCH(
 
   let write=authorization.client.from("production_subjects").update(changes);
   if(typeof body.expectedUpdatedAt==="string")write=write.eq("updated_at",body.expectedUpdatedAt);
-  if(isJournalist)write=current.responsible_member_id?write.eq("responsible_member_id",current.responsible_member_id):write.is("responsible_member_id",null).eq("jri_id",authorization.userId);
+  if(requiresAssignment)write=current.responsible_member_id?write.eq("responsible_member_id",current.responsible_member_id):write.is("responsible_member_id",null).eq("jri_id",authorization.userId);
   const { data, error } = await write
     .eq("id", params.subjectId)
     .eq("workflow_state", current.workflow_state)
