@@ -179,12 +179,13 @@ export function GuestSupervision() {
     try{const r=await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/invitation",{method:"POST"}) as {path:string};const link=window.location.origin+r.path;setConfirmationLink(link);try{await navigator.clipboard.writeText(link);setNotice("Lien personnel de confirmation copié.")}catch{setNotice("Copiez le lien de confirmation affiché.");}}
     catch(e){setError(e instanceof Error?e.message:"Lien indisponible.")}finally{setSavingId(null)}
   }
-  const [booking,setBooking]=useState<{message:string;number:string;name:string}|null>(null);
+  const [booking,setBooking]=useState<{guest:Guest;link:string;number:string;topics:string;presenter:string;arrival:string;location:string;contact:string}|null>(null);
+  const preview=booking?bookingMessage(booking.guest,booking.link,booking):"";
   async function prepareBooking(guest:Guest){
     setSavingId(guest.id);setError(null);setConfirmationLink("");
     try{
-      const r=await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/invitation",{method:"POST",feedback:false}) as {path:string};
-      setBooking({message:bookingMessage(guest,window.location.origin+r.path),number:whatsappNumber(guest.phone||""),name:guest.name});
+      const r=await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/invitation",{method:"POST",feedback:false}) as {path:string;topics:string;presenter:string;show:string};
+      setBooking({guest:{...guest,show_name:r.show||guest.show_name},link:window.location.origin+r.path,number:whatsappNumber(guest.phone||""),topics:r.topics||"",presenter:r.presenter||"",arrival:"",location:"",contact:""});
     }catch(e){setError(e instanceof Error?e.message:"Lien indisponible. Réessayez depuis la liste des invités.")}
     finally{setSavingId(null)}
   }
@@ -278,14 +279,21 @@ export function GuestSupervision() {
 
         {booking&&<SequenceDialog busy={false} onDismiss={()=>setBooking(null)}>
           <div className="space-y-4 p-5">
-            <h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">Invitation WhatsApp · {booking.name}</h2>
+            <h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">Invitation WhatsApp · {booking.guest.name}</h2>
             <label className="block text-sm font-semibold">Numéro WhatsApp avec indicatif
               <input type="tel" className="mt-1 w-full rounded-lg border p-2" placeholder="+241 …" value={booking.number} onChange={e=>setBooking({...booking,number:e.target.value})}/>
             </label>
-            <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-navy">{booking.message}</p>
+            <label className="block text-sm font-semibold">Thématiques de l’émission · une par ligne
+              <textarea rows={3} className="mt-1 w-full rounded-lg border p-2 font-normal" value={booking.topics} placeholder="Saisissez les sujets à communiquer à l’invité" onChange={e=>setBooking({...booking,topics:e.target.value})}/>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+            {([["presenter","Présentation"],["arrival","Arrivée souhaitée à Libreville"],["location","Lieu et adresse"],["contact","Contact de production"]] as const).map(([key,label])=><label key={key} className="text-sm font-semibold">{label}<input type={key==="arrival"?"time":"text"} maxLength={180} className="mt-1 w-full rounded-lg border p-2 font-normal" value={booking[key]} onChange={e=>setBooking({...booking,[key]:e.target.value})}/></label>)}
+            </div>
+            <p className="text-xs text-slate-600">Vérifiez les thèmes proposés. Ces précisions concernent uniquement ce message.</p>
+            <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-navy">{preview}</p>
             <p className="text-sm">Vérifiez le destinataire puis appuyez sur Envoyer dans WhatsApp.</p>
             <div className="flex flex-wrap justify-end gap-3"><button onClick={()=>setBooking(null)}>Fermer</button>
-            {whatsappNumber(booking.number)?<a target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white" href={"https://wa.me/"+whatsappNumber(booking.number)+"?text="+encodeURIComponent(booking.message)}>Ouvrir WhatsApp</a>:<span className="text-sm text-red-700">Renseignez un numéro valide.</span>}</div>
+            {!booking.topics.trim()?<span className="text-red-700">Précisez au moins une thématique.</span>:whatsappNumber(booking.number)?<a target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white" href={"https://wa.me/"+whatsappNumber(booking.number)+"?text="+encodeURIComponent(preview)}>Ouvrir WhatsApp</a>:<span className="text-sm text-red-700">Renseignez un numéro valide.</span>}</div>
           </div>
         </SequenceDialog>}
         {confirmationLink&&<div className="flex flex-wrap gap-2 rounded-xl border bg-white p-3"><input aria-label="Lien de confirmation" readOnly value={confirmationLink} className="min-w-0 flex-1 rounded-lg border p-2"/><button type="button" onClick={()=>setConfirmationLink("")}>Masquer</button></div>}
