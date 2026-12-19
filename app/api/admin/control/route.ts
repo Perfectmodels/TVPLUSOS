@@ -71,6 +71,7 @@ export async function GET(request: Request) {
   const groups: ControlGroup[] = await Promise.all(selected.map(async (source) => {
     let query = auth.client.from(source.table).select(Array.from(new Set(["id", source.title, source.status, source.date, ...(source.key === "retard_metiers" ? ["role_key"] : [])])).join(","), { count: "exact" });
     if (source.archived) query = query.is("archived_at", null);
+    if (view==="records" && params.get("actionsOnly")==="true" && search) query=query.ilike(source.title, `%${search}%`);
     if (view === "search") query = query.ilike(source.title, `%${search}%`);
     else switch (source.key) {
       case "production": query = query.neq("workflow_state", "diffuse"); break;

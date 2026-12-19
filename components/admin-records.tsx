@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import css from "./action-desk.module.css";
 import { PageHeader } from "@/components/page-header";
 import { ControlRecordGroup } from "@/components/admin-control-center";
 import { CONTROL_FILTERS, isStoredControlFilters, type ControlGroup } from "@/lib/admin-control";
@@ -39,22 +40,24 @@ export function AdminRecords({ mode = "records", initialFilter, initialGroup, in
     if (!ready) return;
     try { localStorage.setItem(storageKey, JSON.stringify({ views: savedViews, last: filters })); } catch { /* Read and server operations remain available. */ }
   }, [filters, savedViews, storageKey, ready]);
+  const [refresh,refreshNow]=useState(0);
+  const [stamp,setStamp]=useState("");
   const load = useCallback(async (signal?: AbortSignal) => {
     if (!ready) return;
     setLoading(true); setError("");
     const params = new URLSearchParams({ view: mode === "search" ? "search" : "records", page: String(page), date: filters.date, sort: filters.sort });
-    if (filters.filter !== "all") params.set("filter", filters.filter);
-    if (filters.group) params.set("group", filters.group);
+    if (mode!=="actions" && filters.filter !== "all") params.set("filter", filters.filter);
+    if (mode!=="actions" && filters.group) params.set("group", filters.group);
     if (mode === "actions") params.set("actionsOnly", "true");
-    if (mode === "search") params.set("q", filters.q);
+    if (mode === "search" || mode==="actions") params.set("q", filters.q);
     try {
       const result = await authenticatedRequest(`/api/admin/control?${params}`, { signal }) as { groups: ControlGroup[] };
       if (!Array.isArray(result.groups)) throw new Error("La liste de dossiers est invalide.");
-      if (!signal?.aborted) setGroups(result.groups);
+      if (!signal?.aborted) {setGroups(result.groups);setStamp(new Date().toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville",hour:"2-digit",minute:"2-digit"}));}
     } catch (cause) { if (!signal?.aborted) { setGroups([]); setError(cause instanceof Error ? cause.message : "Dossiers indisponibles."); } }
     finally { if (!signal?.aborted) setLoading(false); }
   }, [mode, page, filters, ready]);
-  useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort(); }, [load]);
+  useEffect(() => { const controller = new AbortController(); void load(controller.signal); return () => controller.abort(); }, [load,refresh]);
   const updateFilters = (patch: Partial<Filters>) => { setPage(1); setNotice(""); setFilters((current) => ({ ...current, ...patch })); };
   const saveView = () => {
     const name = `${CONTROL_FILTERS.find((entry) => entry.value === filters.filter)?.label ?? (filters.group || "Tous les dossiers")} · ${filters.date}`;
@@ -64,11 +67,61 @@ export function AdminRecords({ mode = "records", initialFilter, initialGroup, in
   };
   const hasNext = groups.some((group) => (group.total ?? 0) > page * 20);
   const total = groups.reduce((count, group) => count + (group.total ?? 0), 0);
+  if(mode==="actions"){
+    const tabs=[["all","Tout"],["incidents","Incidents"],["retards","Retards"],["validations","Validations"],["collaborateurs","Accès"]];
+    const scope=tabs.some(([key])=>key===filters.filter)?filters.filter:"all";
+    const byScope=(key:string)=>groups.filter(g=>key==="all"||g.filter===key);
+    const sources=byScope(scope);
+    const selected=sources.filter(g=>!filters.group||filters.group===g.key);
+    const count=(list:ControlGroup[])=>loading?"…":error||!list.length||list.some(g=>g.total===null)?"—":list.reduce((n,g)=>n+(g.total??0),0);
+    const entries=selected.flatMap(g=>g.items.map(item=>({...item,source:g})));
+    entries.sort((a,b)=>filters.sort==="title"?a.title.localeCompare(b.title,"fr"):
+      tabs.findIndex(t=>t[0]===a.source.filter)-tabs.findIndex(t=>t[0]===b.source.filter)||
+      (a.source.filter==="retards"?1:-1)*((a.date||"").localeCompare(b.date||"")));
+    const next=selected.some(g=>(g.total??0)>page*20);
+    const failed=selected.filter(g=>g.total===null);
+    const reset=()=>{setDraftQuery("");updateFilters({group:"",q:"",sort:"date",filter:"all"})};
+    return <div className={css.desk}>
+      <header><div><small>Administration</small><h1>Centre d’actions</h1></div>
+      <div>{stamp&&!loading&&!error&&<small>Mis à jour à {stamp}</small>}<button disabled={loading} onClick={()=>refreshNow(n=>n+1)}>Actualiser</button></div></header>
+      <nav aria-label="Actions à traiter">{tabs.map(([key,label])=><button key={key} aria-pressed={scope===key} onClick={()=>updateFilters({filter:key,group:""})}>{label} <b>{count(byScope(key))}</b></button>)}</nav>
+      <div className={css.layout}>
+      <section className={css.queue} aria-busy={loading}>
+        <h2>{scope==="validations"?"Validations éditoriales":scope==="all"?"À traiter en priorité":scope==="collaborateurs"?"Demandes d’accès":scope==="retards"?"Échéances dépassées":"Incidents actifs"}</h2>
+        <form onSubmit={e=>{e.preventDefault();updateFilters({q:draftQuery.trim()})}}>
+          <input type="search" aria-label="Rechercher par titre ou nom" placeholder="Titre ou nom…" maxLength={100} value={draftQuery} onChange={e=>{setDraftQuery(e.target.value);if(!e.target.value&&filters.q)updateFilters({q:""})}}/>
+          <button className={css.primary}>Rechercher</button>
+          <select aria-label="Ordre des dossiers" value={filters.sort} onChange={e=>updateFilters({sort:e.target.value})}><option value="date">Priorité et date</option><option value="title">Titre A – Z</option></select>
+        </form>
+        {filters.q&&<button onClick={()=>{setDraftQuery("");updateFilters({q:""})}}>Effacer « {filters.q} » ×</button>}
+        {error?<p role="alert">{error}</p>:loading?<p role="status">Actualisation en cours…</p>:<>
+          {failed.map(g=><p key={g.key} role="alert">{g.label} — source indisponible</p>)}
+          {!entries.length&&!failed.length&&<div className={css.empty} role="status"><strong>{page>1?"Fin de la liste":filters.q?"Aucun résultat":scope==="validations"?"Aucune validation en attente":"Aucune action en attente"}</strong>
+          <p>{filters.q?"Modifiez votre recherche ou effacez le filtre.":selected.map(g=>g.label).join(" · ")}</p>
+          {(scope!=="all"||filters.q||filters.group)&&<button onClick={reset}>Voir toutes les actions</button>}</div>}
+          {entries.map(r=><article key={r.source.key+r.id} data-type={r.source.filter}>
+          <div><small>{r.source.label} · {r.status.replaceAll("_"," ")}</small><h3>{r.title}</h3>
+          {r.date&&<time dateTime={r.date}>{r.source.filter==="retards"?"Échéance du ":""}{new Date(r.date).toLocaleString("fr-FR",{dateStyle:"medium",timeStyle:"short",timeZone:"Africa/Libreville"})}</time>}</div>
+          <a href={r.href} aria-label={"Ouvrir le module pour "+r.title}>Ouvrir le module →</a></article>)}
+          {(next||page>1)&&<footer><button disabled={page===1} onClick={()=>setPage(page-1)}>Précédent</button>Page {page} · 20 par source<button disabled={!next} onClick={()=>setPage(page+1)}>Suivant</button></footer>}
+        </>}
+      </section>
+      <aside><h2>Sources</h2>
+        <button aria-pressed={!filters.group} onClick={()=>updateFilters({group:""})}>Toutes les sources <b>{count(sources)}</b></button>
+        {sources.map(g=><button key={g.key} aria-pressed={filters.group===g.key} onClick={()=>updateFilters({group:g.key})}>{g.label} <b>{count([g])}</b></button>)}
+        <details><summary>Mes vues</summary>
+        {savedViews.map(v=><button key={v.id} onClick={()=>{updateFilters(v.filters);setDraftQuery(v.filters.q)}}>{v.name} {v.filters.q}</button>)}
+        <button onClick={saveView}>Enregistrer cette vue</button>
+        {notice&&<p role="status">{notice}</p>}</details>
+        <button onClick={reset}>Réinitialiser les filtres</button>
+      </aside></div>
+    </div>
+  }
   return <>
-    <PageHeader eyebrow="TV+A OS / Administration générale" title={mode === "actions" ? "Centre d’actions" : mode === "search" ? "Recherche globale" : "Dossiers opérationnels"} description={mode === "actions" ? "Accès à valider, validations éditoriales, retards et incidents à traiter." : "Consultez les listes filtrées, puis ouvrez l’outil métier pour intervenir."} actions={<button className={button} onClick={() => void load()} disabled={loading}>Actualiser</button>} />
+    <PageHeader eyebrow="TV+A OS / Administration générale" title={mode === "search" ? "Recherche globale" : "Dossiers opérationnels"} description={"Consultez les listes filtrées, puis ouvrez l’outil métier pour intervenir."} actions={<button className={button} onClick={() => void load()} disabled={loading}>Actualiser</button>} />
     <div className="space-y-5 p-5 lg:p-8">
       <section className="rounded-xl border border-slate-200 bg-white p-4"><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <label className="space-y-1 text-xs font-semibold text-slate-600">Périmètre<select className={`${field} w-full`} value={filters.filter} onChange={(event) => updateFilters({ filter: event.target.value, group: "" })}><option value="all">Tous les dossiers</option>{CONTROL_FILTERS.filter((entry) => mode !== "actions" || !["sujets", "emissions"].includes(entry.value)).map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</select></label>
+        <label className="space-y-1 text-xs font-semibold text-slate-600">Périmètre<select className={`${field} w-full`} value={filters.filter} onChange={(event) => updateFilters({ filter: event.target.value, group: "" })}><option value="all">Tous les dossiers</option>{CONTROL_FILTERS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</select></label>
         <label className="space-y-1 text-xs font-semibold text-slate-600">Journée de programmation<input className={`${field} w-full`} type="date" value={filters.date} onChange={(event) => { if (event.target.value) updateFilters({ date: event.target.value }); }} /></label>
         <label className="space-y-1 text-xs font-semibold text-slate-600">Trier les listes<select value={filters.sort} className={`${field} w-full`} onChange={(event) => updateFilters({ sort: event.target.value })}><option value="date">Date / échéance</option><option value="title">Titre de A à Z</option></select></label>
         <label className="space-y-1 text-xs font-semibold text-slate-600">Vues enregistrées sur cet appareil<select value="" className={`${field} w-full`} onChange={(event) => { const view = savedViews.find((entry) => entry.id === event.target.value); if (view) { updateFilters(view.filters); setDraftQuery(view.filters.q); } }}><option value="">Charger une vue…</option>{savedViews.map((view) => <option key={view.id} value={view.id}>{view.name}</option>)}</select></label>

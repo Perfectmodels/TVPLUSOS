@@ -1,0 +1,32 @@
+.desk{max-width:1080px;margin:auto;padding:22px;color:#132f50;font-size:14px;container-type:inline-size}
+.desk header,.desk header>div:last-child,.desk nav,.desk form,.desk article,.desk footer{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.desk header,.desk article,.desk footer{justify-content:space-between}
+.desk h1{font-size:27px;font-weight:750;line-height:1.25}
+.desk h2{font-size:17px;font-weight:700;margin-bottom:12px}
+.desk small,.desk time,.desk p,.desk footer{color:#536a81;font-size:13px}
+.desk button,.desk input,.desk select{width:auto;max-width:100%;min-width:0;min-height:36px;padding:6px 10px;border:1px solid #d4dfeb;border-radius:8px;background:white;color:#234769;font-size:13px}
+.desk button,.desk a,.desk summary{font-weight:650;cursor:pointer}
+.desk button:hover{background:#e7f2ff}
+.desk button:disabled{opacity:.6}
+.desk nav{margin:18px 0 14px;gap:6px}
+.desk nav button{display:flex;align-items:center;gap:9px}
+.desk b{font-variant-numeric:tabular-nums;background:#eef3fa;color:#1d4778;padding:1px 6px;border-radius:5px}
+.desk nav button[aria-pressed=true],.desk button.primary{background:#124d93;color:white;border-color:#124d93}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 252px;align-items:start;gap:16px}
+.queue,.layout aside{background:white;border:1px solid #d9e3ee;border-radius:13px;padding:16px;min-width:0;overflow-wrap:anywhere}
+.desk form{margin-bottom:14px}
+.desk input{flex:1 1 160px}
+.desk article,.desk footer{border-top:1px solid #e5ecf4;padding:14px 0 8px;margin-top:8px}
+.desk article>div{flex:1 1 220px;min-width:0}
+.desk h3{font-size:16px;font-weight:700;margin:3px 0}
+.desk a,.desk summary{color:#145fa5;font-size:13px}
+.desk article[data-type=incidents] small,.desk article[data-type=retards] time,.desk p[role=alert]{color:#a92638}
+.empty{text-align:center;padding:32px 14px;background:#f5f8fc;border-radius:10px}
+.empty strong{font-size:17px}
+.empty p{margin:5px auto 14px;max-width:45ch}
+.layout aside button{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px;text-align:left;border:none;padding:7px 8px}
+.layout aside button[aria-pressed=true]{background:#e8f2ff;color:#114d98}
+.layout details{border-top:1px solid #dce5ef;padding:12px 8px;margin-top:10px}
+.desk :focus-visible{outline:2px solid #2478c9;outline-offset:2px}
+@container(max-width:740px){.layout{grid-template-columns:minmax(0,1fr)}.desk button,.desk select,.desk input{min-height:42px}.desk input{font-size:16px}}
+@media(max-width:600px){.desk{padding:12px}.queue{padding:12px}}
