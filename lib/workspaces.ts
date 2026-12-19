@@ -217,6 +217,7 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
     ],
     fields: [
       { key: "contact", label: "Contact", placeholder: "Nom du contact ou destinataire" },
+      { key: "heure", label: "Heure à Libreville", placeholder: "HH:MM" },
       { key: "lieu", label: "Lieu / salle", placeholder: "Salle ou lieu concerné" },
     ],
   },
@@ -281,3 +282,4 @@ export function isWorkflowStatus(value: unknown): value is WorkflowStatus {
     WORKFLOW_STATUSES.some((status) => status.value === value)
   );
 }
+

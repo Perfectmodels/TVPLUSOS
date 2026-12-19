@@ -102,14 +102,14 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
   ],
   "secretariat": [
     "Accueil et rendez-vous",
-    "Préparez les invitations et enregistrez les arrivées.",
+    "Organisez les rendez-vous, les courriers et les réservations de salles.",
     "/production/invites",
     "/production/scanner/accueil",
     "/equipes"
   ],
   "juriste": [
     "Dossiers juridiques",
-    "Classez vos dossiers par échéance et retrouvez les décisions à examiner.",
+    "Suivez les contrats, les droits à l’image et les échéances juridiques.",
     "/redaction?tab=decisions",
     "/redaction?tab=missions",
     "/equipes"
@@ -129,3 +129,4 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "/redaction?tab=decisions"
   ]
 };
+

@@ -110,6 +110,9 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   const [,intro]=ROLE_DESKS[config.key];
   const tools=roleDashboardTools(appRole,roleMetiers,config.key,denied);
   const workspace = WORKSPACES[config.key];
+  const secretary=config.key==="secretariat",legal=config.key==="juriste",administrative=secretary||legal;
+
+
   const [items, setItems] = useState<WorkspaceItem[]>([]);
   const [assignees, setAssignees] = useState<WorkspaceAssignee[]>([]);
   const [loading, setLoading] = useState(true);
@@ -185,6 +188,8 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
         (!query ||
           item.title.toLowerCase().includes(query) ||
           item.description.toLowerCase().includes(query) ||
+          Object.values(item.details).some(value=>value.toLowerCase().includes(query)) ||
+          item.assignee_name?.toLowerCase().includes(query) ||
           workspace.types
             .find((type) => type.value === item.type)
             ?.label.toLowerCase()
@@ -192,7 +197,8 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
     );
   }, [items, search, statusFilter, typeFilter, workspace.types]);
 
-  const priorities=items.filter(item=>item.status!=="termine").sort((a,b)=> (a.due_at||"9999").localeCompare(b.due_at||"9999")).slice(0,3);
+  const meeting=secretary&&["rendez_vous","reservation"].includes(form.type);
+  const priorities=items.filter(item=>item.status!=="termine").sort((a,b)=> (a.due_at?Date.parse(a.due_at):Infinity)-(b.due_at?Date.parse(b.due_at):Infinity)).slice(0,administrative?6:3);
   useEffect(()=>{if(isFormOpen)document.getElementById("desk-task-editor")?.scrollIntoView({block:"start"})},[isFormOpen,editingItem]);
   const openCreateForm = () => {
     setEditingItem(null);
@@ -209,7 +215,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       title: item.title,
       description: item.description,
       status: item.status,
-      dueDate: item.due_at ? item.due_at.slice(0, 10) : "",
+      dueDate: item.due_at ? administrative ? new Date(item.due_at).toLocaleDateString("en-CA",{timeZone:"Africa/Libreville"}) : item.due_at.slice(0,10) : "",
       assignedTo: item.assigned_to ?? "",
       details: Object.fromEntries(
         workspace.fields.map((field) => [field.key, item.details[field.key] ?? ""]),
@@ -230,9 +236,11 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       title: form.title,
       description: form.description,
       status: form.status,
-      dueAt: form.dueDate ? `${form.dueDate}T12:00:00.000Z` : null,
+      dueAt: form.dueDate ? administrative
+        ? new Date(form.dueDate+"T"+(meeting&&form.details.heure?form.details.heure+":00":"23:59:59")+"+01:00").toISOString()
+        : `${form.dueDate}T12:00:00.000Z` : null,
       assignedTo: form.assignedTo || null,
-      details: form.details,
+      details: secretary&&!meeting?{...form.details,heure:""}:form.details,
     };
 
     try {
@@ -297,32 +305,35 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       <PageHeader
         eyebrow="Tableau de bord métier"
         title={config.key==="president_directeur_general"?"Direction générale":config.label}
-        description={intro}
+        description={administrative?workspace.description:intro}
         actions={
           <button
             type="button"
             onClick={openCreateForm}
             className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3"
           >
-            + Nouvelle tâche métier
+            {secretary?"+ Nouvelle entrée":legal?"+ Nouveau dossier":"+ Nouvelle tâche métier"}
           </button>
         }
       />
 
       <div className="space-y-5 p-4 sm:p-6">
-        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
+        {!administrative&&<>        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
         <RoleToolPanel role={config.key} tools={tools}/>
         <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
         <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>
+</>}
         <div className="grid items-start gap-5">
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">{config.dashboard.focusTitle}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">{secretary?"Agenda et courriers à traiter":legal?"Prochaines échéances juridiques":config.dashboard.focusTitle}</h2>
             <button disabled={loading||loadingMore} onClick={()=>void loadWorkspace(0,false)} className="rounded-lg border px-3 py-2 text-sm font-semibold text-blue-800">Actualiser</button></div>
             <p className="my-3 text-sm text-slate-600">{workspace.collectionLabel} · {presentCount} sur {activeTeam.length} en poste</p>
+            {administrative&&<div className="mb-4 flex flex-wrap gap-2">{workspace.types.map(t=><button type="button" key={t.value} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-900" onClick={()=>{openCreateForm();setForm({...emptyForm(config.key),type:t.value})}}>+ {t.label}</button>)}</div>}
             {loading?<p role="status">Chargement…</p>:priorities.length?priorities.map(item=><button type="button" key={item.id} onClick={()=>openEditForm(item)} className="flex w-full flex-wrap items-center justify-between gap-2 border-t py-3 text-left text-sm hover:bg-slate-50">
-            <strong className="break-anywhere">{item.title}</strong>
-            <span className={item.due_at&&Date.parse(item.due_at)<Date.now()?"text-red-700":"text-slate-600"}>{item.due_at?new Date(item.due_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Libreville"}):"Sans échéance"}</span></button>):<p>{error?"Données indisponibles.":"Aucune tâche ouverte dans la liste chargée."}</p>}
+            <span><strong className="break-anywhere">{item.title}</strong>
+            {administrative&&<span className="block text-xs text-slate-600">{[workspace.types.find(t=>t.value===item.type)?.label,item.status==="bloque"?"Bloqué":"",item.details.reference,item.details.partie,item.details.contact,item.details.lieu,item.assignee_name||"Non attribué"].filter(Boolean).join(" · ")}</span>}</span>
+            <span className={item.due_at&&Date.parse(item.due_at)<Date.now()?"text-red-700":"text-slate-600"}>{item.due_at?new Date(item.due_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Libreville"}):"Sans échéance"} {secretary&&item.details.heure}</span></button>):<p>{error?"Données indisponibles.":"Aucune tâche ouverte dans la liste chargée."}</p>}
             {hasMore&&<p className="mt-3 text-xs">Priorités affichées parmi les {items.length} tâches chargées. Les compteurs métier sont calculés sur toutes les tâches.</p>}
           </section>
         </div>
@@ -344,7 +355,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-bold text-navy">
-                  {editingItem ? "Modifier la tâche" : "Créer une tâche"}
+                  {administrative?(editingItem?"Modifier":"Enregistrer")+" · "+workspace.types.find(t=>t.value===form.type)?.label:editingItem ? "Modifier la tâche" : "Créer une tâche"}
                 </h2>
                 <p className="mt-1 text-sm text-slate-500">
                   Les champs sont enregistrés dans l’espace {config.label}.
@@ -423,10 +434,12 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
                 />
               </label>
 
-              {workspace.fields.map((field) => (
+              {workspace.fields.filter(field=>field.key!=="heure"||meeting).map((field) => (
                 <label key={field.key} className="space-y-1.5 text-sm font-medium text-slate-700">
                   {field.label}
                   <input
+                    type={field.key==="heure"?"time":"text"}
+                    required={meeting&&field.key==="heure"}
                     maxLength={500}
                     value={form.details[field.key] ?? ""}
                     onChange={(event) =>
@@ -442,8 +455,8 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
               ))}
 
               <label className="space-y-1.5 text-sm font-medium text-slate-700">
-                Échéance
-                <input
+                {meeting?"Date du rendez-vous ou de la réservation":"Échéance"}
+                <input required={meeting}
                   type="date"
                   value={form.dueDate}
                   onChange={(event) =>
@@ -493,20 +506,24 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           </section>
         )}
 
+        {administrative&&<>
+        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
+          <RoleToolPanel role={config.key} tools={tools}/>
+          {secretary&&tools.some(t=>t.href==="/production/scanner/accueil")&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Accueil des invités · Scanner</summary><RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/></details>}
+        </>}
         <section id="role-work-list" className="scroll-mt-4 overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row">
             <div className="flex-1">
               <h2 className="font-bold text-navy">{workspace.collectionLabel}</h2>
               <p className="mt-1 text-sm text-slate-500">
-                {items.length} tâche{items.length === 1 ? "" : "s"} active
-                {items.length === 1 ? "" : "s"} dans cet espace
+                {filteredItems.length} résultat(s) sur {items.length} éléments chargés
               </p>
             </div>
             <input
               aria-label="Rechercher une tâche"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              placeholder="Rechercher…"
+              placeholder={legal?"Référence, partie, responsable…":secretary?"Contact, salle, objet…":"Rechercher…"}
               className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm lg:w-64"
             />
             <select aria-label="Filtrer par type de tâche" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">Tous les types</option>{workspace.types.map(t=><option value={t.value} key={t.value}>{t.label}</option>)}</select>
@@ -576,7 +593,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
                               Échéance{" "}
                               {new Intl.DateTimeFormat("fr-FR", {
                                 dateStyle: "medium",
-                                timeZone: "UTC",
+                                timeZone: administrative?"Africa/Libreville":"UTC",
                               }).format(new Date(item.due_at))}
                             </span>
                           )}
@@ -664,3 +681,4 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
     </>
   );
 }
+

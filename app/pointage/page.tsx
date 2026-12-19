@@ -47,8 +47,8 @@ export default function PointagePage() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <KpiCard label="Effectif actif" value={visibles.length} />
           <KpiCard label="Présents" value={count("present")} tone="live" />
-          <KpiCard label="Absents" value={count("absent")} tone="rec" />
-          <KpiCard label="Partis" value={count("parti")} hint={`${count("conge")} en congé`} />
+          <KpiCard label="Sans pointage" value={count("absent")} tone="rec" />
+          <KpiCard label="Partis" value={count("parti")} />
         </div>
 
         <div className="table-scroll overflow-x-auto rounded-card border border-slate-200 bg-white shadow-sm">
@@ -78,7 +78,7 @@ export default function PointagePage() {
                         "rounded-full px-2.5 py-1 text-xs font-semibold ring-1 ring-inset",
                         PRESENCE_STYLE[presence].className,
                       )}>
-                        {PRESENCE_STYLE[presence].label}
+                        {presence==="absent"?"Sans pointage":PRESENCE_STYLE[presence].label}
                       </span>
                     </td>
                     <td className="px-5 py-3 text-right">
@@ -114,3 +114,4 @@ export default function PointagePage() {
     </>
   );
 }
+
