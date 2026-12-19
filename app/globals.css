@@ -845,3 +845,61 @@ main, section, article, aside, form {
 #main-navigation nav{padding-bottom:16px}
 @media(min-width:768px){#main-navigation[data-collapsed=false]{width:clamp(250px,20vw,282px)}#main-navigation[data-collapsed=true] .sidebar-section-button{min-height:48px}}
 @media(max-width:767px){#main-navigation .sidebar-submenu a{font-size:14px;min-height:44px}.aos #main-navigation .nav-find input{font-size:16px}#main-navigation .sidebar-regard{width:34px}}
+
+/* Pair foreground, native controls and background for each form surface. */
+@media screen {
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select) {
+    --field-bg:#fff;
+    --field-fg:#10243e;
+    --field-hint:#475b73;
+    --field-edge:#73869e;
+    --field-focus:#145bb0;
+    --field-muted:#edf2f7;
+    color-scheme:light;
+  }
+  :is(#main-navigation,.aos-hero,.mobile-page-header,.audience,.robot-field,[data-field-theme="dark"]) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select),
+  #contenu-principal :is(.aos-hero,.mobile-page-header,[data-field-theme="dark"]) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select) {
+    --field-bg:#091a30;
+    --field-fg:#f3f8ff;
+    --field-hint:#b5c9df;
+    --field-edge:#7995b2;
+    --field-focus:#66d9ff;
+    --field-muted:#192f47;
+    color-scheme:dark;
+  }
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main,.robot-field) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select) {
+    background-color:var(--field-bg,#fff);
+    color:var(--field-fg,#10243e);
+    -webkit-text-fill-color:currentColor;
+    caret-color:currentColor;
+    border-color:var(--field-edge);
+    font-size:max(.9375rem,15px);
+    line-height:1.4;
+    font-weight:500;
+    text-transform:none;
+    letter-spacing:normal;
+    text-shadow:none;
+  }
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main,.robot-field) :is(input,textarea)::placeholder {
+    color:var(--field-hint,#475b73);
+    -webkit-text-fill-color:currentColor;
+    opacity:1;
+    font-weight:400;
+  }
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main) select :is(option,optgroup){
+    background-color:var(--field-bg);color:var(--field-fg);
+  }
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select):disabled {
+    opacity:1;background-color:var(--field-muted);color:var(--field-hint);cursor:not-allowed;
+  }
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select):focus {
+    outline:2px solid var(--field-focus);outline-offset:2px;
+  }
+  :is(#contenu-principal,body form,dialog,.aos,.audience,body main,.robot-field) input:-webkit-autofill {
+    -webkit-text-fill-color:var(--field-fg);
+    box-shadow:0 0 0 1000px var(--field-bg) inset;
+  }
+  @media(max-width:767px) {
+    :is(#contenu-principal,body form,dialog,.aos,.audience,body main,.robot-field) :is(input:where(:not([type]),[type=text],[type=email],[type=password],[type=number],[type=tel],[type=url],[type=search],[type=date],[type=time],[type=month],[type=week],[type=datetime-local]),textarea,select){font-size:16px}
+  }
+}

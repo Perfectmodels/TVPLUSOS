@@ -58,7 +58,7 @@ export function LiveControlRoom({presenter=false}:{presenter?:boolean}={}){
  const lead=current??next;
  const following=current?next:rows.find(r=>next&&r.position>next.position&&["pret","en_attente"].includes(r.live_state));
  let position=0;
- return <div ref={root} className={css.room}>
+ return <div ref={root} className={css.room} data-field-theme="dark">
  <div className={css.strip}><header className={css.roomHeader}><div className={css.brand}><div><h1>{presenter?"Présentation":"Régie"}</h1></div></div><div className={css.roomActions}><span className={stale?css.offline:css.online}>{stale?"Synchronisation interrompue":"Connecté"}</span><span className={css.wallClock}>{new Date(clock+offset).toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville"})}</span><button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void document.documentElement.requestFullscreen?.().catch(()=>{})}}>Plein écran</button></div></header>
  <div className={css.roomSelect}><select aria-label="Édition en régie" value={id} disabled={busy} onChange={e=>{setFollow(false);setId(e.target.value)}}>{id&&!editions.some(e=>e.id===id)&&<option value={id}>Édition sélectionnée</option>}{editions.map(e=><option key={e.id} value={e.id}>{e.air_date} · {e.name}</option>)}</select><button onClick={()=>void load()}>Actualiser</button><label className="flex items-center gap-2"><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Suivi auto</label>{id&&<Link href={canAccessProductionModule(appRole,roles,"writing")?"/production/conducteurs/"+id:"/production/presentateur/preparation?edition="+id}>{presenter?"Préparer les textes":"Modifier"}</Link>}</div></div>
  {error&&<p className={css.error} role="alert">{error}</p>}
