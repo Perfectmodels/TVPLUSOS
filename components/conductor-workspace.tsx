@@ -1,5 +1,6 @@
 "use client";
 
+import {canAccessProductionModule,canManageGuests} from "@/lib/production";
 import {SequenceGuests} from "./sequence-guests";
 import {acceptsGuests} from "@/lib/rundown";
 import {confirmAction} from "@/components/action-confirmation";
@@ -215,6 +216,8 @@ const workflowButtonStyle = (active: boolean) =>
 export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; studioId?:string }) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
+  const deniedGuests=useTeamStore(state=>state.deniedModules);
+  const profiles=canAccessProductionModule(appRole,roleMetiers,"guests",deniedGuests)&&canManageGuests(appRole,roleMetiers);
   const canEdit =
     appRole === "admin" ||
     hasBusinessRole(roleMetiers, "directeur_information") ||
@@ -543,7 +546,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
               : "Rédigez et enregistrez les textes avant la prise d’antenne."
         }
         actions={
-          mode === "writing" && canEdit && selectedId ? (
+          mode==="timeline"&&profiles?<Link className="aos-chip" href="/production/invites">Profils des invités</Link>:mode === "writing" && canEdit && selectedId ? (
             <button
               type="button"
               onClick={()=>openNewSubject()}
@@ -705,6 +708,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 board?.scrollIntoView({block:"nearest"});
                 board?.querySelector<HTMLSelectElement>("select")?.focus();
               }}>Lancements IA</button>}
+              {profiles&&<Link className={studioCss.secondary} target="_blank" href="/production/invites">Profils des invités</Link>}
               <ConductorDownload key={studioId} id={studioId}/>
               <details className={studioCss.consoleMenu}><summary>Autres actions</summary><div><EditionTools key={studioId} id={studioId} canManage={canEdit} showPolls={false}/></div></details>
               <details className={studioCss.consoleMenu}><summary>Édition</summary><div><EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={canEdit} studio busy={saving} change={changeEdition}/></div></details>

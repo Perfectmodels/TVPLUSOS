@@ -259,7 +259,10 @@ export function GuestSupervision() {
         <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-navy">Parcours des intervenants</h1>
         <div className="flex flex-wrap gap-2">{stations.map(s=><button className="aos-chip" key={s} aria-pressed={station===s} onClick={()=>scan(station===s?null:s)}>{station===s?"Fermer":"Scanner"} · {s}</button>)}</div></div>
         {station&&stations.includes(station)&&<GuestScanner key={station} station={station} onScanned={afterScan}/>}
-        {directory&&<SpeakerDirectory data={directory} manage={canManage} select={choose} changeDate={d=>{day(d);document.getElementById("tv-progress")?.scrollIntoView({behavior:"smooth"})}}/>}
+        {directory&&<SpeakerDirectory onSave={p=>{
+          setDirectory(old=>old?{...old,people:[...old.people.filter(item=>item.id!==p.id),p].sort((a,b)=>a.name.localeCompare(b.name,"fr"))}:old);
+          if(speakerId===p.id){setName(p.name);setPhone(p.phone??"");setEmail(p.email??"")}
+        }} data={directory} manage={canManage} select={choose} changeDate={d=>{day(d);document.getElementById("tv-progress")?.scrollIntoView({behavior:"smooth"})}}/>}
         {(error || notice) && (
           <div
             role={error ? "alert" : "status"}
