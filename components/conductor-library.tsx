@@ -1,4 +1,5 @@
 "use client";
+import {ConductorDownload} from "./edition-tools";
 import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import {confirmAction} from "@/components/action-confirmation";
@@ -95,7 +96,7 @@ export function ConductorLibrary(){
  <div className={css.commands}>
  {archived||trash?<button className={css.secondary} disabled={busy} onClick={()=>void act(r,trash?"recover":"restore")}>Restaurer</button>:<>
  <Link className={css.primary} href={href}>{closed?"Consulter":"Ouvrir le conducteur"}</Link>
- <div className={css.subcommands}><Link className={css.secondary} href={href+"#console-textes"}>Textes</Link>{canPresenter&&<Link className={css.secondary} href={"/production/presentateur?edition="+encodeURIComponent(r.id)}>Studio</Link>}</div>
+ <div className={css.subcommands}><ConductorDownload id={r.id}/><Link className={css.secondary} href={href+"#console-textes"}>Textes</Link>{canPresenter&&<Link className={css.secondary} href={"/production/presentateur?edition="+encodeURIComponent(r.id)}>Studio</Link>}</div>
  <LaunchEditionButton id={r.id} state={r.workflow_state} live={!!summary?.live} disabled={busy||loading||summary?.sequences===0} className={css.launch}/>
  {(canDelete||r.show_id||closed)&&<button className={css.secondary} aria-expanded={more===r.id} onClick={()=>setMore(more===r.id?"":r.id)}>Autres actions {more===r.id?"−":"+"}</button>}
  {more===r.id&&<div className={css.extras}>
@@ -107,3 +108,4 @@ export function ConductorLibrary(){
  {!loading&&!!rows.length&&!filtered.length&&<p role="status">Aucun conducteur ne correspond aux filtres.</p>}
  {!loading&&!rows.length&&<p>{trash?"La corbeille est vide.":archived?"Aucune édition archivée.":"Créez votre premier conducteur."}</p>}</>}</main>;
 }
+

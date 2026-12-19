@@ -2,7 +2,7 @@
 
 import {confirmAction} from "@/components/action-confirmation";
 import {EditionQR} from "./edition-qr";
-import {EditionTools} from "./edition-tools";
+import {ConductorDownload,EditionTools} from "./edition-tools";
 import {EditionPolls} from "./edition-polls";
 import {AiConductorDialog} from "./ai-conductor-dialog";
 import {AssignmentPicker} from "./assignment-picker";
@@ -695,6 +695,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
             <div className={studioCss.consoleActions}>
               {canEdit&&<button type="button" className={studioCss.primary} disabled={saving||loading||subjects.some(s=>s.live_state==="antenne")||["clos","archive"].includes(selectedConductor.workflow_state)} onClick={()=>openNewSubject()}>+ Ajouter une séquence</button>}
               {canEdit&&<button type="button" className={studioCss.secondary} disabled={!canGenerate} onClick={()=>setAiOpen(true)}>{subjects.length?"Variante IA":"Générer le conducteur IA"}</button>}
+              <ConductorDownload key={studioId} id={studioId}/>
               <details className={studioCss.consoleMenu}><summary>Autres actions</summary><div><EditionTools key={studioId} id={studioId} canManage={canEdit} showPolls={false}/></div></details>
               <details className={studioCss.consoleMenu}><summary>Édition</summary><div><EditionPanel key={selectedConductor.id+selectedConductor.updated_at} item={selectedConductor} edit={canEdit} studio busy={saving} change={changeEdition}/></div></details>
             </div>
@@ -1327,3 +1328,4 @@ function EditionPanel({item,edit,busy,studio,change}:{item:Conductor;edit:boolea
    <p className="mt-2 text-sm">Les textes et les intervenants sont repris. Les affectations et le chronomètre repartent à zéro.</p></details>}
  </section>
 }
+
