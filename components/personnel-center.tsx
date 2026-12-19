@@ -1,4 +1,5 @@
 "use client";
+import {AccountAccess,accessLabels as labels} from "./account-access";
 
 import {confirmAction} from "@/components/action-confirmation";
 import Link from "next/link";
@@ -14,7 +15,7 @@ type Account={matricule?:string;id:string;nom:string;email:string;role:AppRole;r
 type Pending={source_key:string;fiche:{nom?:string;email?:string|null;telephone_source?:string;matricule_source?:string;pole?:string;specialites_source?:string;fonction_source?:string;roles_metier_proposes?:RoleKey[]}};
 type Draft={sourceKey?:string;id?:string;nom:string;email:string;telephone:string;role:RoleKey;statut:Statut;matricule_source:string;pole:string;specialites:string;fonction_source:string;fonctions_metier:RoleKey[]};
 const empty:Draft={nom:"",email:"",telephone:"",role:"journaliste",statut:"actif",matricule_source:"",pole:"",specialites:"",fonction_source:"",fonctions_metier:["journaliste"]};
-import {AccountAccess,accessLabels as labels} from "./account-access";
+
 const statuses:Record<Statut,string>={actif:"Actif",conge:"En congé",inactif:"Inactif"};
 const modules:Record<ProductionModule,string>={newsroom:"Suivi rédaction",overview:"Pilotage",editorial:"Veille",digital:"Digital",archives:"Archives",cms:"CMS",reports:"Rapports",tasks:"Conférences & tâches",writing:"Conducteurs",timeline:"Production",presenter:"Présentation",guests:"Invités"};
 const roleName=(r:RoleKey)=>ROLES.find(x=>x.key===r)?.label??r;

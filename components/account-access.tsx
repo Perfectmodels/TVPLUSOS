@@ -7,7 +7,7 @@ export const accessLabels:Record<AppRole,string>={
  pointeur:"Accès métier",rh:"Gestion du personnel",admin:"Administration générale",en_attente:"Accès suspendu ou en attente"
 };
 
-export function changePrimary(roles:RoleKey[],key:RoleKey):RoleKey[]{
+function changePrimary(roles:RoleKey[],key:RoleKey):RoleKey[]{
  // A replacement must not silently retain the previous job's privileges.
  return [key,...roles.slice(1).filter(r=>r!==key)];
 }
@@ -16,6 +16,7 @@ export function AccountAccess({role,roles,disabled=false,onChange}:{
 }){
  const active=role!=="en_attente";
  const elevated=role==="admin"||role==="rh";
+ const selected=ROLES.filter(r=>roles.slice(1).includes(r.key)).map(r=>r.label);
  const spaces=PRODUCTION_MODULES.filter(m=>canAccessProductionModule(role,roles,m)).map(m=>modules[m]);
  const stations=(["accueil","maquillage","plateau"] as const).filter(s=>canAccessGuestStation(role,roles,s));
  return <fieldset disabled={disabled} className="col-span-full grid min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800">
@@ -26,6 +27,7 @@ export function AccountAccess({role,roles,disabled=false,onChange}:{
     {ROLES.map(r=><option key={r.key} value={r.key}>{r.label}</option>)}
    </select>
   </label>
+  {selected.length>0&&<p className="text-xs text-blue-900">Fonctions ajoutées · {selected.join(", ")}</p>}
   {roles.length>0&&<details>
    <summary className="cursor-pointer font-semibold">Fonctions complémentaires · {roles.length-1}</summary>
    <p className="my-2 text-xs">Chaque fonction cochée ajoute ses droits. Changer le rôle principal retire l’ancien rôle.</p>
@@ -40,7 +42,7 @@ export function AccountAccess({role,roles,disabled=false,onChange}:{
    <summary className="cursor-pointer font-semibold">Responsabilités administratives facultatives</summary>
    <label className="mt-2 grid gap-1">Droits supplémentaires
     <select className="w-full rounded-lg border bg-white p-2" value={role} onChange={e=>onChange(e.target.value as AppRole,roles)}>
-     <option value="pointeur">Aucun droit administratif supplémentaire</option>
+     <option value="pointeur">Droits métier uniquement</option>
      <option value="rh">Gestion du personnel et tableau de bord RH</option>
      <option value="admin">Administration générale et gestion des comptes</option>
     </select>

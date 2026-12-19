@@ -1,4 +1,5 @@
 "use client";
+import {AccountAccess,accessLabels as ROLE_LABEL} from "@/components/account-access";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -31,7 +32,7 @@ type Activity = {
   created_at: string;
 };
 
-import {AccountAccess,accessLabels as ROLE_LABEL} from "@/components/account-access";
+
 const ROLE_STYLE: Record<AppRole, string> = {
   admin: "bg-violet-50 text-violet-700 ring-violet-600/20",
   rh: "bg-blue-50 text-blue-700 ring-blue-600/20",
