@@ -31,13 +31,7 @@ type Activity = {
   created_at: string;
 };
 
-const ROLE_LABEL: Record<AppRole, string> = {
-  admin: "Administrateur",
-  rh: "Ressources humaines",
-  pointeur: "Pointage",
-  en_attente: "En attente",
-};
-
+import {AccountAccess,accessLabels as ROLE_LABEL} from "@/components/account-access";
 const ROLE_STYLE: Record<AppRole, string> = {
   admin: "bg-violet-50 text-violet-700 ring-violet-600/20",
   rh: "bg-blue-50 text-blue-700 ring-blue-600/20",
@@ -94,8 +88,9 @@ function AccountRow({
   const [nom, setNom] = useState(account.nom);
   const [role, setRole] = useState(account.role);
   const [roleMetiers, setRoleMetiers] = useState<RoleKey[]>(account.roleMetiers);
+  const self=useTeamStore(state=>state.userId)===account.id;
   const sameRoles = (left: RoleKey[], right: RoleKey[]) =>
-    left.length === right.length && left.every((item) => right.includes(item));
+    left.length === right.length && left.every((item,index) => right[index]===item);
   const changed =
     nom.trim() !== account.nom || role !== account.role || !sameRoles(roleMetiers, account.roleMetiers);
 
@@ -126,41 +121,8 @@ function AccountRow({
         </div>
       </td>
       <td className="min-w-48 px-5 py-4">
-        <select
-          aria-label={`Rôle de ${account.email}`}
-          value={role}
-          onChange={(event) => {
-            const nextRole = isAppRole(event.target.value) ? event.target.value : "en_attente";
-            setRole(nextRole);
-          }}
-          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
-        >
-          {ROLE_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {ROLE_LABEL[option]}
-            </option>
-          ))}
-        </select>
-        <span
-          className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${ROLE_STYLE[account.role]}`}
-        >
-          {account.role === "en_attente" ? "Validation nécessaire" : ROLE_LABEL[account.role]}
-        </span>
-        <fieldset className="mt-3 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
-          <legend className="px-1 text-[11px] font-semibold text-slate-600">Fonctions métier (cumulables)</legend>
-          {ROLES.map((workspace) => (
-            <label key={workspace.key} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
-              <input
-                type="checkbox"
-                checked={roleMetiers.includes(workspace.key)}
-                onChange={() => setRoleMetiers((current) => current.includes(workspace.key)
-                  ? current.filter((item) => item !== workspace.key)
-                  : [...current, workspace.key])}
-              />
-              {workspace.label}
-            </label>
-          ))}
-        </fieldset>
+        <details><summary className="cursor-pointer">{ROLES.find(r=>r.key===roleMetiers[0])?.label??"Configurer les fonctions"}</summary><AccountAccess role={role} roles={roleMetiers} disabled={self} onChange={(r,rs)=>{setRole(r);setRoleMetiers(rs)}}/></details>
+        <span className={ROLE_STYLE[account.role]}>{ROLE_LABEL[account.role]}</span>
       </td>
       <td className="px-5 py-4">
         <span
@@ -453,38 +415,7 @@ export default function AdminPage() {
                 placeholder="nom@tvplusafrique.ga"
               />
             </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Niveau d’accès
-              <select
-                value={newRole}
-                onChange={(event) => {
-                  const role = isAppRole(event.target.value) ? event.target.value : "en_attente";
-                   setNewRole(role);
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal focus:border-accent focus:outline-none"
-              >
-                {ROLE_OPTIONS.map((role) => (
-                  <option key={role} value={role}>
-                    {ROLE_LABEL[role]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2 text-sm">
-              <legend className="px-1 text-xs font-semibold text-slate-700">Fonctions métier (cumulables)</legend>
-              {ROLES.map((workspace) => (
-                <label key={workspace.key} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                  <input
-                    type="checkbox"
-                    checked={newRoleMetiers.includes(workspace.key)}
-                    onChange={() => setNewRoleMetiers((current) => current.includes(workspace.key)
-                      ? current.filter((item) => item !== workspace.key)
-                      : [...current, workspace.key])}
-                  />
-                  {workspace.label}
-                </label>
-              ))}
-            </fieldset>
+            <AccountAccess role={newRole} roles={newRoleMetiers} onChange={(r,rs)=>{setNewRole(r);setNewRoleMetiers(rs)}}/>
             <div className="flex items-end">
               <button
                 type="submit"
