@@ -858,3 +858,18 @@ main, section, article, aside, form {
     padding: 6px 10px; flex-grow: 0; justify-self: start;
   }
 }
+
+.aos .role-desk{width:calc(100% - 32px);max-width:1060px;margin:0 auto;padding-top:16px;container-type:inline-size}
+.aos .role-desk .feature-heading{margin:0;padding:0 0 14px;border:0;border-bottom:1px solid #cbd9e7;background:none;box-shadow:none;border-radius:0}
+.aos .role-desk .feature-copy h1{font-size:26px}
+.aos .role-desk .feature-copy p{font-size:14px;margin-top:4px}
+.aos .role-desk .feature-heading .module-tools:not(:empty){width:auto;border:0;padding:0}
+.aos .role-desk .module-tools>button.bg-accent{width:fit-content;flex:none;padding:7px 13px;min-height:38px}
+.desk-priorities{display:grid;gap:16px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.desk-priorities>section{min-width:0;padding:16px;border-radius:12px;border-top:3px solid #135ba6}
+.desk-priorities>aside{min-width:0}
+.role-desk #desk-task-editor{max-width:760px;margin-inline:auto}
+.role-desk #role-work-list :is(input,select){max-width:100%;min-width:0}
+@container (min-width:780px){
+  .desk-priorities{grid-template-columns:minmax(0,1fr) 310px}
+}

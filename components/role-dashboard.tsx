@@ -301,7 +301,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   if (!canOpenRole(appRole,roleMetiers,config.key)) return <AccessDenied/>;
 
   return (
-    <>
+    <div className="role-desk">
       <PageHeader
         eyebrow="Tableau de bord métier"
         title={config.key==="president_directeur_general"?"Direction générale":config.label}
@@ -317,25 +317,25 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
         }
       />
 
-      <div className="space-y-5 p-4 sm:p-6">
+      <div className="space-y-4 py-4">
         {!administrative&&<>        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
         <RoleToolPanel role={config.key} tools={tools}/>
         <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
         <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>
 </>}
-        <div className="grid items-start gap-5">
+        <div className={administrative?"desk-priorities":"grid items-start gap-5"}>
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">{secretary?"Agenda et courriers à traiter":legal?"Prochaines échéances juridiques":config.dashboard.focusTitle}</h2>
             <button disabled={loading||loadingMore} onClick={()=>void loadWorkspace(0,false)} className="rounded-lg border px-3 py-2 text-sm font-semibold text-blue-800">Actualiser</button></div>
             <p className="my-3 text-sm text-slate-600">{workspace.collectionLabel} · {presentCount} sur {activeTeam.length} en poste</p>
-            {administrative&&<div className="mb-4 flex flex-wrap gap-2">{workspace.types.map(t=><button type="button" key={t.value} className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-sm font-semibold text-blue-900" onClick={()=>{openCreateForm();setForm({...emptyForm(config.key),type:t.value})}}>+ {t.label}</button>)}</div>}
             {loading?<p role="status">Chargement…</p>:priorities.length?priorities.map(item=><button type="button" key={item.id} onClick={()=>openEditForm(item)} className="flex w-full flex-wrap items-center justify-between gap-2 border-t py-3 text-left text-sm hover:bg-slate-50">
             <span><strong className="break-anywhere">{item.title}</strong>
             {administrative&&<span className="block text-xs text-slate-600">{[workspace.types.find(t=>t.value===item.type)?.label,item.status==="bloque"?"Bloqué":"",item.details.reference,item.details.partie,item.details.contact,item.details.lieu,item.assignee_name||"Non attribué"].filter(Boolean).join(" · ")}</span>}</span>
             <span className={item.due_at&&Date.parse(item.due_at)<Date.now()?"text-red-700":"text-slate-600"}>{item.due_at?new Date(item.due_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Libreville"}):"Sans échéance"} {secretary&&item.details.heure}</span></button>):<p>{error?"Données indisponibles.":"Aucune tâche ouverte dans la liste chargée."}</p>}
             {hasMore&&<p className="mt-3 text-xs">Priorités affichées parmi les {items.length} tâches chargées. Les compteurs métier sont calculés sur toutes les tâches.</p>}
           </section>
+          {administrative&&<aside><RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/></aside>}
         </div>
         {(error || notice) && (
           <div
@@ -506,14 +506,9 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           </section>
         )}
 
-        {administrative&&<>
-        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
-          <RoleToolPanel role={config.key} tools={tools}/>
-          {secretary&&tools.some(t=>t.href==="/production/scanner/accueil")&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Accueil des invités · Scanner</summary><RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/></details>}
-        </>}
         <section id="role-work-list" className="scroll-mt-4 overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
-          <div className="flex flex-col gap-3 border-b border-slate-200 p-5 lg:flex-row">
-            <div className="flex-1">
+          <div className="flex flex-col flex-wrap gap-2 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
+            <div className="basis-full">
               <h2 className="font-bold text-navy">{workspace.collectionLabel}</h2>
               <p className="mt-1 text-sm text-slate-500">
                 {filteredItems.length} résultat(s) sur {items.length} éléments chargés
@@ -546,11 +541,11 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           </div>
 
           {loading ? (
-            <div className="px-6 py-12 text-center text-sm text-slate-500">
+            <div className="px-4 py-6 text-center text-sm text-slate-500">
               Chargement de l’espace métier…
             </div>
           ) : filteredItems.length === 0 ? (
-            <div className="px-6 py-12 text-center">
+            <div className="px-4 py-6 text-center">
               <div className="font-semibold text-navy">
                 {items.length ? "Aucune tâche ne correspond à ces filtres." : "Aucune tâche pour le moment."}
               </div>
@@ -658,6 +653,11 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           )}
         </section>
 
+        {administrative&&<>
+
+          <details className="rounded-lg border bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-navy">Outils et raccourcis</summary><RoleToolPanel role={config.key} tools={tools}/></details>
+          {secretary&&tools.some(t=>t.href==="/production/scanner/accueil")&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Accueil des invités · Scanner</summary><RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/></details>}
+        </>}
         <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
             <h2 className="font-bold text-navy">Membres de l’équipe</h2>
@@ -678,7 +678,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
         onCancel={() => setArchiveTarget(null)}
         onConfirm={() => { if (archiveTarget) void archiveItem(archiveTarget); }}
       />
-    </>
+    </div>
   );
 }
 
