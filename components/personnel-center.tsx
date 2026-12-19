@@ -1,5 +1,5 @@
 "use client";
-import {AccountAccess,accessLabels as labels} from "./account-access";
+import {AccountPermissions,accessLabels as labels} from "./account-permissions";
 
 import {confirmAction} from "@/components/action-confirmation";
 import Link from "next/link";
@@ -84,6 +84,6 @@ export function PersonnelCenter(){
  <button type="button" disabled={busy} onClick={()=>void controls(accountDraft.id!)}>Consulter l’historique</button>
  {history&&<div className="max-h-48 overflow-auto">{!history.length&&"Aucune action enregistrée."}{history.map(h=><p key={h.id}>{new Date(h.created_at).toLocaleString("fr-FR")} · {h.summary}</p>)}</div>}
  </div>}
- <AccountAccess role={accountDraft.role} roles={accountDraft.roles} disabled={!!accountDraft.id&&accountDraft.id===currentId} onChange={(role,roles)=>setAccountDraft(a=>a?{...a,role,roles}:a)}/><footer><button type="button" disabled={busy} onClick={()=>setAccountDraft(null)}>Annuler</button><button className={css.primary} disabled={busy||(!["admin","en_attente"].includes(accountDraft.role)&&!accountDraft.roles.length)}>{busy?"Enregistrement…":accountDraft.id?"Appliquer les autorisations":accountDraft.direct?"Créer le compte":"Envoyer l’invitation"}</button></footer></form></div>}
+ <AccountPermissions role={accountDraft.role} roles={accountDraft.roles} disabled={!!accountDraft.id&&accountDraft.id===currentId} onChange={(role,roles)=>setAccountDraft(a=>a?{...a,role,roles}:a)}/><footer><button type="button" disabled={busy} onClick={()=>setAccountDraft(null)}>Annuler</button><button className={css.primary} disabled={busy||(!["admin","en_attente"].includes(accountDraft.role)&&!accountDraft.roles.length)}>{busy?"Enregistrement…":accountDraft.id?"Appliquer les autorisations":accountDraft.direct?"Créer le compte":"Envoyer l’invitation"}</button></footer></form></div>}
  </div>
 }

@@ -1,64 +1,76 @@
 "use client";
-import {ROLES} from "@/lib/roles";
-import type {AppRole,RoleKey} from "@/lib/types";
-import {PRODUCTION_MODULES,canAccessProductionModule,canControlLive,canManageGuests,canAccessGuestStation,type ProductionModule} from "@/lib/production";
-const modules:Record<ProductionModule,string>={newsroom:"Suivi rédaction",overview:"Pilotage",editorial:"Veille",digital:"Digital",archives:"Archives",cms:"CMS",reports:"Rapports",tasks:"Conférences & tâches",writing:"Conducteurs",timeline:"Production",presenter:"Présentation",guests:"Invités"};
-export const accessLabels:Record<AppRole,string>={
- pointeur:"Accès métier",rh:"Gestion du personnel",admin:"Administration générale",en_attente:"Accès suspendu ou en attente"
-};
+import {useEffect,useState,type FormEvent} from "react";
+import {authAction,supabase} from "@/lib/supabase";
+import Link from "next/link";
 
-function changePrimary(roles:RoleKey[],key:RoleKey):RoleKey[]{
- // A replacement must not silently retain the previous job's privileges.
- return [key,...roles.slice(1).filter(r=>r!==key)];
-}
-export function AccountAccess({role,roles,disabled=false,onChange}:{
- role:AppRole;roles:RoleKey[];disabled?:boolean;onChange:(role:AppRole,roles:RoleKey[])=>void
-}){
- const active=role!=="en_attente";
- const elevated=role==="admin"||role==="rh";
- const selected=ROLES.filter(r=>roles.slice(1).includes(r.key)).map(r=>r.label);
- const spaces=PRODUCTION_MODULES.filter(m=>canAccessProductionModule(role,roles,m)).map(m=>modules[m]);
- const stations=(["accueil","maquillage","plateau"] as const).filter(s=>canAccessGuestStation(role,roles,s));
- return <fieldset disabled={disabled} className="col-span-full grid min-w-0 gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-800">
-  <label className="grid gap-1 font-bold">Rôle principal
-   <select className="w-full rounded-lg border bg-white p-2" value={roles[0]??""} required={active&&role!=="admin"}
-    onChange={e=>onChange(role,changePrimary(roles,e.target.value as RoleKey))}>
-    <option value="" disabled>Choisir une fonction</option>
-    {ROLES.map(r=><option key={r.key} value={r.key}>{r.label}</option>)}
-   </select>
-  </label>
-  {selected.length>0&&<p className="text-xs text-blue-900">Fonctions ajoutées · {selected.join(", ")}</p>}
-  {roles.length>0&&<details>
-   <summary className="cursor-pointer font-semibold">Fonctions complémentaires · {roles.length-1}</summary>
-   <p className="my-2 text-xs">Chaque fonction cochée ajoute ses droits. Changer le rôle principal retire l’ancien rôle.</p>
-   <div className="grid max-h-48 gap-2 overflow-auto sm:grid-cols-2">
-    {ROLES.filter(r=>r.key!==roles[0]).map(r=><label key={r.key} className="flex items-center gap-2">
-     <input type="checkbox" checked={roles.includes(r.key)} onChange={e=>onChange(role,e.target.checked?[...roles,r.key]:roles.filter(k=>k!==r.key))}/>{r.label}
-    </label>)}
-   </div>
-  </details>}
-  <label className="flex items-center gap-2 font-semibold"><input type="checkbox" checked={active} onChange={e=>onChange(e.target.checked?"pointeur":"en_attente",roles)}/> Autoriser la connexion</label>
-  {active&&<details key={String(elevated)} open={elevated}>
-   <summary className="cursor-pointer font-semibold">Responsabilités administratives facultatives</summary>
-   <label className="mt-2 grid gap-1">Droits supplémentaires
-    <select className="w-full rounded-lg border bg-white p-2" value={role} onChange={e=>onChange(e.target.value as AppRole,roles)}>
-     <option value="pointeur">Droits métier uniquement</option>
-     <option value="rh">Gestion du personnel et tableau de bord RH</option>
-     <option value="admin">Administration générale et gestion des comptes</option>
-    </select>
-   </label>
-   {elevated&&<p className="mt-2 text-amber-900">{role==="admin"?"Accès à tous les espaces, aux comptes et aux autorisations.":"Accès aux fiches du personnel et au suivi RH."} La suspension retire ces droits. Une réactivation repart des droits métier.</p>}
-  </details>}
-  <div aria-live="polite" className="rounded-lg bg-slate-50 p-3">
-   <strong>{active?"Accès prévus":"Connexion bloquée"}</strong>
-   {!active?<p>Les fonctions restent enregistrées. La réactivation rétablit les droits métier uniquement.</p>:<>
-    <p>{roles.length||elevated?"Annuaire et pointage inclus.":"Sélectionnez un rôle pour afficher ses droits."} {elevated&&accessLabels[role]}</p>
-    <div className="mt-2 flex flex-wrap gap-1">
-     {[...spaces,...stations.map(s=>"Scanner "+s),...(canControlLive(role,roles)?["Pilotage du direct"]:[]),...(canManageGuests(role,roles)?["Gestion des invités"]:[])].map(name=><span key={name} className="rounded-lg bg-blue-100 px-2 py-1 text-xs text-blue-950">{name}</span>)}
-    </div>
-    <small>Les restrictions individuelles peuvent réduire ces accès.</small>
-   </>}
+export function AccountAccess({requestLink=false}:{requestLink?:boolean}){
+ const [step,setStep]=useState<"check"|"request"|"sent"|"change"|"done"|"expired">(requestLink?"request":"check");
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [account,setAccount]=useState("");
+ useEffect(()=>{
+  if(requestLink)return;
+  const client=supabase;
+  if(!client||!authAction||authAction==="error"){
+   window.history.replaceState(window.history.state,"","/auth/callback");
+   setStep("expired");return;
+  }
+  let active=true;
+  async function finish(){
+   if(!client)return;
+   const {data:session,error:initError}=await client.auth.getSession();
+   if(!active)return;
+   window.history.replaceState(window.history.state,"","/auth/callback");
+   if(initError||!session.session){setStep("expired");return;}
+   const {data,error}=await client.auth.getUser();
+   if(!active)return;
+   if(error||!data.user){setStep("expired");return;}
+   if(authAction==="recovery"||authAction==="invite"){
+    setAccount(data.user.id);setStep("change");return;
+   }
+   window.location.replace("/dashboard");
+  }
+  void finish().catch(()=>{if(active)setStep("expired")});
+  return ()=>{active=false};
+ },[requestLink]);
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();if(busy)return;
+  const f=new FormData(e.currentTarget);
+  setBusy(true);setError("");
+  try{
+   if(!supabase)throw Error();
+   if(step==="request"){
+    const {error}=await supabase.auth.resetPasswordForEmail(String(f.get("email")).trim(),{redirectTo:"https://tvplusaos.com/auth/callback"});
+    if(error)throw error;
+    setStep("sent");
+   }else if(step==="change"){
+    const password=String(f.get("password"));
+    if(password!==f.get("confirm")){setError("Les mots de passe ne correspondent pas.");return;}
+    const {data}=await supabase.auth.getUser();
+    if(!account||data.user?.id!==account){setStep("expired");return;}
+    const {error}=await supabase.auth.updateUser({password});
+    if(error){setError("Choisissez un nouveau mot de passe différent, conforme aux exigences de sécurité.");return;}
+    setStep("done");
+   }
+  }catch{setError("La demande n’a pas abouti. Réessayez dans quelques instants.");}
+  finally{setBusy(false)}
+ }
+ const title={check:"Vérification du lien…",request:"Mot de passe oublié",sent:"Consultez votre messagerie",change:"Choisissez votre mot de passe",done:"Mot de passe enregistré",expired:"Lien invalide ou expiré"}[step];
+ const field="mt-2 block w-full rounded-xl border border-slate-300 bg-white p-3 text-slate-900";
+ return <section className="grid min-h-screen place-items-center bg-[#081932] p-5 text-slate-900">
+  <div className="w-full max-w-md space-y-5 rounded-3xl border-t-4 border-cyan-400 bg-white p-7 shadow-xl">
+   <strong className="text-sm text-blue-800">TV+ Afrique · AOS</strong>
+   <h1 className="text-3xl font-bold" role="status">{title}</h1>
+   {(step==="request"||step==="change")&&<form onSubmit={submit} className="grid gap-4">
+   {step==="request"?<label>Adresse e-mail professionnelle<input className={field} type="email" name="email" autoComplete="email" required/></label>:<>
+    <label>Nouveau mot de passe<input className={field} type="password" name="password" autoComplete="new-password" required/></label>
+    <label>Confirmer le mot de passe<input className={field} type="password" name="confirm" autoComplete="new-password" required/></label></>}
+    <button className="rounded-xl bg-blue-700 p-3 font-semibold text-white disabled:opacity-60" disabled={busy}>{busy?"Veuillez patienter…":step==="request"?"Recevoir un lien":"Enregistrer mon mot de passe"}</button>
+   </form>}
+   {error&&<p role="alert" className="text-red-800">{error}</p>}
+   {step==="sent"&&<p>Si cette adresse correspond à un compte, vous recevrez un lien personnel. Vérifiez également vos courriers indésirables.</p>}
+   {step==="expired"&&<p>Utilisez le dernier lien reçu ou demandez une nouvelle invitation à votre administrateur.</p>}
+   {step==="done"?<a className="block text-blue-800 underline" href="/dashboard">Ouvrir mon espace</a>:<Link className="block text-blue-800 underline" href="/login">Retour à la connexion</Link>}
   </div>
-  {disabled&&<small>Vous ne pouvez pas modifier vos propres autorisations.</small>}
- </fieldset>
+ </section>
 }

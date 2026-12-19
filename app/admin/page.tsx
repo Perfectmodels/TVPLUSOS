@@ -1,5 +1,5 @@
 "use client";
-import {AccountAccess,accessLabels as ROLE_LABEL} from "@/components/account-access";
+import {AccountPermissions,accessLabels as ROLE_LABEL} from "@/components/account-permissions";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -122,7 +122,7 @@ function AccountRow({
         </div>
       </td>
       <td className="min-w-48 px-5 py-4">
-        <details><summary className="cursor-pointer">{ROLES.find(r=>r.key===roleMetiers[0])?.label??"Configurer les fonctions"}</summary><AccountAccess role={role} roles={roleMetiers} disabled={self} onChange={(r,rs)=>{setRole(r);setRoleMetiers(rs)}}/></details>
+        <details><summary className="cursor-pointer">{ROLES.find(r=>r.key===roleMetiers[0])?.label??"Configurer les fonctions"}</summary><AccountPermissions role={role} roles={roleMetiers} disabled={self} onChange={(r,rs)=>{setRole(r);setRoleMetiers(rs)}}/></details>
         <span className={ROLE_STYLE[account.role]}>{ROLE_LABEL[account.role]}</span>
       </td>
       <td className="px-5 py-4">
@@ -416,7 +416,7 @@ export default function AdminPage() {
                 placeholder="nom@tvplusafrique.ga"
               />
             </label>
-            <AccountAccess role={newRole} roles={newRoleMetiers} onChange={(r,rs)=>{setNewRole(r);setNewRoleMetiers(rs)}}/>
+            <AccountPermissions role={newRole} roles={newRoleMetiers} onChange={(r,rs)=>{setNewRole(r);setNewRoleMetiers(rs)}}/>
             <div className="flex items-end">
               <button
                 type="submit"
