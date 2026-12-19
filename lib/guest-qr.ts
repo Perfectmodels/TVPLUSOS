@@ -21,7 +21,7 @@ function signature(value: string) {
   return createHmac("sha256", getSecret()).update(value).digest();
 }
 
-export function createGuestQrToken(guestId: string, version: string) {
+export function createGuestQrToken(guestId: string, version: string, expiresAt?:number) {
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
     "base64url",
@@ -33,7 +33,7 @@ export function createGuestQrToken(guestId: string, version: string) {
       iss: "tvplusos",
       aud: "production-guest",
       iat: now,
-      exp: now + 60 * 60 * 24,
+      exp: Math.min(now + 60 * 60 * 24,expiresAt??Infinity),
     } satisfies GuestQrClaims),
   ).toString("base64url");
   const unsigned = `${header}.${payload}`;

@@ -2,7 +2,8 @@
 import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 
-import {confirmAction} from "@/components/action-confirmation";
+import {bookingMessage,whatsappNumber} from "@/lib/guest-whatsapp";
+import {SequenceDialog} from "./sequence-dialog";
 import {GuestScanner} from "./guest-scanner";
 import {SpeakerDirectory,type Directory,type Person} from "./speaker-directory";
 import {canAccessGuestStation,isGuestStation,type GuestStation} from "@/lib/production";
@@ -95,7 +96,7 @@ export function GuestSupervision() {
     speaker(p?.id??"");setName(p?.name??"");setPhone(p?.phone??"");setEmail(p?.email??"");
     document.getElementById("invitation-tv")?.scrollIntoView({behavior:"smooth",block:"center"});
   }
-  function day(d:string){if(!d)return;setDate(d);edition("");setShowName("");setGuests([]);setQr(null)}
+  function day(d:string){if(!d)return;setBooking(null);setConfirmationLink("");setDate(d);edition("");setShowName("");setGuests([]);setQr(null)}
   const refreshDirectory=useCallback(async()=>{
    try{const result=await authenticatedRequest("/api/production/speakers") as Directory;setDirectory(result)}
    catch{setError("Le répertoire des intervenants est indisponible.")}
@@ -142,8 +143,8 @@ export function GuestSupervision() {
       setEmail("");
       setPhone("");
       setShowName("");
-      setNotice("L’invitation est enregistrée. Confirmez son envoi pour poursuivre le parcours.");
-      notify({ kind: "success", title: "Invité enregistré", description: "Vous pouvez maintenant confirmer son invitation." });
+      setNotice("Invitation enregistrée. Vérifiez le message avant de poursuivre sur WhatsApp.");
+      await prepareBooking(guest);
     } catch (createError) {
       setError(createError instanceof Error ? createError.message : "Impossible d’enregistrer l’invité.");
     } finally {
@@ -178,16 +179,15 @@ export function GuestSupervision() {
     try{const r=await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/invitation",{method:"POST"}) as {path:string};const link=window.location.origin+r.path;setConfirmationLink(link);try{await navigator.clipboard.writeText(link);setNotice("Lien personnel de confirmation copié.")}catch{setNotice("Copiez le lien de confirmation affiché.");}}
     catch(e){setError(e instanceof Error?e.message:"Lien indisponible.")}finally{setSavingId(null)}
   }
-  const sendSms = async (guest: Guest) => {
-    if(savingId||!await confirmAction("Envoyer un SMS d’invitation à "+guest.name+" au "+guest.phone+" ? Des frais peuvent s’appliquer selon le forfait SMS."))return;
-    setSavingId(guest.id);setError(null);setNotice(null);
+  const [booking,setBooking]=useState<{message:string;number:string;name:string}|null>(null);
+  async function prepareBooking(guest:Guest){
+    setSavingId(guest.id);setError(null);setConfirmationLink("");
     try{
-      await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/sms",{method:"POST",body:JSON.stringify({confirm:true})});
-      await loadGuests();
-      setNotice("SMS accepté par le service SMS. La livraison et la confirmation de l’invité restent à vérifier.");
-    }catch(e){await loadGuests();setError(e instanceof Error?e.message:"Envoi non confirmé. Vérifiez le service SMS avant de réessayer.");}
+      const r=await authenticatedRequest("/api/production/guests/"+encodeURIComponent(guest.id)+"/invitation",{method:"POST",feedback:false}) as {path:string};
+      setBooking({message:bookingMessage(guest,window.location.origin+r.path),number:whatsappNumber(guest.phone||""),name:guest.name});
+    }catch(e){setError(e instanceof Error?e.message:"Lien indisponible. Réessayez depuis la liste des invités.")}
     finally{setSavingId(null)}
-  };
+  }
 
   const issueQr = async (guest: Guest) => {
     setSavingId(guest.id);
@@ -276,13 +276,25 @@ export function GuestSupervision() {
           </div>
         )}
 
+        {booking&&<SequenceDialog busy={false} onDismiss={()=>setBooking(null)}>
+          <div className="space-y-4 p-5">
+            <h2 id="sequence-dialog-title" className="text-xl font-bold text-navy">Invitation WhatsApp · {booking.name}</h2>
+            <label className="block text-sm font-semibold">Numéro WhatsApp avec indicatif
+              <input type="tel" className="mt-1 w-full rounded-lg border p-2" placeholder="+241 …" value={booking.number} onChange={e=>setBooking({...booking,number:e.target.value})}/>
+            </label>
+            <p className="whitespace-pre-wrap break-words rounded-lg bg-slate-50 p-3 text-sm text-navy">{booking.message}</p>
+            <p className="text-sm">Vérifiez le destinataire puis appuyez sur Envoyer dans WhatsApp.</p>
+            <div className="flex flex-wrap justify-end gap-3"><button onClick={()=>setBooking(null)}>Fermer</button>
+            {whatsappNumber(booking.number)?<a target="_blank" rel="noopener noreferrer" className="rounded-lg bg-emerald-700 px-4 py-2 font-bold text-white" href={"https://wa.me/"+whatsappNumber(booking.number)+"?text="+encodeURIComponent(booking.message)}>Ouvrir WhatsApp</a>:<span className="text-sm text-red-700">Renseignez un numéro valide.</span>}</div>
+          </div>
+        </SequenceDialog>}
         {confirmationLink&&<div className="flex flex-wrap gap-2 rounded-xl border bg-white p-3"><input aria-label="Lien de confirmation" readOnly value={confirmationLink} className="min-w-0 flex-1 rounded-lg border p-2"/><button type="button" onClick={()=>setConfirmationLink("")}>Masquer</button></div>}
         {canManage && (
           <section id="invitation-tv" className="rounded-card border border-slate-200 bg-white p-5 shadow-sm">
             <div className="mb-4">
               <h2 className="text-lg font-bold text-navy">Enregistrer une invitation</h2>
               <p className="mt-1 text-sm text-slate-500">
-                Enregistrez l’invité puis envoyez son invitation par SMS ou votre canal habituel. Confirmez sa participation après sa réponse.
+                Préparez le message WhatsApp. L’invité confirme sa présence et récupère son QR code depuis son lien personnel.
               </p>
             </div>
             <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
@@ -299,7 +311,7 @@ export function GuestSupervision() {
                 <input type="email" maxLength={320} value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
               </label>
               <label className="space-y-1 text-sm font-medium text-slate-700">
-                Téléphone
+                WhatsApp
                 <input maxLength={40} value={phone} onChange={(event) => setPhone(event.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal" />
               </label>
               <label className="space-y-1 text-sm font-medium text-slate-700">
@@ -311,7 +323,7 @@ export function GuestSupervision() {
                 disabled={savingId === "new"}
                 className="self-end rounded-lg bg-navy px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
               >
-                {savingId === "new" ? "Enregistrement…" : "Enregistrer l’invité"}
+                {savingId === "new" ? "Enregistrement…" : "Préparer sur WhatsApp"}
               </button>
             </form>
           </section>
@@ -356,7 +368,7 @@ export function GuestSupervision() {
                         {guest.sms_invitation_status&&guest.sms_invitation_status!=="not_sent"&&<span className="text-xs text-slate-600">{({sending:"SMS en cours / à vérifier",accepted:"SMS accepté",rejected:"SMS refusé",unknown:"SMS à vérifier"})[guest.sms_invitation_status]}</span>}
                         {guest.invitation_response==="declined"&&<span className="text-xs font-semibold text-red-700">Indisponible (réponse de l’invité)</span>}
                         {canManage&&guest.stage==="invite_sent"&&guest.invitation_response!=="declined"&&<button type="button" className="aos-chip" disabled={!!savingId} onClick={()=>void copyInvitation(guest)}>Copier le lien d’invitation</button>}
-                        {canManage&&guest.stage==="invite_sent"&&guest.phone&&(!guest.sms_invitation_status||["not_sent","rejected"].includes(guest.sms_invitation_status))&&<button type="button" className="rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white disabled:opacity-50" disabled={!!savingId} onClick={()=>void sendSms(guest)}>Envoyer l’invitation par SMS</button>}
+                        {canManage&&guest.stage==="invite_sent"&&guest.invitation_response!=="declined"&&<button type="button" className="rounded-lg bg-emerald-700 px-3 py-2 text-sm font-semibold text-white" disabled={!!savingId} onClick={()=>void prepareBooking(guest)}>Inviter sur WhatsApp</button>}
                         {canManage && guest.stage === "confirmed" && (
                           <button
                             type="button"
