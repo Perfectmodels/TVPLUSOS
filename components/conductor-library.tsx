@@ -63,13 +63,19 @@ export function ConductorLibrary(){
  useNewsroomRealtime(()=>{if(!createOpen&&!busy)setSummaryRefresh(v=>v+1)},["production_subjects"]);
  useEffect(()=>{if(new URLSearchParams(window.location.search).get("prepare")){setStarted(true);setCreateOpen(true)}},[]);
  useEffect(()=>{const id=new URLSearchParams(window.location.search).get("edition");if(id&&/^[a-f0-9-]{36}$/i.test(id)){router.replace("/production/conducteurs/"+encodeURIComponent(id));return;}void load();},[load,router]);
- async function create(draft:EditionDraft){setBusy(true);setError("");try{const result=await authenticatedRequest("/api/production/conductors",{method:"POST",body:JSON.stringify(draft)}) as {conductor:Edition};open(result.conductor.id);return true;}catch(e){setError(e instanceof Error?e.message:"Création impossible.");return false;}finally{setBusy(false);}}
+ async function create(draft:EditionDraft){setBusy(true);setError("");try{const result=await authenticatedRequest("/api/production/conductors",{method:"POST",body:JSON.stringify(draft)}) as {conductor:Edition;existing?:boolean};
+ if(result.existing){
+   setRows(old=>[result.conductor,...old.filter(c=>c.id!==result.conductor.id)]);
+   setNotice("Cette édition existe déjà. Votre brouillon reste ici. Ouvrez le conducteur dans un autre onglet ou changez la date.");
+   return false;
+ }
+ open(result.conductor.id);return true;}catch(e){setError(e instanceof Error?e.message:"Création impossible.");return false;}finally{setBusy(false);}}
  return <main className={css.library}><header className={css.hero}><div><p className={css.kicker}>TV+ AOS / Production</p><h1>{createOpen?"Nouveau conducteur":"Conducteurs d’émissions"}</h1><p>{createOpen?"Choisissez une émission et sa date, puis préparez le déroulé manuellement ou avec l’IA.":"Préparez les émissions, vérifiez les textes et accédez à l’antenne. Horaires de Libreville."}</p></div>
  <button disabled={busy||loading} className={css.primary} onClick={()=>{if(view!=="active")switchView("active");setStarted(true);setCreateOpen(!createOpen);window.scrollTo(0,0)}}>{createOpen?"← Retour à la liste":started?"Reprendre la création":"+ Créer un conducteur"}</button></header>
  {notice&&<p role="status">{notice}</p>}
  {error&&<p role="alert" className={css.error}>{error}</p>}
  <datalist id="tv-presenters">{Array.from(new Set(rows.map(r=>r.presenter_name).filter(Boolean))).map(n=><option key={n} value={n}/>)}</datalist>
- {started&&<div hidden={!createOpen}><section className={css.createPanel}><div className={css.draftBar}><span>La saisie reste disponible tant que cette page est ouverte.</span><button className={css.secondary} disabled={busy||loading} onClick={async()=>{if(await confirmAction("Effacer la saisie en cours et repartir de zéro ?"))setGeneration(n=>n+1)}}>Recommencer</button></div><ConductorCreator key={generation} saving={busy||loading} conductors={rows} create={create} open={open}/></section></div>}
+ {started&&<div hidden={!createOpen}><section className={css.createPanel}><div className={css.draftBar}><span>La saisie reste disponible tant que cette page est ouverte.</span><button className={css.secondary} disabled={busy||loading} onClick={async()=>{if(await confirmAction("Effacer la saisie en cours et repartir de zéro ?"))setGeneration(n=>n+1)}}>Recommencer</button></div><ConductorCreator key={generation} saving={busy||loading} conductors={rows} create={create} open={id=>window.open("/production/conducteurs/"+encodeURIComponent(id),"_blank","noopener")}/></section></div>}
  {!createOpen&&<>
  {!archived&&!trash&&<section className={css.metrics} aria-label="Synthèse des conducteurs">{[{label:"Aujourd’hui",value:counts.today,period:"today",status:""},{label:"À venir",value:counts.future,period:"future",status:""},{label:"À préparer",value:counts.open,period:"all",status:"saved"},{label:"Clôturés",value:counts.closed,period:"all",status:"clos"}].map(m=><button key={m.label} type="button" disabled={loading} aria-pressed={!day&&period===m.period&&status===m.status} onClick={()=>{setDay("");setPeriod(m.period);setStatus(m.status);setLimit(12)}}><span>{m.label}</span><strong>{loading?"—":m.value}</strong><small>Afficher les éditions →</small></button>)}</section>}
  <section className={css.controls} aria-label="Organisation des conducteurs">

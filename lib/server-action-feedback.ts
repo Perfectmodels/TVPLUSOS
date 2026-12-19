@@ -14,7 +14,10 @@ export function withActionFeedback<Args extends unknown[]>(handler:(request:Requ
    const result=describe(await input,payload);
    feedback=typeof result==="string"?{kind:"success",title:result}:result;
   }else{
-   feedback=response.status===409?{kind:"warning",title:"Action non appliquée",description:"L’état a changé ou cette opération n’est pas autorisée dans le statut actuel."}:
+   const conflict=response.status===409?await response.clone().json().then(record).catch(()=>null):null;
+   feedback=response.status===409&&typeof conflict?.error==="string"?
+    {kind:"warning",title:"Action non appliquée",description:conflict.error.slice(0,300)}:
+    response.status===409?{kind:"warning",title:"Action non appliquée",description:"L’état a changé ou cette opération n’est pas autorisée dans le statut actuel."}:
     response.status===401||response.status===403?{kind:"error",title:"Accès refusé",description:"Vérifiez votre session et vos autorisations."}:
     response.status>=500?{kind:"error",title:"Action non confirmée",description:"Vérifiez l’état enregistré avant de réessayer."}:
     {kind:"error",title:"Action refusée",description:"Consultez le détail dans le formulaire."};

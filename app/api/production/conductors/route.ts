@@ -113,12 +113,30 @@ async function handlePOST(request: Request) {
     return NextResponse.json({error:"Vérifiez la présentation et les textes d’antenne."},{status:400});
   const header={presenter_name:presenter.trim(),opening_text:opening.trim(),closing_text:closing.trim(),name:body.name.trim(),air_date:body.airDate,created_by:authorization.userId,show_id:typeof body.showId==="string"?body.showId:null,planned_start:typeof body.start==="string"?body.start:null,planned_duration_seconds:typeof body.minutes==="number"?body.minutes*60:null,edition_theme:typeof body.subtitle==="string"?body.subtitle.trim():""};
   const rows=sequences.map((item,position)=>({position,show_name:showName,subject_type:category(item.kind),title:storedTitle(item.kind,item.title),angle:item.summary.trim(),duration_seconds:item.seconds,guest_names:item.guests.split(",").map(s=>s.trim()).filter(Boolean),script:item.script,studio_notes:item.notes,block_id:item.blockId??null,block_title:item.blockTitle??"",responsible_member_id:item.responsibleMemberId??null,booked_speaker_ids:item.speakerIds??[]}));
-  const {data,error}=await authorization.client.rpc("create_tv_edition",{h:header,lines:rows});
-  if(error?.code==="23505" && header.show_id && header.show_id!=="custom"){
-    const {data:existing}=await authorization.client.from("production_conductors").select("id, name, air_date, created_at, updated_at, show_id, workflow_state, presenter_name, opening_text, closing_text").eq("show_id",header.show_id).eq("air_date",body.airDate).is("archived_at",null).maybeSingle();
-    if(existing)return NextResponse.json({conductor:existing,existing:true});
+  let {data,error}=await authorization.client.rpc("create_tv_edition",{h:header,lines:rows});
+  if(error?.code==="23505"){
+    // The historical (name, air_date) constraint also covers archived and trashed rows.
+    const day=await authorization.client.from("production_conductors")
+      .select("id,name,air_date,created_at,updated_at,show_id,workflow_state,presenter_name,opening_text,closing_text,archived_at,planned_start,planned_duration_seconds,edition_theme")
+      .eq("air_date",header.air_date);
+    if(day.error)return NextResponse.json({error:"Impossible de vérifier les éditions de cette date."},{status:503});
+    const entries=day.data??[];
+    const regular=header.show_id&&header.show_id!=="custom";
+    const active=entries.find(c=>!c.archived_at&&(c.name===header.name||(regular&&c.show_id===header.show_id)));
+    if(active)return NextResponse.json({conductor:active,existing:true});
+    if(entries.some(c=>c.archived_at&&c.name===header.name)){
+      for(let version=2;version<=entries.length+2;version++){
+        const suffix=" · V"+version;
+        const name=header.name.slice(0,120-suffix.length).trimEnd()+suffix;
+        const match=entries.find(c=>c.name===name);
+        if(match?.archived_at)continue;
+        if(match)return NextResponse.json({conductor:match,existing:true});
+        ({data,error}=await authorization.client.rpc("create_tv_edition",{h:{...header,name},lines:rows}));
+        break;
+      }
+    }
   }
-  if(error)return NextResponse.json({error:error.code==="23505"?"Un conducteur existe déjà pour cette édition.":error.message},{status:error.code==="23505"?409:error.code==="23514"||error.code==="23503"?400:500});
+  if(error)return NextResponse.json({error:error.code==="23505"?"Conflit de création. Vérifiez les éditions de cette date et les réservations des intervenants.":error.message},{status:error.code==="23505"?409:error.code==="23514"||error.code==="23503"?400:500});
   const audienceReady=await linkNewEdition(authorization.client,data);
   return NextResponse.json({conductor:data,audienceReady,sequenceCount:rows.length},{status:201});
 }
