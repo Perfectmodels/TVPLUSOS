@@ -1,5 +1,7 @@
 "use client";
 
+import {SequenceGuests} from "./sequence-guests";
+import {acceptsGuests} from "@/lib/rundown";
 import {useState} from "react";
 import {at,elapsed,isKind,kinds,line,template,sequenceFields,requiresResponsible,type Line} from "@/lib/rundown";
 import css from "./sequence-composer.module.css";
@@ -49,7 +51,7 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
           <div className={css.time}>{at(start,offset+begin)}<small>{at(start,offset+elapsedTime)}</small></div>
           <select aria-label={"Type de séquence "+(i+1)} value={r.kind} onChange={e=>{
             const kind=e.target.value;
-            if(isKind(kind))change(i,{kind,responsibleMemberId:requiresResponsible(kind)?r.responsibleMemberId:undefined,speakerIds:kind==="Débat"?r.speakerIds:[],seconds:r.seconds===line(r.kind).seconds?line(kind).seconds:r.seconds,title:r.title===r.kind?kind:r.title});
+            if(isKind(kind))change(i,{kind,guests:acceptsGuests(kind)?r.guests:"",responsibleMemberId:requiresResponsible(kind)?r.responsibleMemberId:undefined,speakerIds:kind==="Débat"?r.speakerIds:[],seconds:r.seconds===line(r.kind).seconds?line(kind).seconds:r.seconds,title:r.title===r.kind?kind:r.title});
           }}>{kinds.map(([k])=><option key={k}>{k}</option>)}</select>
           <input required aria-label={"Titre de séquence "+(i+1)} maxLength={158} value={r.title} placeholder="Titre de la séquence" onChange={e=>change(i,{title:e.target.value})}/>
           <div className={css.duration}>
@@ -65,6 +67,7 @@ export function SequenceComposer({rows,update,start,target,offset=0}:{
           </div>
         </div>
         {(!r.seconds||r.seconds>86400)&&<small className={css.over}>Durée attendue entre 1 seconde et 24 heures.</small>}
+        {acceptsGuests(r.kind)&&<SequenceGuests value={r.guests} onChange={guests=>change(i,{guests})}/>}
         {(requiresResponsible(r.kind)||r.kind==="Débat")&&<AssignmentPicker key={i+"-"+r.kind} kind={r.kind} staffId={r.responsibleMemberId??""} speakerIds={r.speakerIds??[]} onStaff={responsibleMemberId=>change(i,{responsibleMemberId})} onSpeakers={speakerIds=>change(i,{speakerIds})}/>}
         {fields.scriptLabel&&<label className="block px-2 pb-2 text-sm font-semibold text-navy">Texte du présentateur (facultatif)<textarea aria-label={"Texte du présentateur, séquence "+(i+1)} className="mt-1 block w-full resize-y rounded-lg border border-slate-300 p-3 text-base font-normal" rows={3} maxLength={12000} value={r.script} placeholder="Écrivez ou collez le texte ici…" onChange={e=>change(i,{script:e.target.value})}/></label>}
         {expanded===i&&<div className={css.details}>

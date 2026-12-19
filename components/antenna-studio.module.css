@@ -167,3 +167,14 @@
 .airGrid .airAside [aria-label="Espace présentateur"]>header h2{font-size:14px}
 .airGrid .airAside [aria-label="Espace présentateur"]>header button{width:auto}
 .lineScroll>.muted{padding:12px}
+
+@media(min-width:768px){
+  .library .primary,.library .secondary,.commands summary,.room button:not(.sequenceSelect),.room a{
+    padding:7px 11px;min-height:36px;
+  }
+  .consoleList>.secondary,.commands>.secondary,.commands>.primary{
+    width:fit-content;max-width:100%;flex-grow:0;justify-self:start;
+  }
+  .metrics{max-width:60rem;gap:8px}
+  .dayGroup .edition{padding:12px;gap:10px}
+}

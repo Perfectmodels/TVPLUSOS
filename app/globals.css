@@ -845,3 +845,16 @@ main, section, article, aside, form {
 #main-navigation nav{padding-bottom:16px}
 @media(min-width:768px){#main-navigation[data-collapsed=false]{width:clamp(250px,20vw,282px)}#main-navigation[data-collapsed=true] .sidebar-section-button{min-height:48px}}
 @media(max-width:767px){#main-navigation .sidebar-submenu a{font-size:14px;min-height:44px}.aos #main-navigation .nav-find input{font-size:16px}#main-navigation .sidebar-regard{width:34px}}
+
+@media (min-width: 768px) {
+  .aos main .grid:has(> .motion-card):not(:has(> :not(.motion-card))) {
+    grid-template-columns: repeat(auto-fill,minmax(min(100%,13rem),1fr));
+    gap: 12px;
+  }
+  .aos main .motion-card {padding: 14px; border-radius: 12px}
+  .aos main .motion-card > p {margin-top: 6px}
+  .aos main .aos-chip:not(.w-full) {
+    width: fit-content; max-width: 100%; min-height: 34px;
+    padding: 6px 10px; flex-grow: 0; justify-self: start;
+  }
+}

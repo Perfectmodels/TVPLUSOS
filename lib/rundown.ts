@@ -8,7 +8,12 @@ export const kinds = [
   ["Chronique","chronique",180],["Brève","reportage",30],["Météo","plateau",90],
   ["Agenda","plateau",60],["Alerte info","lancement",30],["Annonce","lancement",30],
   ["Publicité","lancement",60],["Conclusion","plateau",30],["Autre","plateau",60],
-  ["Lancement","lancement",20],["Plateau","plateau",120]
+  ["Lancement","lancement",20],["Plateau","plateau",120],
+  ["Table ronde","plateau",600],["Face-à-face","interview",420],
+  ["Appel téléphonique","interview",180],["Témoignage","interview",120],
+  ["Décryptage","chronique",180],["Questions du public","plateau",240],
+  ["Que retenir ?","plateau",60],["Revue de presse","chronique",180],
+  ["Micro-trottoir","reportage",90],["Transition","lancement",15]
 ] as const;
 export type Kind=typeof kinds[number][0];
 export type Line={kind:Kind;title:string;seconds:number;summary:string;guests:string;script:string;notes:string;blockId?:string;blockTitle?:string;responsibleMemberId?:string; speakerIds?:string[]};
@@ -77,3 +82,5 @@ export function sequenceFields(kind:Kind):{titleLabel:string;summaryLabel?:strin
   default:return {titleLabel:"Intitulé de la séquence",summaryLabel:"Résumé",scriptLabel:"Texte de présentation"};
  }
 }
+
+export const acceptsGuests=(kind:Kind)=>["Plateau","Invité plateau","Interview","Duplex","Chronique","Table ronde","Face-à-face","Appel téléphonique","Témoignage","Décryptage","Questions du public","Revue de presse"].includes(kind);

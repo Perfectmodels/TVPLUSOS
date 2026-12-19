@@ -1,5 +1,7 @@
 "use client";
 
+import {SequenceGuests} from "./sequence-guests";
+import {acceptsGuests} from "@/lib/rundown";
 import {confirmAction} from "@/components/action-confirmation";
 import {EditionQR} from "./edition-qr";
 import {ConductorDownload,EditionTools} from "./edition-tools";
@@ -357,6 +359,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
       ...(editingId&&fields.scriptLabel?{script:form.script}:{}),
       ...(requiresResponsible(form.subjectType)?{responsibleMemberId:form.responsibleMemberId,...(previous?.responsible_member_id!==form.responsibleMemberId&&previous?.jri_id?{jriId:null}:{})}:kindChanged&&previousKind!==null&&requiresResponsible(previousKind)?{responsibleMemberId:null,jriId:null}:{}),
       ...(form.subjectType==="Débat"?{speakerIds:form.speakerIds}:kindChanged&&previousKind==="Débat"?{speakerIds:[],guestNames:[]}:{}),
+      ...(acceptsGuests(form.subjectType)?{guestNames:form.guestNames.split(",").map(n=>n.trim()).filter(Boolean)}:kindChanged&&previousKind&&acceptsGuests(previousKind)?{guestNames:[]}:{}),
     };
     try {
       const response = await authenticatedRequest(
@@ -642,6 +645,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                     setForm(current=>({...current,subjectType:kind,
                       title:!editingId&&(!current.title.trim()||current.title===current.subjectType)?(["Générique","Publicité","Ouverture","Conclusion","Titres","Annonce"].includes(kind)?kind:""):current.title,
                       durationSeconds:String(kinds.find(k=>k[0]===kind)?.[2]??60),
+                      guestNames:acceptsGuests(kind)?current.guestNames:"",
                       speakerIds:kind==="Débat"?current.speakerIds:[],
                       responsibleMemberId:requiresResponsible(kind)?current.responsibleMemberId:""
                     }));
@@ -657,6 +661,7 @@ export function ConductorWorkspace({ mode, studioId }: { mode: WorkspaceMode; st
                 <label className="block space-y-1.5 text-sm font-semibold text-slate-700">Durée (minutes : secondes) *
                   <span className="flex items-center gap-3"><input required aria-label="Minutes" type="number" min={0} max={1440} value={Math.floor(Number(form.durationSeconds)/60)} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.max(0,Math.floor(Number(e.target.value)))*60+Number(f.durationSeconds)%60)}))} className="w-full rounded-lg border p-2.5"/><span>:</span><input required aria-label="Secondes" type="number" min={0} max={59} value={Number(form.durationSeconds)%60} onChange={e=>setForm(f=>({...f,durationSeconds:String(Math.floor(Number(f.durationSeconds)/60)*60+Math.min(59,Math.max(0,Math.floor(Number(e.target.value)))))}))} className="w-full rounded-lg border p-2.5"/></span>
                 </label>
+                {acceptsGuests(form.subjectType)&&<SequenceGuests value={form.guestNames} onChange={guestNames=>setForm(f=>({...f,guestNames}))}/>}
                 {(requiresResponsible(form.subjectType)||form.subjectType==="Débat")&&<AssignmentPicker key={form.subjectType} kind={form.subjectType} staffId={form.responsibleMemberId} speakerIds={form.speakerIds} onStaff={id=>setForm(f=>({...f,responsibleMemberId:id}))} onSpeakers={speakerIds=>setForm(f=>({...f,speakerIds}))} eager/>}
                 {fields.summaryLabel&&<label className="block space-y-1.5 text-sm font-semibold text-slate-700">
                   {fields.summaryLabel} <span className="font-normal text-slate-500">(facultatif)</span>
