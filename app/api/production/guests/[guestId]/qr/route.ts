@@ -1,3 +1,4 @@
+import {guestPassKey} from "@/lib/guest-pass-key";
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
@@ -35,6 +36,8 @@ export async function POST(
     );
   }
 
+  const key=await guestPassKey(authorization.client).catch(()=>null);
+  if(!key)return NextResponse.json({error:"Signature du pass indisponible."},{status:503});
   const version = randomUUID();
   const issuedAt = new Date().toISOString();
   const { data: updated, error: updateError } = await authorization.client
@@ -59,7 +62,7 @@ export async function POST(
   }
 
   try {
-    const token = createGuestQrToken(guest.id, version);
+    const token = createGuestQrToken(guest.id, version,undefined,key);
     return NextResponse.json({
       token,
       guestReference: guest.guest_reference,

@@ -1,3 +1,4 @@
+import {guestPassKey} from "@/lib/guest-pass-key";
 import { NextResponse } from "next/server";
 import { authorizeAdmin } from "@/lib/admin-api";
 import { SUBJECT_WORKFLOW } from "@/lib/production";
@@ -38,7 +39,7 @@ export async function GET(request: Request) {
     ], configuration: {
       timeZone: "Africa/Lagos", siteUrl: process.env.NEXT_PUBLIC_SITE_URL ?? null,
       serverDatabaseConfigured: !!process.env.SUPABASE_SERVICE_ROLE_KEY,
-      guestQrConfigured: (process.env.GUEST_QR_SECRET?.length ?? 0) >= 32,
+      guestQrConfigured: await guestPassKey(auth.client).then(()=>true,()=>false),
       permissions: "Fonctions cumulables ; politiques d’accès définies dans les API.",
     } }, { headers });
   }

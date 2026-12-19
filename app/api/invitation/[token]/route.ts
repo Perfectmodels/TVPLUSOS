@@ -1,3 +1,4 @@
+import {guestPassKey} from "@/lib/guest-pass-key";
 import {randomUUID} from "node:crypto";
 import {createGuestQrToken} from "@/lib/guest-qr";
 import QRCode from "qrcode";
@@ -31,7 +32,7 @@ export async function POST(request:Request,{params}:{params:{token:string}}){
    if(!version)return fail("Contactez la production pour votre pass.",409);
    try{
      const expires=Math.floor(Math.min(Date.parse(link.data.expires_at),Date.parse(g.air_date+"T23:59:59+01:00"))/1000);
-     const image=await QRCode.toDataURL(createGuestQrToken(g.id,version,expires),{width:800,margin:4,errorCorrectionLevel:"M"});
+     const image=await QRCode.toDataURL(createGuestQrToken(g.id,version,expires,await guestPassKey(client)),{width:800,margin:4,errorCorrectionLevel:"M"});
      if(g.stage==="confirmed"){
        const stamp=new Date().toISOString();
        const updated=await client.from("production_guests").update({qr_version:version,qr_issued_at:stamp,updated_at:stamp,stage:"qr_issued"}).eq("id",g.id).eq("stage","confirmed").eq("air_date",g.air_date).is("archived_at",null).select("id").maybeSingle();

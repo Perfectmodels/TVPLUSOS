@@ -17,11 +17,11 @@ function getSecret() {
   return secret;
 }
 
-function signature(value: string) {
-  return createHmac("sha256", getSecret()).update(value).digest();
+function signature(value: string, key:string) {
+  return createHmac("sha256", key).update(value).digest();
 }
 
-export function createGuestQrToken(guestId: string, version: string, expiresAt?:number) {
+export function createGuestQrToken(guestId: string, version: string, expiresAt?:number,key=getSecret()) {
   const now = Math.floor(Date.now() / 1000);
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
     "base64url",
@@ -37,10 +37,10 @@ export function createGuestQrToken(guestId: string, version: string, expiresAt?:
     } satisfies GuestQrClaims),
   ).toString("base64url");
   const unsigned = `${header}.${payload}`;
-  return `${unsigned}.${signature(unsigned).toString("base64url")}`;
+  return `${unsigned}.${signature(unsigned,key).toString("base64url")}`;
 }
 
-export function verifyGuestQrToken(token: unknown): GuestQrClaims | null {
+export function verifyGuestQrToken(token: unknown,key=getSecret()): GuestQrClaims | null {
   if (typeof token !== "string" || token.length > 4096) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -67,7 +67,7 @@ export function verifyGuestQrToken(token: unknown): GuestQrClaims | null {
     return null;
   }
 
-  const expectedSignature = signature(`${headerPart}.${payloadPart}`);
+  const expectedSignature = signature(`${headerPart}.${payloadPart}`,key);
   if (
     providedSignature.length !== expectedSignature.length ||
     !timingSafeEqual(providedSignature, expectedSignature)

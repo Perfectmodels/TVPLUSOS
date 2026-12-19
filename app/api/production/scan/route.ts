@@ -1,3 +1,4 @@
+import {guestPassKey} from "@/lib/guest-pass-key";
 import { NextResponse } from "next/server";
 import { authorizeGuestStation } from "@/lib/admin-api";
 import { verifyGuestQrToken } from "@/lib/guest-qr";
@@ -22,7 +23,7 @@ export async function POST(request: Request) {
 
   let claims: ReturnType<typeof verifyGuestQrToken>;
   try {
-    claims = verifyGuestQrToken(body.token);
+    claims = verifyGuestQrToken(body.token,await guestPassKey(authorization.client));
   } catch (error) {
     return NextResponse.json(
       { error: error instanceof Error ? error.message : "La configuration QR est indisponible." },
