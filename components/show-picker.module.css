@@ -38,3 +38,7 @@
   .preview button,.creator.creator .toolbar input{width:100%}
 }
 @container(max-width:290px){.fields,.cards{grid-template-columns:minmax(0,1fr)}}
+
+@media screen {
+.creator{background:#faf8ff;color:#191b23;border-radius:16px;box-shadow:var(--float)}
+}

@@ -15,46 +15,6 @@ const guides = [
   { key: "digital", title: "Digital", heading: "Prolonger les sujets en ligne", text: "Préparez les contenus numériques, demandez leur validation et suivez leur planification." },
 ];
 
-const ROBOT_LOGIN_CSS = `
-.robot-login-wrap{min-height:100svh;display:flex;flex-direction:column;background:radial-gradient(ellipse at 25% 35%,#0a2747,transparent 52%),#030916;color:#f2f8ff;font:16px/1.45 system-ui,sans-serif}
-.robot-login-wrap :is(header,footer),.robot-login__layout{width:min(1120px,92%);margin:auto}
-.robot-login__header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:20px 0;border-bottom:1px solid #21364e}
-.robot-login__brand{font:bold 21px monospace;letter-spacing:.12em}
-.robot-login__replay{color:#9edfff;font-size:14px}
-.robot-login__layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,448px);align-items:center;gap:6%;padding:40px 0;flex:1}
-.robot-login__signin{grid-column:2;grid-row:1;background:#091426f5;border:1px solid #284460;border-top:2px solid #4edbff;border-radius:20px;padding:clamp(20px,3vw,36px);box-shadow:0 18px 60px #0005;overflow-wrap:anywhere}
-.robot-login-wrap :is(h1,h2){font:700 clamp(26px,3vw,38px)/1.1 Barlow,system-ui,sans-serif;letter-spacing:-.03em;margin:0}
-.robot-login-wrap :is(p,details){color:#afc4da;font-size:14px;margin:12px 0}
-.robot-login-wrap form{display:grid;gap:18px;margin:26px 0 18px;grid-template-columns:minmax(0,1fr)}
-.robot-label{display:block;font-size:14px;font-weight:600;margin-bottom:7px}
-.robot-field{display:flex;align-items:center;border:1px solid #344c68;background:#040e1e;border-radius:10px;overflow:hidden}
-.robot-field:focus-within{outline:2px solid #52dcff;outline-offset:2px}
-.robot-field input{flex:1;width:0;background:transparent;color:white;padding:14px;border:0;outline:none}
-.robot-field-btn{padding:12px;color:#83e7ff;background:none;border:none;cursor:pointer}
-.robot-login-wrap .robot-btn{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;background:linear-gradient(110deg,#64e7ff,#4eacff);color:#021128;font:700 16px system-ui;letter-spacing:0;text-transform:none;border:0;border-radius:10px;padding:15px;cursor:pointer}
-.robot-login-wrap .robot-btn::before{display:none}
-.robot-login-wrap button:disabled{opacity:.65;cursor:wait}
-.robot-login-wrap summary{cursor:pointer;color:#91deff}
-.robot-login-wrap ol{padding-left:20px;list-style:decimal}
-.robot-login-wrap .robot-alert{color:#ffc5c5}
-.robot-login__guide{text-align:center;grid-column:1;grid-row:1}
-.robot-login__eye{width:clamp(160px,26vh,280px);margin:12px auto 34px}
-.robot-login__topics{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:22px 0 14px}
-.robot-login__topics button{font-size:13px;padding:10px;border:1px solid #36516e;border-radius:9px;color:#d5e7fa;background:#09192d;cursor:pointer}
-.robot-login__topics button:is([aria-selected=true],:hover){background:#10375a;border-color:#59dcff;color:#a2f3ff}
-.robot-login__panel{max-width:450px;margin:auto;min-height:108px}
-.robot-login__panel h3{font-weight:600;margin:0}
-.robot-login-wrap .robot-login__scope,.robot-login__footer{font-size:12px;color:#98afca}
-.robot-login__footer{text-align:center;padding:18px 0;border-top:1px solid #21364e}
-@media(max-width:850px){
-.robot-login__layout{display:flex;flex-direction:column;width:min(94%,480px);gap:36px;padding:24px 0}
-.robot-login__signin{width:100%}
-.robot-login__eye{width:152px}
-.robot-login__brand{font-size:17px}
-.robot-login__replay{font-size:13px}
-}
-`;
-
 export default function LoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -116,21 +76,21 @@ export default function LoginPage() {
 
   return (
     <div className="robot-login-wrap">
-      <style>{ROBOT_LOGIN_CSS}</style>
+
 
       <header className="robot-login__header">
-        <span className="robot-login__brand">
-          TV<span style={{ color: "#00f3ff" }}>+</span>A OS
+        <span className="robot-login__brand"><img src="/tvplus-aos-icon.png" width={40} height={40} alt=""/>
+          TV+ AOS
         </span>
-        <Link href="/" className="robot-login__replay">
-          Revoir l’introduction
+        <Link href="/introduction" className="robot-login__replay">
+          Écouter l’introduction
         </Link>
       </header>
 
       <main className="robot-login__layout">
         <section className="robot-login__signin" aria-labelledby="login-title">
 
-          <h1 id="login-title" style={{display:"flex",alignItems:"center",gap:14}}><img src="/tvplus-aos-icon.png" alt="TV+ AOS" width={58} height={58} style={{borderRadius:12}}/>Connexion</h1>
+          <h1 id="login-title">Connexion directe</h1>
           <p className="robot-lead">Accédez à votre espace TV+ AOS.</p>
 
           {error && (
@@ -188,7 +148,7 @@ export default function LoginPage() {
           </form>
 
           <p className="robot-help">
-            <Link href="/mot-de-passe-oublie" className="text-cyan-200 underline">Mot de passe oublié ?</Link> <Link href="/inscription" className="text-cyan-200 underline">Demander une inscription</Link>.
+            <Link href="/mot-de-passe-oublie" className="text-cyan-200 underline">Mot de passe oublié ?</Link> <Link href="/inscription" className="text-cyan-200 underline">Demander une inscription</Link>
           </p>
 
           <details className="robot-first">
@@ -203,8 +163,8 @@ export default function LoginPage() {
 
         <section className="robot-login__guide" aria-labelledby="guide-title">
           <div className="robot-login__eye"><OpticalIris /></div>
-          <h2 id="guide-title">Du sujet à l’antenne,<br />avancez ensemble.</h2>
-          <p className="robot-login__guide-intro">Découvrez les espaces de TV+ AOS.<br />Chaque fonction retrouve ses outils et ses priorités.</p>
+          <h2 id="guide-title">De la rédaction<br />à l’antenne.</h2>
+          <p className="robot-login__guide-intro">L’espace partagé de TV+ Afrique pour préparer les conférences, suivre les équipes JRI sur le terrain et piloter le direct.</p>
 
           <div className="robot-login__topics" role="tablist" aria-label="Fonctionnalités TV+ AOS">
             {guides.map((g) => (
@@ -252,7 +212,7 @@ export default function LoginPage() {
         </section>
       </main>
 
-      <footer className="robot-login__footer">TV+ AOS · Système Opérationnel Éditorial</footer>
+      <footer className="robot-login__footer">Informer. Coordonner. Inspirer.</footer>
     </div>
   );
 }

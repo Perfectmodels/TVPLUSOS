@@ -30,3 +30,9 @@
 .trap{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 .footer{padding:14px 20px;text-align:center;border-top:1px solid #dce6ef;background:#f7fafc;color:#425b73;font-size:12px}
 @media(max-width:540px){.page{padding:10px 10px 24px}.container{border-radius:14px}.header{padding:19px 18px}.content{padding:20px 16px}.form{gap:17px}.brand{margin-bottom:18px}.subscription{padding:13px}.header h1{font-size:30px}}
+
+.page{background:var(--paper);color:var(--type);font-family:var(--os-body)}
+.container{border-radius:16px;border-color:var(--edge);box-shadow:var(--float)}
+.header{background:var(--navy);border-color:var(--bright)}
+.page .submit{background:var(--blue);color:white;border-radius:8px}
+.brand{font-family:var(--os-title)}

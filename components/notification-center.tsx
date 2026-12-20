@@ -110,7 +110,7 @@ export function NotificationCenter() {
         onClick={() => { setOpen((value) => !value); if (!open) void load(); }}
         className="flex w-full items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 text-left text-sm text-slate-200 transition hover:bg-white/10"
       >
-        <span className="flex items-center gap-2"><span aria-hidden="true">♢</span>Notifications</span>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM9 20q3 3 6 0"/></svg><span className="sr-only">Notifications</span>
         {unreadCount > 0 && <span className="rounded-full bg-red-500 px-2 py-0.5 text-[10px] font-bold text-white">{unreadCount > 99 ? "99+" : unreadCount}</span>}
       </button>
       {open && <section id="notification-panel" aria-label="Centre de notifications" className="absolute left-0 top-full z-30 mt-2 w-[min(360px,calc(100vw-40px))] overflow-hidden rounded-xl border border-slate-200 bg-white text-navy shadow-2xl">

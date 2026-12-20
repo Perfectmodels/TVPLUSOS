@@ -18,3 +18,9 @@
 :global(.desk-priorities) .summary{grid-template-columns:repeat(2,minmax(0,1fr))}
 :global(.desk-priorities) .metric{grid-template-columns:1fr auto;align-items:center}
 :global(.desk-priorities) .metric small{grid-column:1/-1}
+
+@media screen {
+.dashboard{color:#191b23;gap:16px}.dashboard .head h2{font:700 22px/28px var(--os-title)}
+.metric{background:white;color:#191b23;border:1px solid #c3c6d7;border-radius:12px;box-shadow:none}
+.metric strong{font-variant-numeric:tabular-nums;color:#0043b1}
+}

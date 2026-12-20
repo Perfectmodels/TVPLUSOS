@@ -29,3 +29,13 @@
 @keyframes shimmer{to{background-position:-200% 0}}
 @media(max-width:700px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.metric{padding:12px}.signal{min-width:72px}.heroInner{gap:8px}.period button{padding-inline:10px}}
 @media(prefers-reduced-motion:reduce){.desk *,.panel *{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+
+@media screen {
+.hero{background:var(--navy);border-radius:16px;box-shadow:none;padding:24px}
+.hero h1{font:700 clamp(24px,3vw,32px)/1.18 var(--os-title);letter-spacing:-.5px}
+.hero small,.hero .kicker{letter-spacing:0;text-transform:none;color:#cfddfd}
+.primary{background:#0043b1;color:white;border-color:#0043b1;border-radius:8px;box-shadow:none}
+.primary:hover{background:#185adb;color:white}
+.desk{--ink:#191b23;--blue:#0043b1}
+.metric,.statCard,.panel{background:white;color:#191b23;border:1px solid #c3c6d7;border-radius:12px;box-shadow:none}
+}

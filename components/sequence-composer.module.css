@@ -20,3 +20,7 @@
 .details textarea{min-height:90px!important}
 @container(max-width:970px){.line{grid-template-columns:44px 110px minmax(0,1fr) 130px}.line>input{grid-column:1/4;grid-row:2}.actions{grid-column:1/-1;justify-content:flex-end}}
 @container(max-width:600px){.line{grid-template-columns:40px minmax(0,1fr) 116px}.line>select{grid-column:1/-1;grid-row:2}.line>input{grid-column:1/-1;grid-row:3}.duration{grid-row:1;grid-column:3}.details{grid-template-columns:minmax(0,1fr)}.actions{justify-content:space-between}.box button{min-height:42px}}
+
+@media screen {
+.box{background:white;color:#191b23;border:1px solid #c3c6d7;border-radius:12px;box-shadow:none}.time,.duration{font-family:var(--os-mono)}
+}

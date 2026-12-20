@@ -30,3 +30,9 @@
 .desk :focus-visible{outline:2px solid #2478c9;outline-offset:2px}
 @container(max-width:740px){.layout{grid-template-columns:minmax(0,1fr)}.desk button,.desk select,.desk input{min-height:42px}.desk input{font-size:16px}}
 @media(max-width:600px){.desk{padding:12px}.queue{padding:12px}}
+
+@media screen {
+.primary{background:#0043b1;color:white;border-color:#0043b1;border-radius:8px;box-shadow:none}
+.primary:hover{background:#185adb;color:white}
+.desk{max-width:1440px;color:#191b23}.queue{background:white;color:#191b23;border:1px solid #c3c6d7;border-radius:12px;box-shadow:none}
+}

@@ -40,7 +40,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   },[routeRole,userId,appRole,roles,retainedRole]);
   const [isInitializing, setIsInitializing] = useState(Boolean(supabase));
   const [initializationError, setInitializationError] = useState<string | null>(null);
-  const isPublicPage = pathname === "/" || pathname === "/login" || pathname === "/inscription" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"));
+  const isPublicPage = pathname === "/" || pathname === "/introduction" || pathname === "/login" || pathname === "/inscription" || pathname === "/auth/callback" || pathname === "/mot-de-passe-oublie" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"));
 
   useEffect(() => {
     if (!supabase || pathname === "/inscription" || pathname === "/auth/callback" || (pathname.startsWith("/participer/")||pathname.startsWith("/invitation/")||pathname.startsWith("/sondage/"))) return;
@@ -106,7 +106,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [isPublicPage, load, router, pathname]);
 
-  if (isPublicPage) return <main className="min-w-0 w-full flex-1">{children}</main>;
+  if (isPublicPage) return <main className="public-space min-w-0 w-full flex-1">{children}</main>;
   if (isInitializing && !loaded) return <BrandLoader />;
 
   if (!appRole) {
@@ -144,12 +144,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AccountGuard key={userId}><div className="aos flex min-h-screen w-full min-w-0 flex-col md:flex-row">
+    <AccountGuard key={userId}><div data-theme={liveScreen&&pathname.startsWith("/production/")?"studio":"editorial"} className="aos flex min-h-screen w-full min-w-0 flex-col">
       <a href="#contenu-principal" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:p-3">Aller au contenu</a>
       <Sidebar activeRole={activeRole} />
       {userId&&<TeamComms liveScreen={liveScreen} key={"team-"+userId} userId={userId} reviewer={canAccessProductionModule(alertRole,alertAssignments,"overview",denied)}/>}
       {userId&&!liveScreen&&!(["overview","timeline","presenter"] as const).some(m=>denied.includes(m))&&(["overview","timeline","presenter"] as const).some(m=>canAccessProductionModule(alertRole,alertAssignments,m,denied))&&<BreakingAlert key={userId} userId={userId}/> }
-      <video aria-hidden="true" className="aos-motion-eye" autoPlay muted loop playsInline preload="auto" poster="/images/tvplus-eye.webp" src="/media/tvplus-eye.mp4" />
       <main id="contenu-principal" tabIndex={-1} className="min-h-[calc(100dvh-4rem)] min-w-0 w-full flex-1 pb-20 overflow-x-clip md:min-h-screen">
         {(initializationError || error) && (
           <div className="break-anywhere border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 sm:px-8">

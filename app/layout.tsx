@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
+import "@fontsource-variable/commissioner";
+import "@fontsource-variable/schibsted-grotesk";
+import "@fontsource-variable/spline-sans-mono";
 import "./globals.css";
+import "./editorial.css";
 import "./welcome-eye.css";
 import "./welcome-intro.css";
 import { AppShell } from "@/components/app-shell";
