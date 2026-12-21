@@ -242,9 +242,10 @@ export function GuestSupervision() {
     <>
       <PageHeader
         eyebrow="Production · intervenants"
-        title="Parcours des intervenants"
+        title="Scanner de poste et supervision plateau"
         description="Suivez les 9 étapes, de la confirmation jusqu’à la fin de diffusion."
         actions={
+          <><button type="button" className="aos-chip" onClick={()=>window.dispatchEvent(new CustomEvent("aos:communication",{detail:{}}))}>Alerte plateau</button>
           <label className="text-sm font-semibold text-slate-600">
             <span className="mr-2">Date des invités</span>
             <input
@@ -253,13 +254,29 @@ export function GuestSupervision() {
               onChange={(event) => day(event.target.value)}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2"
             />
-          </label>
+          </label></>
         }
       />
       <div className="space-y-6 p-5 md:p-8">
-        <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-bold text-navy">Parcours des intervenants</h1>
-        <div className="flex flex-wrap gap-2">{stations.map(s=><button className="aos-chip" key={s} aria-pressed={station===s} onClick={()=>scan(station===s?null:s)}>{station===s?"Fermer":"Scanner"} · {s}</button>)}</div></div>
-        {station&&stations.includes(station)&&<GuestScanner key={station} station={station} onScanned={afterScan}/>}
+        <div className="craft stack embedded">
+         <div className="stats">
+          <article>Émissions du jour<b>{directory?.editions.filter(e=>e.air_date===date).length??"—"}</b></article>
+          <article>Invités actifs<b>{guests.filter(g=>g.stage!=="finished").length}</b></article>
+          <article>En attente de confirmation<b>{guests.filter(g=>g.stage==="invite_sent").length}</b></article>
+          <article>Postes autorisés<b>{stations.length}</b></article>
+         </div>
+         <div className="split reverse">
+          <section className="sheet stack station"><h2>Scanner de poste</h2>
+           <div className="row">{stations.map(s=><button className="aos-chip capitalize" key={s} aria-pressed={station===s} onClick={()=>scan(station===s?null:s)}>{s}</button>)}</div>
+           {station&&stations.includes(station)?<GuestScanner key={station} station={station} onScanned={afterScan}/>:<div className="scan-ready"><svg width="58" height="58" viewBox="0 0 28 28" aria-hidden="true" className="mx-auto mb-4 text-blue-800" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M2 9V2h7m10 0h7v7m0 10v7h-7M9 26H2v-7M6 6h5v5H6zM17 6h5v5h-5zM6 17h5v5H6zM16 16h3v3h3v4m-6-4v4M2 14h24"/></svg><p>{stations.length?"Choisissez un poste pour ouvrir le lecteur QR.":"Aucun poste de scan autorisé."}</p></div>}
+          </section>
+          <section className="sheet stack"><h2>Émissions et invités du plateau</h2>
+           {directory?.editions.filter(e=>e.air_date===date).map(e=><div key={e.id} className="row"><b>{e.name}</b><a className="tag" href="#tv-progress">Voir le parcours</a></div>)}
+           {!guests.length&&<p>{loading?"Chargement…":"Aucun invité à cette date."}</p>}
+           {guests.slice(0,8).map(g=><div key={g.id} className="row ruled"><div><b>{g.name}</b><p>{g.show_name}</p></div><span className="tag">{GUEST_STAGES.find(s=>s.value===g.stage)?.label}</span></div>)}
+          </section>
+         </div>
+        </div>
         {directory&&<SpeakerDirectory onSave={p=>{
           setDirectory(old=>old?{...old,people:[...old.people.filter(item=>item.id!==p.id),p].sort((a,b)=>a.name.localeCompare(b.name,"fr"))}:old);
           if(speakerId===p.id){setName(p.name);setPhone(p.phone??"");setEmail(p.email??"")}

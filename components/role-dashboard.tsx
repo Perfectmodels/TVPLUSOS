@@ -1,4 +1,5 @@
 "use client";
+import {Direction} from "./direction";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { canAccessProductionModule } from "@/lib/production";
@@ -302,6 +303,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
 
   return (
     <div className="role-desk">
+      {["directeur_information","president_directeur_general"].includes(config.key)&&!denied.some(m=>["overview","timeline","writing","guests","presenter"].includes(m))&&<Direction links={tools}/>}
       <PageHeader
         eyebrow="Tableau de bord métier"
         title={config.key==="president_directeur_general"?"Direction générale":config.label}

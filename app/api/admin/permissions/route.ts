@@ -24,7 +24,10 @@ export async function GET(request:Request){
  const page=Number(q.get("page")??1);if(!Number.isInteger(page)||page<1||page>10000)return fail("Page invalide.");
  const r=await a.client.from("profiles").select("id,nom,role,role_metier,role_metiers",{count:"exact"}).neq("role","admin").neq("role","en_attente").order("nom").order("id").range((page-1)*50,page*50-1);
  if(r.error)return fail("Comptes indisponibles.",503);
- return NextResponse.json({accounts:r.data??[],total:r.count??0},{headers});
+ const rows=r.data??[];
+ const limits=rows.length?await a.client.from("account_module_restrictions").select("account_id,denied_modules").in("account_id",rows.map(x=>x.id)):{data:[],error:null};
+ if(limits.error)return fail("Restrictions indisponibles.",503);
+ return NextResponse.json({accounts:rows.map(x=>({...x,role_metiers:normalizeRoleMetiers(x.role_metiers,x.role_metier),limits:limits.data?.find(y=>y.account_id===x.id)?.denied_modules??[]})),total:r.count??0},{headers});
 }
 async function handlePOST(request:Request){
  const a=await authorizeAdmin(request);if("response" in a)return a.response;

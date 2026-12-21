@@ -91,7 +91,8 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
         <Link className="os-logo" href={homeHref} onClick={()=>setGroup(null)}><Image src="/tvplus-aos-icon.png" alt="" width={34} height={34} priority/> TV+ AOS</Link>
         <nav aria-label="Navigation principale">{sections.map(section=>
           <button key={section.key} type="button" aria-pressed={context===section} onClick={()=>setGroup(section.key)}>{section.label}</button>)}</nav>
-        <NotificationCenter/>
+        {pathname!=="/compte"&&<NotificationCenter/>}
+        <Link href="/compte" className="os-icon" title="Mon compte et notifications" aria-label="Mon compte et notifications"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></Link>
         {supabase&&<button type="button" className="os-icon" title="Se déconnecter" aria-label="Se déconnecter" onClick={exit}>
           <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M10 4H4v16h6M9 12h12m-5-5 5 5-5 5"/></svg>
         </button>}
