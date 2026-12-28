@@ -320,11 +320,12 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       />
 
       <div className="space-y-4 py-4">
-        {!administrative&&<>        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
+        {!administrative&&<>        {config.key==="community_manager"&&<RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>}
+        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
         <RoleToolPanel role={config.key} tools={tools}/>
         <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
-        <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>
+        {config.key!=="community_manager"&&<RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>}
 </>}
         <div className={administrative?"desk-priorities":"grid items-start gap-5"}>
           <section className="rounded-2xl border border-slate-200 bg-white p-5">

@@ -9,6 +9,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "/redaction/suivi",
     "/production/conducteurs",
     "/rapports",
+    "/rapports/web",
     "/rapports/journalistes",
     "/veille",
     "/cms"
@@ -17,6 +18,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
     "Direction générale",
     "Suivez les résultats, les alertes et les décisions de direction.",
     "/rapports",
+    "/rapports/web",
     "/production/supervision",
     "/production/emissions",
     "/redaction?tab=decisions"
@@ -73,6 +75,7 @@ export const ROLE_DESKS:Record<RoleKey,[string,string,...string[]]>={
   "community_manager": [
     "Diffusion numérique",
     "Planifiez les publications et suivez les contenus à relayer.",
+    "/numerique/planning",
     "/numerique",
     "/veille",
     "/redaction/suivi",
