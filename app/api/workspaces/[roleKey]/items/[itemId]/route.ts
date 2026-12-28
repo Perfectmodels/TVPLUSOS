@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizeWorkspace } from "@/lib/admin-api";
+import { authorizeWorkspaceItems,isPersonalTaskAccess } from "@/lib/admin-api";
 import { isRoleKey } from "@/lib/types";
 import { parseWorkspaceItemChanges } from "@/lib/workspace-validation";
 
@@ -9,7 +9,7 @@ async function authorizeItemRequest(request: Request, roleKey: string) {
       response: NextResponse.json({ error: "Cet espace métier n’existe pas." }, { status: 404 }),
     };
   }
-  const authorization = await authorizeWorkspace(request, roleKey);
+  const authorization = await authorizeWorkspaceItems(request, roleKey);
   if ("response" in authorization) return { response: authorization.response };
   return { authorization, roleKey };
 }
@@ -52,6 +52,8 @@ export async function PATCH(
     return NextResponse.json({ error: "Aucune modification à enregistrer." }, { status: 400 });
   }
 
+  const personal=isPersonalTaskAccess(access.authorization,access.roleKey);
+  if(personal&&parsed.changes.assigned_to!==undefined&&parsed.changes.assigned_to!==access.authorization.userId)return NextResponse.json({error:"Vous ne pouvez pas réaffecter cette tâche."},{status:403});
   let assigneeName: string | null | undefined;
   if (parsed.changes.assigned_to === undefined) {
     const { data: current, error: currentError } = await access.authorization.client
@@ -102,7 +104,7 @@ export async function PATCH(
     assigneeName = null;
   }
 
-  const { data, error } = await access.authorization.client
+  let mutation=access.authorization.client
     .from("workspace_items")
     .update({
       ...parsed.changes,
@@ -110,8 +112,9 @@ export async function PATCH(
     })
     .eq("id", params.itemId)
     .eq("role_key", access.roleKey)
-    .is("archived_at", null)
-    .select(
+    .is("archived_at", null);
+  if(personal)mutation=mutation.or("assigned_to.eq."+access.authorization.userId+",and(assigned_to.is.null,created_by.eq."+access.authorization.userId+")");
+  const {data,error}=await mutation.select(
       "id, role_key, type, title, description, status, due_at, details, assigned_to, created_at, updated_at",
     )
     .maybeSingle();
@@ -131,7 +134,7 @@ export async function DELETE(
   const access = await authorizeItemRequest(request, params.roleKey);
   if ("response" in access) return access.response;
 
-  const { data, error } = await access.authorization.client
+  let mutation=access.authorization.client
     .from("workspace_items")
     .update({
       archived_at: new Date().toISOString(),
@@ -139,8 +142,9 @@ export async function DELETE(
     })
     .eq("id", params.itemId)
     .eq("role_key", access.roleKey)
-    .is("archived_at", null)
-    .select("id")
+    .is("archived_at", null);
+  if(isPersonalTaskAccess(access.authorization,access.roleKey))mutation=mutation.eq("created_by",access.authorization.userId).or("assigned_to.eq."+access.authorization.userId+",assigned_to.is.null");
+  const {data,error}=await mutation.select("id")
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

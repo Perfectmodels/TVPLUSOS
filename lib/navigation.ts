@@ -2,7 +2,7 @@ import { canAccessGuestStation, canAccessProductionModule, type GuestStation, ty
 import { ROLES } from "@/lib/roles";
 import type { AppRole, RoleKey } from "@/lib/types";
 
-export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation };
+export type NavigationItem = { href: string; label: string; module?: ProductionModule; adminOnly?: boolean; personnel?: boolean; team?: boolean; station?: GuestStation; webPlanning?: 'edit' | 'direction' };
 export type NavigationSection = { key: string; label: string; items: NavigationItem[] };
 export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],denied:readonly ProductionModule[]=[]): NavigationSection[] {
   if (!appRole || appRole === "en_attente") return [];
@@ -36,6 +36,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     ] },
     { key: "digital", label: "Digital", items: [
       { href: "/cms", label: "CMS éditorial", module: "cms" },
+      { href: "/numerique/planning", label: "Planning quotidien Web", module: "digital", webPlanning: "edit" },
       { href: "/numerique", label: "Publications et calendrier", module: "digital" },
     ] },
     { key: "mediatheque", label: "Médiathèque", items: [{ href: "/archives", label: "Archives et droits", module: "archives" }] },
@@ -47,7 +48,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
 
       ...ROLES.filter((role) => roles.includes(role.key)).map((role) => ({ href: `/roles/${role.key}`, label: `Espace ${role.label}` })),
     ] },
-    { key: "rapports", label: "Rapports", items: [{ href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
+    { key: "rapports", label: "Rapports", items: [{ href: "/rapports/web", label: "Bilans du service Web", module: "reports", webPlanning: "direction" }, { href: "/rapports", label: "Activité et performance", module: "reports" }, { href: "/rapports/journalistes", label: "Statistiques journalistes", module: "reports" }] },
     { key: "systeme", label: "Administration", items: [
       {href:"/collaborateurs?tab=accounts",label:"Collaborateurs et comptes",adminOnly:true},
       { href: "/administration/systeme", label: "Configuration et services", adminOnly: true },
@@ -60,7 +61,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     ] },
   ];
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
+    item.webPlanning && appRole !== "admin" && !(item.webPlanning === "edit" ? roles.some(r=>r==="community_manager"||r==="chef_service_web"||r==="redacteur_web") : roles.some(r=>r==="directeur_information"||r==="president_directeur_general")) ? false : item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" || roles.includes("responsable_rh") : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
       item.station ? canAccessGuestStation(appRole, roles, item.station,denied) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
   ) })).filter((section) => section.items.length > 0);
 }

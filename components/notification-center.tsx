@@ -120,7 +120,7 @@ export function NotificationCenter({inline=false}:{inline?:boolean}={}) {
         </header>
         {error && <p role="alert" className="bg-red-50 px-4 py-2 text-xs text-red-700">{error}</p>}
         {!notifications.length ? <p className="px-4 py-8 text-center text-sm text-slate-500">Aucune notification.</p> : <ul className="max-h-[min(60vh,480px)] divide-y divide-slate-100 overflow-y-auto">{notifications.map((notification) => <li key={notification.id} className={notification.read_at ? "bg-white" : "bg-blue-50/60"}>
-          <Link href={destination(notification.entity_type)} onClick={() => void markRead(notification)} className="block px-4 py-3 hover:bg-slate-50">
+          <Link href={notification.entity_type==="system"&&/^Bilan Web du \d{4}-\d{2}-\d{2}$/.test(notification.title)?"/rapports/web?date="+notification.title.slice(-10):destination(notification.entity_type)} onClick={() => void markRead(notification)} className="block px-4 py-3 hover:bg-slate-50">
             <div className="flex items-start gap-2"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.read_at ? "bg-slate-200" : "bg-accent"}`} /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{notification.title}</span>{notification.message && <span className="mt-1 block text-xs leading-5 text-slate-600">{notification.message}</span>}<time className="mt-1 block text-[10px] text-slate-400">{new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone:"Africa/Libreville" }).format(new Date(notification.created_at))}</time></span></div>
           </Link>
         </li>)}</ul>}

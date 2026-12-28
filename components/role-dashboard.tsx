@@ -1,5 +1,9 @@
 "use client";
 import {Direction} from "./direction";
+import {RoleWorkstationHeader} from "./role-workstation-header";
+import {ServiceTaskBoard} from "./service-task-board";
+import {TEAM_SUPERVISORS,isPersonalWorkspace} from "@/lib/role-catalog";
+import css from "./role-workstation.module.css";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { canAccessProductionModule } from "@/lib/production";
@@ -8,12 +12,10 @@ import {RoleToolPanel} from "@/components/role-tool-panel";
 import {RoleAntennaStatus} from "@/components/role-antenna-status";
 import {RolePrimaryModule} from "@/components/role-primary-module";
 import {AccessDenied} from "@/components/access-denied";
-import {ROLE_DESKS} from "@/lib/role-desks";
 import { useNewsroomRealtime } from "@/lib/use-newsroom-realtime";
 import { JriDesk, FieldInbox } from "@/components/jri-desk";
 import { RoleOperationalDashboard } from "@/components/role-operational-dashboard";
 import { MembersTable } from "@/components/members-table";
-import { PageHeader } from "@/components/page-header";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { authenticatedRequest } from "@/lib/api-client";
 import { presenceOf } from "@/lib/presence";
@@ -91,14 +93,9 @@ const STATUS_STYLE: Record<WorkflowStatus, string> = {
 };
 
 export function RoleDashboard({config}:{config:RoleConfig}){
- const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers),denied=useTeamStore(s=>s.deniedModules),loaded=useTeamStore(s=>s.loaded);
+ const appRole=useTeamStore(s=>s.appRole),roles=useTeamStore(s=>s.roleMetiers),loaded=useTeamStore(s=>s.loaded);
  if(!loaded)return <p role="status" className="p-6">Chargement du tableau de bord…</p>;
  if(!canOpenRole(appRole,roles,config.key))return <AccessDenied/>;
- const tools=roleDashboardTools(appRole,roles,config.key,denied);
- if(config.key==="journaliste"||config.key==="correspondant"){
-  if(!canAccessProductionModule("pointeur",[config.key],"newsroom",denied))return <AccessDenied/>;
-  return <><div className="px-4 pt-4 sm:px-7"><RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/></div><JriDesk key={config.key} role={config.key}/><div className="px-4 pb-6 sm:px-7"><RoleToolPanel role={config.key} tools={tools}/></div></>;
- }
  return <WorkspaceRoleDashboard key={config.key} config={config}/>;
 }
 
@@ -108,10 +105,13 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   const members = useTeamStore((state) => state.members);
   const pointages = useTeamStore((state) => state.pointages);
   const denied=useTeamStore(state=>state.deniedModules);
-  const [,intro]=ROLE_DESKS[config.key];
   const tools=roleDashboardTools(appRole,roleMetiers,config.key,denied);
   const workspace = WORKSPACES[config.key];
   const secretary=config.key==="secretariat",legal=config.key==="juriste",administrative=secretary||legal;
+  const reporter=config.key==="journaliste"||config.key==="correspondant";
+  const canTasks=appRole==="admin"||!denied.includes("tasks");
+  const personal=isPersonalWorkspace(config.key)&&appRole!=="admin";
+  const userId=useTeamStore(s=>s.userId);
 
 
   const [items, setItems] = useState<WorkspaceItem[]>([]);
@@ -171,10 +171,10 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   useNewsroomRealtime(() => { void loadWorkspace(0, false); }, ["workspace_items"]);
 
   useEffect(() => {
-    if (appRole === "admin" || roleMetiers.includes(config.key)) {
+    if (canTasks&&(appRole === "admin" || roleMetiers.includes(config.key))) {
       void loadWorkspace(0, false);
     }
-  }, [appRole, config.key, loadWorkspace, roleMetiers]);
+  }, [appRole, config.key, loadWorkspace, roleMetiers,canTasks]);
 
   const team = members.filter((member) => (member.fonctionsMetier??[member.role]).includes(config.key));
   const activeTeam = team.filter((member) => member.statut === "actif");
@@ -203,7 +203,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   useEffect(()=>{if(isFormOpen)document.getElementById("desk-task-editor")?.scrollIntoView({block:"start"})},[isFormOpen,editingItem]);
   const openCreateForm = () => {
     setEditingItem(null);
-    setForm(emptyForm(config.key));
+    setForm({...emptyForm(config.key),assignedTo:personal?userId??"":""});
     setError(null);
     setNotice(null);
     setIsFormOpen(true);
@@ -217,7 +217,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       description: item.description,
       status: item.status,
       dueDate: item.due_at ? administrative ? new Date(item.due_at).toLocaleDateString("en-CA",{timeZone:"Africa/Libreville"}) : item.due_at.slice(0,10) : "",
-      assignedTo: item.assigned_to ?? "",
+      assignedTo: personal?userId??"":item.assigned_to ?? "",
       details: Object.fromEntries(
         workspace.fields.map((field) => [field.key, item.details[field.key] ?? ""]),
       ),
@@ -302,30 +302,20 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   if (!canOpenRole(appRole,roleMetiers,config.key)) return <AccessDenied/>;
 
   return (
-    <div className="role-desk">
-      {["directeur_information","president_directeur_general"].includes(config.key)&&!denied.some(m=>["overview","timeline","writing","guests","presenter"].includes(m))&&<Direction links={tools}/>}
-      <PageHeader
-        eyebrow="Tableau de bord métier"
-        title={config.key==="president_directeur_general"?"Direction générale":config.label}
-        description={administrative?workspace.description:intro}
-        actions={
-          <button
-            type="button"
-            onClick={openCreateForm}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-navy-3"
-          >
-            {secretary?"+ Nouvelle entrée":legal?"+ Nouveau dossier":"+ Nouvelle tâche métier"}
-          </button>
-        }
-      />
-
+    <div className="role-desk px-3 py-4 sm:px-6">
+      <RoleWorkstationHeader role={config.key} tools={tools} onCreate={canTasks?openCreateForm:undefined}/>
       <div className="space-y-4 py-4">
-        {!administrative&&<>        <RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>
-        <RoleToolPanel role={config.key} tools={tools}/>
+        {!administrative&&<RoleAntennaStatus role={config.key} allowedPaths={tools.map(t=>t.href)}/>}
+        <section className={css.primary} aria-label="Outil principal de la fonction">
+          {reporter?canAccessProductionModule("pointeur",[config.key],"newsroom",denied)?<JriDesk key={config.key} role={config.key as "journaliste"|"correspondant"}/>:<AccessDenied/>:
+          <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>}
+        </section>
+        {["directeur_information","president_directeur_general"].includes(config.key)&&!denied.some(m=>["overview","timeline","writing","guests","presenter"].includes(m))&&<Direction links={tools}/>}
         <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
+        {!administrative&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-semibold text-navy">Autres outils de mon poste</summary><RoleToolPanel role={config.key} tools={tools}/></details>}
+        {TEAM_SUPERVISORS.some(r=>r===config.key)&&canTasks&&<ServiceTaskBoard role={config.key}/>}
         {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
-        <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>
-</>}
+        {canTasks&&<>
         <div className={administrative?"desk-priorities":"grid items-start gap-5"}>
           <section className="rounded-2xl border border-slate-200 bg-white p-5">
             <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold text-navy">{secretary?"Agenda et courriers à traiter":legal?"Prochaines échéances juridiques":config.dashboard.focusTitle}</h2>
@@ -337,7 +327,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
             <span className={item.due_at&&Date.parse(item.due_at)<Date.now()?"text-red-700":"text-slate-600"}>{item.due_at?new Date(item.due_at).toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric",timeZone:"Africa/Libreville"}):"Sans échéance"} {secretary&&item.details.heure}</span></button>):<p>{error?"Données indisponibles.":"Aucune tâche ouverte dans la liste chargée."}</p>}
             {hasMore&&<p className="mt-3 text-xs">Priorités affichées parmi les {items.length} tâches chargées. Les compteurs métier sont calculés sur toutes les tâches.</p>}
           </section>
-          {administrative&&<aside><RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/></aside>}
+
         </div>
         {(error || notice) && (
           <div
@@ -471,6 +461,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
                 Affecter à
                 <select
                   value={form.assignedTo}
+                  disabled={personal}
                   onChange={(event) =>
                     setForm((current) => ({ ...current, assignedTo: event.target.value }))
                   }
@@ -626,14 +617,14 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
                         >
                           Modifier
                         </button>
-                        <button
+                        {!personal&&<button
                           type="button"
                           disabled={saving}
                            onClick={() => { setError(null); setArchiveTarget(item); }}
                           className="rounded-lg px-3 py-2 text-xs font-semibold text-rec hover:bg-red-50 disabled:opacity-50"
                         >
                           Archiver
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   </li>
@@ -655,12 +646,14 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           )}
         </section>
 
+        </>}
+        {!canTasks&&<p className="rounded-lg border bg-slate-50 p-3">Le registre des tâches est restreint pour ce compte.</p>}
         {administrative&&<>
 
           <details className="rounded-lg border bg-white p-3"><summary className="cursor-pointer text-sm font-semibold text-navy">Outils et raccourcis</summary><RoleToolPanel role={config.key} tools={tools}/></details>
-          {secretary&&tools.some(t=>t.href==="/production/scanner/accueil")&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-bold">Accueil des invités · Scanner</summary><RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/></details>}
+
         </>}
-        <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+        {!personal&&<section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-5 py-4 sm:px-6">
             <h2 className="font-bold text-navy">Membres de l’équipe</h2>
             <p className="mt-1 text-sm text-slate-500">
@@ -668,7 +661,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
             </p>
           </div>
           <MembersTable members={team} showPresence />
-        </section>
+        </section>}
       </div>
       <ConfirmDialog
         open={!!archiveTarget}

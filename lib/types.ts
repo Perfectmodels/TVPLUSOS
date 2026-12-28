@@ -15,6 +15,10 @@ export const ROLE_KEYS = [
   "juriste",
   "documentaliste",
   "pole_innovation_tech",
+  "responsable_production",
+  "chef_service_web",
+  "redacteur_web",
+  "responsable_rh",
 ] as const;
 
 export type RoleKey = (typeof ROLE_KEYS)[number];
@@ -27,8 +31,7 @@ export type RoleAssignments = RoleKey | readonly RoleKey[] | null;
 
 export function normalizeRoleMetiers(value: unknown, primary?: unknown): RoleKey[] {
   const roles = Array.isArray(value) ? value.filter(isRoleKey) : [];
-  if (isRoleKey(primary) && !roles.includes(primary)) roles.unshift(primary);
-  return Array.from(new Set(roles));
+  return Array.from(new Set(isRoleKey(primary)?[primary,...roles]:roles));
 }
 
 export function hasBusinessRole(assignments: RoleAssignments, role: RoleKey): boolean {

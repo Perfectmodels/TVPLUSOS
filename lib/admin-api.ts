@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import {canSuperviseTasks,isPersonalWorkspace} from "@/lib/role-catalog";
 import { hasBusinessRole, isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import {
   normalizeDeniedModules,
@@ -200,3 +201,12 @@ export async function authorizeGuestStation(
   }
   return authorization;
 }
+
+/** Only the task register can be supervised cross-role. Never grants access to the other dashboard or operational APIs. */
+export async function authorizeWorkspaceItems(request:Request,roleKey:RoleKey):Promise<Authorization>{
+ const a=await authorizeUser(request);if("response" in a)return a;
+ if(a.appRole!=="admin"&&a.deniedModules.includes("tasks"))return {response:NextResponse.json({error:"Accès aux tâches bloqué."},{status:403})};
+ if(a.appRole!=="admin"&&!a.roleMetiers.includes(roleKey)&&!canSuperviseTasks(a.roleMetiers,roleKey))return {response:NextResponse.json({error:"Accès à ces tâches refusé."},{status:403})};
+ return a;
+}
+export function isPersonalTaskAccess(a:AdminContext,roleKey:RoleKey){return a.appRole!=="admin"&&isPersonalWorkspace(roleKey)&&!canSuperviseTasks(a.roleMetiers,roleKey);}

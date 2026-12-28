@@ -4,7 +4,7 @@ import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
-import { canManageEditorial, isOneOf } from "@/lib/editorial";
+import { canManageDigital, isOneOf } from "@/lib/editorial";
 import { DIGITAL_PLATFORMS, isDigitalValue, PUBLICATION_STATUSES } from "@/lib/digital";
 import { useTeamStore } from "@/lib/store";
 import { hasBusinessRole } from "@/lib/types";
@@ -48,7 +48,7 @@ const label = (values: readonly { value: string; label: string }[], value: strin
 export function DigitalWorkspace() {
   const {appRole,roles:roleMetiers}=useDashboardViewPermissions();
   const userId = useTeamStore((state) => state.userId);
-  const canManage = canManageEditorial(appRole, roleMetiers);
+  const canManage = canManageDigital(appRole, roleMetiers);
   const canDraft = canManage || hasBusinessRole(roleMetiers, "community_manager");
   const [publications, setPublications] = useState<Publication[]>([]);
   const [events, setEvents] = useState<EventOption[]>([]);
@@ -122,7 +122,7 @@ export function DigitalWorkspace() {
 
   const updateStatus = (publication: Publication, status: string) => runAction(async () => {
     const body: Record<string, string> = { publicationId: publication.id, status };
-    if (canManage) body.publishedUrl = publishLinks[publication.id] ?? publication.published_url;
+    if (canManage||status==="publiee") body.publishedUrl = publishLinks[publication.id] ?? publication.published_url;
     await authenticatedRequest("/api/editorial/publications", { method: "PATCH", body: JSON.stringify(body) });
   }, `Statut mis à jour : ${label(PUBLICATION_STATUSES, status)}.`);
 
@@ -190,9 +190,10 @@ export function DigitalWorkspace() {
           {loading ? <p className="p-8 text-center text-sm text-slate-500">Chargement des publications…</p> : visible.length === 0 ? <p className="p-8 text-center text-sm text-slate-500">Aucune publication ne correspond à ces critères.</p> : <ul className="divide-y divide-slate-100">{visible.map((publication) => {
             const owner = publication.created_by === userId;
             const canEditPublication = canManage || (hasBusinessRole(roleMetiers, "community_manager") && owner);
+            const recordPublication=hasBusinessRole(roleMetiers,"community_manager")&&owner&&["validee","programmee","publiee"].includes(publication.status);
             const nextStatuses = canManage
               ? PUBLICATION_STATUSES.filter((status) => status.value !== publication.status)
-              : PUBLICATION_STATUSES.filter((status) => ["brouillon", "en_preparation", "a_valider"].includes(status.value) && status.value !== publication.status);
+              : PUBLICATION_STATUSES.filter((status) => (recordPublication?status.value==="publiee":["brouillon", "en_preparation", "a_valider"].includes(status.value)) && status.value !== publication.status);
             return <li key={publication.id} className="p-5 sm:p-6">
               <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
                 <div className="min-w-0 flex-1">
@@ -203,8 +204,8 @@ export function DigitalWorkspace() {
                   {publication.published_at && <p className="mt-2 text-xs text-emerald-700">Publication consignée le {dateTime(publication.published_at)}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2 xl:max-w-[380px] xl:justify-end">
-                  {canManage && publication.status === "publiee" && <input aria-label={`Lien publié pour ${publication.title}`} value={publishLinks[publication.id] ?? publication.published_url} onChange={(e) => setPublishLinks({ ...publishLinks, [publication.id]: e.target.value })} placeholder="Lien public" className="min-w-48 rounded-lg border border-slate-300 px-3 py-2 text-xs" />}
-                  {canManage && publication.status === "publiee" && <button type="button" disabled={saving} onClick={() => void savePublishedUrl(publication)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Enregistrer le lien</button>}
+                  {(canManage&&publication.status==="publiee"||recordPublication)&& <input aria-label={`Lien publié pour ${publication.title}`} value={publishLinks[publication.id] ?? publication.published_url} onChange={(e) => setPublishLinks({ ...publishLinks, [publication.id]: e.target.value })} placeholder="Lien public" className="min-w-48 rounded-lg border border-slate-300 px-3 py-2 text-xs" />}
+                  {(canManage||recordPublication) && publication.status === "publiee" && <button type="button" disabled={saving} onClick={() => void savePublishedUrl(publication)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Enregistrer le lien</button>}
                   {canEditPublication && nextStatuses.length > 0 && <select aria-label={`Transition de ${publication.title}`} disabled={saving} value="" onChange={(e) => { if (e.target.value) void updateStatus(publication, e.target.value); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs"><option value="">Changer le statut…</option>{nextStatuses.map((status) => <option key={status.value} value={status.value}>{label(PUBLICATION_STATUSES, status.value)}</option>)}</select>}
                   {publication.published_url && <a href={publication.published_url} target="_blank" rel="noreferrer" className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Voir en ligne ↗</a>}
                 </div>

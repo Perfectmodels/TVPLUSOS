@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
-import { canManageEditorial } from "@/lib/editorial";
+import { canIndexArchives } from "@/lib/editorial";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -64,7 +64,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const authorization = await authorizeProduction(request, "archives",["editorial","writing","timeline","digital"]);
   if ("response" in authorization) return authorization.response;
-  if (!canManageEditorial(authorization.appRole, authorization.roleMetiers)) {
+  if (!canIndexArchives(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "L’indexation des archives est réservée aux responsables éditoriaux." }, { status: 403 });
   }
   let body: unknown;

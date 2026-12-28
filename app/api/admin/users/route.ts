@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
+import { ROLE_KEYS, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import { validAccountPassword, ACCOUNT_PASSWORD_HINT } from "@/lib/account-password";
 import { authorizeAdmin } from "@/lib/admin-api";
+import {accessFields} from "@/lib/account-role-policy";
 
 const PAGE_SIZE = 50;
 
@@ -51,6 +52,9 @@ export async function GET(request: Request) {
     const profiles = new Map(
       ((profilesResult.data ?? []) as ProfileRow[]).map((profile) => [profile.id, profile]),
     );
+    const flags = ids.length ? await authorization.client.from("tv_account_controls").select("account_id,account_enabled,technical_admin").in("account_id",ids) : {data:[],error:null};
+    if(flags.error)return NextResponse.json({error:"État des comptes indisponible."},{status:503});
+    const controls=new Map((flags.data??[]).map(row=>[row.account_id,row]));
     const accounts = data.users.map((user) => {
       const profile = profiles.get(user.id);
       return {
@@ -60,6 +64,8 @@ export async function GET(request: Request) {
           profile?.nom ||
           (typeof user.user_metadata?.nom === "string" ? user.user_metadata.nom : ""),
         role: profile?.role ?? "en_attente",
+        enabled:profile?.role!=="en_attente"&&!!profile,
+        technicalAdmin:profile?.role==="admin"||(profile?.role==="en_attente"&&controls.get(user.id)?.technical_admin===true),
         roleMetier: profile?.role_metier ?? null,
         roleMetiers: normalizeRoleMetiers(profile?.role_metiers, profile?.role_metier),
         createdAt: profile?.created_at ?? user.created_at,
@@ -108,7 +114,7 @@ export async function POST(request: Request) {
   const nom = typeof body.nom === "string" ? body.nom.trim() : "";
   const roleMetiers: RoleKey[] | null = body.roleMetiers === undefined
     ? body.roleMetier === null ? [] : isRoleKey(body.roleMetier) ? [body.roleMetier] : []
-    : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 16 && body.roleMetiers.every(isRoleKey)
+    : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= ROLE_KEYS.length && body.roleMetiers.every(isRoleKey)
       ? Array.from(new Set(body.roleMetiers as RoleKey[]))
       : null;
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -120,15 +126,14 @@ export async function POST(request: Request) {
       { status: 400 },
     );
   }
-  if (!isAppRole(body.role)) {
-    return NextResponse.json({ error: "Le rôle sélectionné est invalide." }, { status: 400 });
-  }
   if (roleMetiers === null || (
     body.roleMetier !== undefined && body.roleMetiers === undefined && body.roleMetier !== null && !isRoleKey(body.roleMetier)
   )) {
     return NextResponse.json({ error: "La liste des fonctions métier est invalide." }, { status: 400 });
   }
-  if (body.role !== "admin" && body.role !== "en_attente" && !roleMetiers.length) {
+  const access=accessFields(body,roleMetiers);
+  if(!access)return NextResponse.json({error:"État ou privilèges invalides."},{status:400});
+  if (!access.technicalAdmin && !roleMetiers.length) {
     return NextResponse.json(
       { error: "Attribuez un métier à chaque compte non administrateur." },
       { status: 400 },
@@ -153,7 +158,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const sync=await authorization.client.rpc("tv_sync_account",{uid:data.user.id,actor:authorization.userId,mail:email,full_name:nom,level_key:body.role,jobs:roleMetiers,must_change:direct?body.forceChange===true:null});
+    const sync=await authorization.client.rpc("tv_sync_account_v2",{uid:data.user.id,actor:authorization.userId,mail:email,full_name:nom,enabled:access.enabled,technical_admin:access.technicalAdmin,jobs:roleMetiers,must_change:direct?body.forceChange===true:false});
     const {data:profile,error:profileError}=sync.error?{data:null,error:sync.error}:await authorization.client.from("profiles").select("id,nom,role,role_metier,role_metiers,created_at,matricule").eq("id",data.user.id).single();
     if (profileError || !profile) {
       let rollbackError: string | null = null;
@@ -185,6 +190,7 @@ export async function POST(request: Request) {
           email: data.user.email ?? email,
           nom: profile.nom,
           role: profile.role,
+          enabled:access.enabled,technicalAdmin:access.technicalAdmin,
           roleMetier: profile.role_metier,
           roleMetiers: profile.role_metiers,
           createdAt: profile.created_at,

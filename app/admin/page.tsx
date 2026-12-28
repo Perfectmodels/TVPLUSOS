@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { KpiCard } from "@/components/kpi-card";
@@ -34,15 +34,8 @@ type Activity = {
 const ROLE_LABEL: Record<AppRole, string> = {
   admin: "Administrateur",
   rh: "Ressources humaines",
-  pointeur: "Pointage",
-  en_attente: "En attente",
-};
-
-const ROLE_STYLE: Record<AppRole, string> = {
-  admin: "bg-violet-50 text-violet-700 ring-violet-600/20",
-  rh: "bg-blue-50 text-blue-700 ring-blue-600/20",
-  pointeur: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
-  en_attente: "bg-amber-50 text-amber-700 ring-amber-600/20",
+  pointeur: "Accès métier",
+  en_attente: "Suspendu / en attente",
 };
 
 const ROLE_OPTIONS = Object.keys(ROLE_LABEL) as AppRole[];
@@ -126,41 +119,9 @@ function AccountRow({
         </div>
       </td>
       <td className="min-w-48 px-5 py-4">
-        <select
-          aria-label={`Rôle de ${account.email}`}
-          value={role}
-          onChange={(event) => {
-            const nextRole = isAppRole(event.target.value) ? event.target.value : "en_attente";
-            setRole(nextRole);
-          }}
-          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus:border-accent focus:outline-none"
-        >
-          {ROLE_OPTIONS.map((option) => (
-            <option key={option} value={option}>
-              {ROLE_LABEL[option]}
-            </option>
-          ))}
-        </select>
-        <span
-          className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset ${ROLE_STYLE[account.role]}`}
-        >
-          {account.role === "en_attente" ? "Validation nécessaire" : ROLE_LABEL[account.role]}
-        </span>
-        <fieldset className="mt-3 max-h-40 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2">
-          <legend className="px-1 text-[11px] font-semibold text-slate-600">Fonctions métier (cumulables)</legend>
-          {ROLES.map((workspace) => (
-            <label key={workspace.key} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
-              <input
-                type="checkbox"
-                checked={roleMetiers.includes(workspace.key)}
-                onChange={() => setRoleMetiers((current) => current.includes(workspace.key)
-                  ? current.filter((item) => item !== workspace.key)
-                  : [...current, workspace.key])}
-              />
-              {workspace.label}
-            </label>
-          ))}
-        </fieldset>
+        <div className="text-sm font-semibold">{account.role==="en_attente"?"Suspendu":account.role==="admin"?"Administration technique":account.role==="rh"?"Accès RH":"Accès métier"}</div>
+        <div className="mt-2 flex flex-wrap gap-1">{account.roleMetiers.map((key,index)=><span className="rounded bg-slate-100 px-2 py-1 text-xs" key={key}>{ROLES.find(r=>r.key===key)?.label}{index===0?" · principale":""}</span>)}</div>
+        <Link href={"/collaborateurs?tab=accounts&account="+encodeURIComponent(account.id)} className="mt-3 inline-block font-semibold text-blue-700 underline">Gérer les fonctions et accès →</Link>
       </td>
       <td className="px-5 py-4">
         <span
@@ -222,11 +183,6 @@ export default function AdminPage() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [nom, setNom] = useState("");
-  const [email, setEmail] = useState("");
-  const [newRole, setNewRole] = useState<AppRole>("pointeur");
-  const [newRoleMetiers, setNewRoleMetiers] = useState<RoleKey[]>([]);
-  const [inviting, setInviting] = useState(false);
   const [accountToDelete, setAccountToDelete] = useState<Account | null>(null);
 
   const loadAccounts = useCallback(async (page: number, append: boolean) => {
@@ -339,39 +295,6 @@ export default function AdminPage() {
     }
   };
 
-  const inviteAccount = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setInviting(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const payload = await authenticatedRequest("/api/admin/users", {
-        method: "POST",
-        body: JSON.stringify({
-          nom,
-          email,
-          role: newRole,
-          roleMetiers: newRoleMetiers,
-        }),
-      });
-      const account = isRecord(payload) ? payload.account : null;
-      if (!isAccount(account)) {
-        throw new Error("Le serveur n’a pas confirmé l’invitation.");
-      }
-      setAccounts((current) => [account, ...current]);
-      setNom("");
-      setEmail("");
-      setNewRole("pointeur");
-       setNewRoleMetiers([]);
-      setNotice(`Une invitation a été envoyée à ${account.email}.`);
-      void loadActivity();
-    } catch (inviteError) {
-      setError(inviteError instanceof Error ? inviteError.message : "Impossible d’inviter ce compte.");
-    } finally {
-      setInviting(false);
-    }
-  };
-
   const query = search.trim().toLowerCase();
   const filteredAccounts = accounts.filter(
     (account) =>
@@ -430,71 +353,7 @@ export default function AdminPage() {
               Un e-mail d’invitation sera envoyé pour définir son accès.
             </p>
           </div>
-          <form onSubmit={inviteAccount} className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Nom complet
-              <input
-                required
-                maxLength={120}
-                value={nom}
-                onChange={(event) => setNom(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal focus:border-accent focus:outline-none"
-                placeholder="Nom et prénom"
-              />
-            </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Adresse e-mail
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="w-full rounded-lg border border-slate-300 px-3 py-2.5 font-normal focus:border-accent focus:outline-none"
-                placeholder="nom@tvplusafrique.ga"
-              />
-            </label>
-            <label className="space-y-1.5 text-sm font-medium text-slate-700">
-              Niveau d’accès
-              <select
-                value={newRole}
-                onChange={(event) => {
-                  const role = isAppRole(event.target.value) ? event.target.value : "en_attente";
-                   setNewRole(role);
-                }}
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 font-normal focus:border-accent focus:outline-none"
-              >
-                {ROLE_OPTIONS.map((role) => (
-                  <option key={role} value={role}>
-                    {ROLE_LABEL[role]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <fieldset className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2 text-sm">
-              <legend className="px-1 text-xs font-semibold text-slate-700">Fonctions métier (cumulables)</legend>
-              {ROLES.map((workspace) => (
-                <label key={workspace.key} className="flex items-start gap-2 rounded px-1 py-1 text-xs text-slate-700 hover:bg-slate-50">
-                  <input
-                    type="checkbox"
-                    checked={newRoleMetiers.includes(workspace.key)}
-                    onChange={() => setNewRoleMetiers((current) => current.includes(workspace.key)
-                      ? current.filter((item) => item !== workspace.key)
-                      : [...current, workspace.key])}
-                  />
-                  {workspace.label}
-                </label>
-              ))}
-            </fieldset>
-            <div className="flex items-end">
-              <button
-                type="submit"
-                disabled={inviting || (newRole !== "admin" && newRole !== "en_attente" && !newRoleMetiers.length)}
-                className="w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy-3 disabled:cursor-wait disabled:opacity-60"
-              >
-                {inviting ? "Envoi de l’invitation…" : "Envoyer l’invitation"}
-              </button>
-            </div>
-          </form>
+          <Link href="/collaborateurs?tab=accounts" className="inline-flex rounded-lg bg-navy px-4 py-3 text-sm font-bold text-white">Ouvrir la gestion des comptes →</Link>
         </section>
 
         <section className="overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">

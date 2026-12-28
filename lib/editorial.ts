@@ -79,3 +79,7 @@ export function canManageEditorial(role: AppRole | null, roleMetier: RoleAssignm
   return role === "admin" || hasBusinessRole(roleMetier, "directeur_information") ||
     hasBusinessRole(roleMetier, "redacteur_en_chef") || hasBusinessRole(roleMetier, "chef_edition");
 }
+
+export function canManageDigital(role:AppRole|null,jobs:RoleAssignments){return role!=="en_attente"&&(canManageEditorial(role,jobs)||hasBusinessRole(jobs,"chef_service_web"));}
+export function canWriteWeb(role:AppRole|null,jobs:RoleAssignments){return role!=="en_attente"&&(canManageDigital(role,jobs)||hasBusinessRole(jobs,"redacteur_web"));}
+export function canIndexArchives(role:AppRole|null,jobs:RoleAssignments){return role!=="en_attente"&&(canManageEditorial(role,jobs)||hasBusinessRole(jobs,"documentaliste"));}

@@ -10,7 +10,11 @@ const Governance=dynamic(()=>import("./editorial-governance").then(m=>m.Editoria
 const Conductors=dynamic(()=>import("./conductor-library").then(m=>m.ConductorLibrary),{loading});
 const Presenter=dynamic(()=>import("./presenter-studio").then(m=>m.PresenterStudio),{loading});
 const Live=dynamic(()=>import("./live-control-room").then(m=>m.LiveControlRoom),{loading});
+const WebPlanning=dynamic(()=>import("./web-planning").then(m=>m.WebPlanning),{loading});
+const CMS=dynamic(()=>import("./cms-workspace").then(m=>m.CmsWorkspace),{loading});
 const Digital=dynamic(()=>import("./digital-workspace").then(m=>m.DigitalWorkspace),{loading});
+const Attendance=dynamic(()=>import("./dashboard-home").then(m=>m.Attendance),{loading});
+const Technical=dynamic(()=>import("./technical-workstation").then(m=>m.TechnicalWorkstation),{loading});
 const Archive=dynamic(()=>import("./editorial-archive-workspace").then(m=>m.EditorialArchiveWorkspace),{loading});
 const Scanner=dynamic(()=>import("./guest-scanner").then(m=>m.GuestScanner),{loading});
 
@@ -24,7 +28,12 @@ export function RolePrimaryModule({role,tools,onRefresh}:{role:RoleKey;tools:Nav
   case "chef_edition":return has("/production/conducteurs")?<ProductionModuleGate module="writing"><Conductors/></ProductionModuleGate>:null;
   case "presentateur":return has("/production/presentateur")?<ProductionModuleGate module="presenter"><Presenter/></ProductionModuleGate>:null;
   case "realisateur":return has("/production/regie")?<ProductionModuleGate module="presenter"><Live/></ProductionModuleGate>:null;
+  case "chef_service_web":return has("/numerique/planning")?<ProductionModuleGate module="digital"><WebPlanning/></ProductionModuleGate>:null;
   case "community_manager":return has("/numerique")?<ProductionModuleGate module="digital"><Digital/></ProductionModuleGate>:null;
+  case "redacteur_web":return has("/cms")?<ProductionModuleGate module="cms"><CMS/></ProductionModuleGate>:null;
+  case "responsable_production":return has("/production/supervision")?<ProductionModuleGate module="overview"><Supervision title="Supervision de production"/></ProductionModuleGate>:null;
+  case "responsable_rh":return has("/dashboard/rh")?<Attendance hr/>:null;
+  case "pole_innovation_tech":return <Technical/>;
   case "documentaliste":return has("/archives")?<ProductionModuleGate module="archives"><Archive/></ProductionModuleGate>:null;
   case "secretariat":return has("/production/scanner/accueil")?<ProductionModuleGate station="accueil"><Scanner station="accueil" onScanned={onRefresh}/></ProductionModuleGate>:null;
   case "maquilleuse":return has("/production/scanner/maquillage")?<ProductionModuleGate station="maquillage"><Scanner station="maquillage" onScanned={onRefresh}/></ProductionModuleGate>:null;

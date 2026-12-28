@@ -21,18 +21,18 @@ export function normalizeDeniedModules(v:unknown):ProductionModule[]{return Arra
 export type GuestStation = "accueil" | "maquillage" | "plateau";
 
 const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
-  newsroom: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "presentateur", "community_manager"],
-  overview: ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
-  editorial: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"],
-  digital: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "community_manager"],
-  archives: ["directeur_information", "redacteur_en_chef", "journaliste", "community_manager", "documentaliste"],
-  cms: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"],
-  reports: ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
+  newsroom: ["chef_service_web", "redacteur_web", "directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "presentateur", "community_manager"],
+  overview: ["responsable_production", "directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
+  editorial: ["chef_service_web", "redacteur_web", "directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "community_manager"],
+  digital: ["chef_service_web", "redacteur_web", "directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "community_manager"],
+  archives: ["chef_service_web", "redacteur_web", "directeur_information", "redacteur_en_chef", "journaliste", "community_manager", "documentaliste"],
+  cms: ["chef_service_web", "redacteur_web", "directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"],
+  reports: ["responsable_production", "directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"],
   tasks: ROLE_KEYS,
   writing: ["directeur_information", "redacteur_en_chef", "chef_edition"],
-  timeline: ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "realisateur"],
+  timeline: ["responsable_production", "directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant", "realisateur"],
   presenter: ["directeur_information", "redacteur_en_chef", "chef_edition", "presentateur", "realisateur"],
-  guests: [
+  guests: ["responsable_production",
     "directeur_information",
     "redacteur_en_chef",
     "chef_edition",

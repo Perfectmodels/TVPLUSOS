@@ -11,7 +11,7 @@ import {PageHeader} from "@/components/page-header";
 import {presenceOf} from "@/lib/presence";
 import {useTeamStore} from "@/lib/store";
 
-function Attendance({hr}:{hr:boolean}){
+export function Attendance({hr}:{hr:boolean}){
  const members=useTeamStore(s=>s.members),points=useTeamStore(s=>s.pointages);
  const reload=useTeamStore(s=>s.load),pointer=useTeamStore(s=>s.pointer),error=useTeamStore(s=>s.error);
  const [filter,setFilter]=useState(hr?"missing":"absent");
@@ -67,7 +67,7 @@ export function DashboardHome({view="home"}:{view?:"home"|"rh"|"pointage"|"activ
  const account=useTeamStore(s=>s.appRole), roles=useTeamStore(s=>s.roleMetiers), primary=useTeamStore(s=>s.roleMetier),loaded=useTeamStore(s=>s.loaded);
  const router=useRouter();
  const destination=defaultDashboard(account,roles,primary);
- const redirect=loaded&&!!account&&account!=="en_attente"&&view==="home"&&destination!=="/dashboard";
+ const redirect=loaded&&!!account&&account!=="en_attente"&&view==="home"&&account!=="admin"&&destination!=="/dashboard";
  useEffect(()=>{if(redirect)router.replace(destination)},[redirect,destination,router]);
  if(!loaded||redirect)return <p role="status" className="p-6">Ouverture de votre espace de travail…</p>;
  if(!account||account==="en_attente")return <AccessDenied/>;

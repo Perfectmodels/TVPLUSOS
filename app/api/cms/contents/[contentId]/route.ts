@@ -9,7 +9,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function canManageCms(role: string | null, roleMetiers: string[]) {
-  return role === "admin" || roleMetiers.some((r) => ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"].includes(r));
+  return role === "admin" || roleMetiers.some((r) => ["directeur_information", "redacteur_en_chef", "chef_edition","chef_service_web"].includes(r));
 }
 
 export async function GET(request: Request, { params }: { params: { contentId: string } }) {
@@ -26,6 +26,7 @@ export async function GET(request: Request, { params }: { params: { contentId: s
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data || data.archived_at) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
 
+  if(!canManageCms(authorization.appRole,authorization.roleMetiers)&&data.author_id!==authorization.userId)return NextResponse.json({error:"Contenu réservé à son auteur ou au responsable éditorial."},{status:403});
   const [versions, tags, category, media] = await Promise.all([
     authorization.client.from("cms_content_versions").select("id, version, title, status, change_note, changed_by, created_at").eq("content_id", params.contentId).order("version", { ascending: false }),
     authorization.client.from("cms_content_tags").select("tag_id").eq("content_id", params.contentId),
@@ -65,6 +66,7 @@ export async function PATCH(request: Request, { params }: { params: { contentId:
   const isAuthor = current.author_id === authorization.userId;
   const isEditor = canManageCms(authorization.appRole, authorization.roleMetiers);
   if (!isAuthor && !isEditor) return NextResponse.json({ error: "Vous ne pouvez pas modifier ce contenu." }, { status: 403 });
+  if(!isEditor&&(!["brouillon","en_redaction","refusee"].includes(current.status)||body.status!==undefined&&!["brouillon","en_redaction","a_valider"].includes(String(body.status))||body.isFeatured!==undefined||body.scheduledAt!==undefined))return NextResponse.json({error:"La validation, la programmation et la publication sont réservées au responsable éditorial."},{status:403});
 
   const changes: Record<string, unknown> = { editor_id: authorization.userId };
   if (body.title !== undefined) {
@@ -175,9 +177,8 @@ export async function DELETE(request: Request, { params }: { params: { contentId
   if (lookupError) return NextResponse.json({ error: lookupError.message }, { status: 500 });
   if (!content) return NextResponse.json({ error: "Contenu introuvable." }, { status: 404 });
 
-  const isAuthor = content.author_id === authorization.userId;
   const isEditor = canManageCms(authorization.appRole, authorization.roleMetiers);
-  if (!isAuthor && !isEditor) return NextResponse.json({ error: "Vous ne pouvez pas archiver ce contenu." }, { status: 403 });
+  if (!isEditor) return NextResponse.json({ error: "L’archivage est réservé au responsable éditorial." }, { status: 403 });
 
   const { error } = await authorization.client
     .from("cms_contents")

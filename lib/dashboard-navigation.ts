@@ -12,16 +12,17 @@ export function dashboardOptions(appRole:AppRole|null, roles:readonly RoleKey[])
   if(!appRole || appRole==="en_attente") return [];
   return [
     ...(appRole==="admin"?[{href:"/dashboard",label:"Administration générale"}]:[]),
-    ...(appRole==="admin"||appRole==="rh"?[{href:"/dashboard/rh",label:"Ressources humaines"}]:[]),
-    ...(["admin","rh","pointeur"].includes(appRole)?[{href:"/dashboard/pointage",label:"Pointage du personnel"}]:[]),
+    ...(appRole==="admin"||appRole==="rh"||roles.includes("responsable_rh")?[{href:"/dashboard/rh",label:"Ressources humaines"}]:[]),
+    ...(["admin","rh","pointeur"].includes(appRole)?[{href:"/dashboard/pointage",label:"Pointage"}]:[]),
     ...ROLES.filter(r=>canOpenRole(appRole,roles,r.key)).map(r=>({href:"/roles/"+r.key,label:r.key==="president_directeur_general"?"Direction générale":r.label})),
     {href:"/dashboard/activite",label:"Activité éditoriale"},
   ];
 }
 export function defaultDashboard(appRole:AppRole|null, roles:readonly RoleKey[], primary:RoleKey|null):string {
-  if(appRole==="admin")return "/dashboard";
-  if(appRole==="rh")return "/dashboard/rh";
+  if(appRole==="en_attente"||!appRole)return "/login";
   if(primary&&canOpenRole(appRole,roles,primary))return "/roles/"+primary;
+  if(appRole==="admin")return "/dashboard";
+  if(appRole==="rh" && !primary)return "/dashboard/rh";
   if(roles[0]&&canOpenRole(appRole,roles,roles[0]))return "/roles/"+roles[0];
   return "/dashboard/pointage";
 }
@@ -36,13 +37,15 @@ const STATION_LABELS:Record<GuestStation,string>={accueil:"Scanner des arrivées
 export function roleDashboardTools(appRole:AppRole|null, roles:readonly RoleKey[], role:RoleKey, denied:readonly ProductionModule[]=[]):NavigationItem[] {
   if(!canOpenRole(appRole,roles,role))return [];
   // Compute the role baseline even for admins, so the preview has the same menu as a colleague.
-  const baseline=getNavigationSections("pointeur",[role],denied).flatMap(s=>s.items);
+  const baseline=getNavigationSections(role==="responsable_rh"&&(appRole==="admin"||appRole==="rh")?"rh":"pointeur",[role],denied).flatMap(s=>s.items);
   const byHref=new Map(baseline.map(i=>[i.href,i]));
+  if(role==="responsable_rh"&&(appRole==="admin"||appRole==="rh"))byHref.set("/dashboard/rh",{href:"/dashboard/rh",label:"Dossiers et présences RH",personnel:true});
   for(const station of STATIONS)if(canAccessGuestStation("pointeur",[role],station,denied)){
     const href="/production/scanner/"+station;
     byHref.set(href,{href,label:STATION_LABELS[station],station});
   }
-  return ROLE_DESKS[role].slice(2).flatMap(href=>{const item=byHref.get(href);return item?[item]:[]});
+  byHref.set("/roles/"+role+"#role-work-list",{href:"/roles/"+role+"#role-work-list",label:"Mes tâches métier",module:"tasks"});
+  return ROLE_DESKS[role].slice(2).flatMap(href=>{const item=byHref.get(href);return item&&(!item.module||!denied.includes(item.module))?[item]:[]});
 }
 
 export function roleDashboardSections(appRole:AppRole|null, roles:readonly RoleKey[], role:RoleKey, denied:readonly ProductionModule[]=[]):NavigationSection[]{
@@ -51,6 +54,7 @@ export function roleDashboardSections(appRole:AppRole|null, roles:readonly RoleK
   return [
     {key:"overview",label:ROLE_BY_KEY[role].label,items:[{href:"/roles/"+role,label:"Tableau de bord"}]},
     ...(tools.length?[{key:"role-tools",label:"Outils de mon poste",items:tools}]:[]),
+    {key:"common",label:"Mon compte",items:[{href:"/compte",label:"Mon profil"},{href:"/dashboard/pointage",label:"Pointage"}]},
   ];
 }
 

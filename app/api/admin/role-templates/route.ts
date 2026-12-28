@@ -18,7 +18,7 @@ async function handlePOST(request:Request){
  const a=await authorizeAdmin(request);if("response" in a)return a.response;
  const b=await request.json().catch(()=>null);if(!b||typeof b!=="object")return fail("Demande invalide.");
  if(b.action==="save"){
-  if(!(b.id===null||typeof b.id==="string"&&uuid.test(b.id))||!(b.revision===null||typeof b.revision==="string"&&uuid.test(b.revision))||!textValid(b.name,2,80)||!textValid(b.description,0,500)||!Array.isArray(b.roles)||!b.roles.length||b.roles.length>15||!b.roles.every(isRoleKey)||!Array.isArray(b.denied)||b.denied.length>12||!b.denied.every(isProductionModule)||typeof b.archived!=="boolean")return fail("Modèle invalide.");
+  if(!(b.id===null||typeof b.id==="string"&&uuid.test(b.id))||!(b.revision===null||typeof b.revision==="string"&&uuid.test(b.revision))||!textValid(b.name,2,80)||!textValid(b.description,0,500)||!Array.isArray(b.roles)||!b.roles.length||b.roles.length>20||!b.roles.every(isRoleKey)||!Array.isArray(b.denied)||b.denied.length>12||!b.denied.every(isProductionModule)||typeof b.archived!=="boolean")return fail("Modèle invalide.");
   const r=await a.client.rpc("save_custom_role_template",{p_id:b.id,p_revision:b.revision,p_name:b.name,p_description:b.description,p_roles:[...new Set(b.roles)],p_denied:[...new Set(b.denied)],p_archived:b.archived,p_actor:a.userId});
   if(r.error)return fail(r.error.code==="23505"?"Ce nom existe déjà.":r.error.code==="23514"?r.error.message:"Enregistrement impossible.",409);
   return NextResponse.json({ok:true},{headers});
