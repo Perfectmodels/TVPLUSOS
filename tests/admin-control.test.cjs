@@ -7,7 +7,7 @@ const root = path.join(__dirname, "..");
 function load(file, mocks = {}, env = {}) {
   const module = { exports: {} };
   const code = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
-  new Function("require", "module", "exports", "process", code)((name) => name in mocks ? mocks[name] : name.startsWith("@/") ? load(name.slice(2) + ".ts", mocks, env) : require(name), module, module.exports, { env });
+  new Function("require", "module", "exports", "process", code)((name) => name==="server-only"?{}:name in mocks ? mocks[name] : name.startsWith("@/") ? load(name.slice(2) + ".ts", mocks, env) : name.startsWith("./") ? load(path.join(path.dirname(file),name)+".ts",mocks,env) : require(name), module, module.exports, { env });
   return module.exports;
 }
 function fixture({ refused = false, failedTable, env, tableRows = {} } = {}) {

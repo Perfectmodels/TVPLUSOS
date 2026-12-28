@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import { authenticatedRequest } from "@/lib/api-client";
-import { seedMembers } from "./seed";
 import { supabase } from "./supabase";
 import {PRODUCTION_MODULES,normalizeDeniedModules,type ProductionModule} from "./production";
 import { withTimeout } from "./async-timeout";
@@ -84,7 +83,7 @@ let pendingLoad: Promise<void> | null = null;
 let loadGeneration = 0;
 
 export const useTeamStore = create<TeamState>((set) => ({
-  members: supabase ? [] : seedMembers,
+  members: [],
   pointages: {},
   loaded: !supabase,
   error: null,

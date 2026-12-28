@@ -4,7 +4,7 @@ import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
-import { canManageEditorial } from "@/lib/editorial";
+import { canIndexArchives } from "@/lib/editorial";
 
 type EventOption = { id: string; title: string; country: string; priority: string; status: string };
 type SubjectOption={id:string;title:string;show_name:string};
@@ -42,7 +42,7 @@ function formatDate(value: string | null) {
 
 export function EditorialArchiveWorkspace() {
   const {appRole,roles:roleMetiers}=useDashboardViewPermissions();
-  const canManage = canManageEditorial(appRole, roleMetiers);
+  const canManage = canIndexArchives(appRole, roleMetiers);
   const [archives, setArchives] = useState<Archive[]>([]);
   const [events, setEvents] = useState<EventOption[]>([]);
   const [subjects,setSubjects]=useState<SubjectOption[]>([]),[publications,setPublications]=useState<PublicationOption[]>([]);

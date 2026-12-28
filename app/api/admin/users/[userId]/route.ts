@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
+import { ROLE_KEYS, isAppRole, isRoleKey, normalizeRoleMetiers, type AppRole, type RoleKey } from "@/lib/types";
 import { authorizeAdmin } from "@/lib/admin-api";
+import {accessFields} from "@/lib/account-role-policy";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -47,7 +48,7 @@ export async function PATCH(
   if (body.roleMetiers !== undefined || body.roleMetier !== undefined) {
     const roleMetiers = body.roleMetiers === undefined
       ? body.roleMetier === null ? [] : isRoleKey(body.roleMetier) ? [body.roleMetier] : null
-      : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= 16 && body.roleMetiers.every(isRoleKey)
+      : Array.isArray(body.roleMetiers) && body.roleMetiers.length <= ROLE_KEYS.length && body.roleMetiers.every(isRoleKey)
         ? Array.from(new Set(body.roleMetiers as RoleKey[]))
         : null;
     if (roleMetiers === null) {
@@ -56,62 +57,28 @@ export async function PATCH(
     updates.role_metiers = roleMetiers;
     updates.role_metier = roleMetiers[0] ?? null;
   }
-  if (!Object.keys(updates).length) {
-    return NextResponse.json({ error: "Aucune modification à enregistrer." }, { status: 400 });
-  }
-
-  if (updates.role !== undefined || updates.role_metiers !== undefined) {
-    const { data: target, error: targetError } = await authorization.client
-      .from("profiles")
-      .select("role, role_metier, role_metiers")
-      .eq("id", params.userId)
-      .maybeSingle();
-    if (targetError) {
-      return NextResponse.json({ error: targetError.message }, { status: 500 });
-    }
-    if (!target) {
-      return NextResponse.json({ error: "Ce compte est introuvable." }, { status: 404 });
-    }
-    const nextRole = updates.role ?? target.role;
-    const nextRoleMetiers = updates.role_metiers ?? normalizeRoleMetiers(target.role_metiers, target.role_metier);
-    if (nextRole !== "admin" && nextRole !== "en_attente" && !nextRoleMetiers.length) {
-      return NextResponse.json(
-        { error: "Attribuez au moins une fonction métier à chaque compte actif non administrateur." },
-        { status: 400 },
-      );
-    }
-    if (
-      params.userId === authorization.userId &&
-      ((updates.role !== undefined && target.role !== updates.role) ||
-        (updates.role_metiers !== undefined &&
-          JSON.stringify(normalizeRoleMetiers(target.role_metiers, target.role_metier)) !== JSON.stringify(updates.role_metiers)))
-    ) {
-      return NextResponse.json(
-        { error: "Vous ne pouvez pas modifier vos propres autorisations." },
-        { status: 400 },
-      );
-    }
-    if (
-      target.role === "admin" &&
-      updates.role !== undefined &&
-      updates.role !== "admin"
-    ) {
-      const { count, error } = await countAdministrators(authorization.client);
-      if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-      if ((count ?? 0) <= 1) {
-        return NextResponse.json(
-          { error: "Impossible de retirer le rôle du dernier administrateur." },
-          { status: 409 },
-        );
-      }
-    }
-  }
-
-  const current=await authorization.client.from("profiles").select("nom,role,role_metier,role_metiers").eq("id",params.userId).single();
+  const current=await authorization.client.from("profiles").select("nom,role,role_metier,role_metiers").eq("id",params.userId).maybeSingle();
+  if(current.error)return NextResponse.json({error:"Profil indisponible."},{status:503});
   if(!current.data)return NextResponse.json({error:"Profil introuvable."},{status:404});
+  const target=current.data;
+  const jobList=normalizeRoleMetiers(target.role_metiers,target.role_metier);
+  const roles=updates.role_metiers??jobList;
+  const controls=await authorization.client.from("tv_account_controls").select("technical_admin").eq("account_id",params.userId).maybeSingle();
+  if(controls.error)return NextResponse.json({error:"État du compte indisponible."},{status:503});
+  const fallback={enabled:target.role!=="en_attente",technicalAdmin:target.role==="admin"||(target.role==="en_attente"&&controls.data?.technical_admin===true)};
+  const access=accessFields(body,roles,fallback);
+  if(!access)return NextResponse.json({error:"État ou privilèges invalides."},{status:400});
+  if(!access.technicalAdmin&&!roles.length)return NextResponse.json({error:"Attribuez une fonction métier."},{status:400});
+  const changesAccess=access.enabled!==fallback.enabled||access.technicalAdmin!==fallback.technicalAdmin||JSON.stringify(roles)!==JSON.stringify(jobList);
+  if(params.userId===authorization.userId&&changesAccess)return NextResponse.json({error:"Vous ne pouvez pas modifier vos propres autorisations."},{status:400});
+  if(target.role==="admin"&&access.role!=="admin"){
+    const {count,error}=await countAdministrators(authorization.client);
+    if(error)return NextResponse.json({error:"Vérification des administrateurs impossible."},{status:503});
+    if((count??0)<=1)return NextResponse.json({error:"Impossible de retirer le dernier administrateur actif."},{status:409});
+  }
   const result=params.userId===authorization.userId
-    ?await authorization.client.from("profiles").update({nom:updates.nom??current.data.nom,modified_by:authorization.userId}).eq("id",params.userId)
-    :await authorization.client.rpc("tv_sync_account",{uid:params.userId,actor:authorization.userId,mail:null,full_name:updates.nom??current.data.nom,level_key:updates.role??current.data.role,jobs:updates.role_metiers??normalizeRoleMetiers(current.data.role_metiers,current.data.role_metier),must_change:null});
+    ?await authorization.client.from("profiles").update({nom:updates.nom??target.nom,modified_by:authorization.userId}).eq("id",params.userId)
+    :await authorization.client.rpc("tv_sync_account_v2",{uid:params.userId,actor:authorization.userId,mail:null,full_name:updates.nom??target.nom,enabled:access.enabled,technical_admin:access.technicalAdmin,jobs:roles,must_change:null});
   if(result.error)return NextResponse.json({error:"Synchronisation du profil impossible."},{status:409});
   const {data,error}=await authorization.client.from("profiles")
     .select("id, nom, role, role_metier, role_metiers, created_at")
@@ -120,7 +87,7 @@ export async function PATCH(
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
   if (!data) return NextResponse.json({ error: "Ce compte est introuvable." }, { status: 404 });
 
-  return NextResponse.json({ account: { ...data, roleMetier: data.role_metier, roleMetiers: normalizeRoleMetiers(data.role_metiers, data.role_metier) } });
+  return NextResponse.json({ account: { ...data, enabled:access.enabled,technicalAdmin:access.technicalAdmin,roleMetier: data.role_metier, roleMetiers: normalizeRoleMetiers(data.role_metiers, data.role_metier) } });
 }
 
 export async function DELETE(

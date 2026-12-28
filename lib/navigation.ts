@@ -61,7 +61,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     ] },
   ];
   return sections.map((section) => ({ ...section, items: section.items.filter((item) =>
-    item.webPlanning && appRole !== "admin" && !(item.webPlanning === "edit" ? roles.includes("community_manager") : roles.some(r=>r==="directeur_information"||r==="president_directeur_general")) ? false : item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
+    item.webPlanning && appRole !== "admin" && !(item.webPlanning === "edit" ? roles.some(r=>r==="community_manager"||r==="chef_service_web"||r==="redacteur_web") : roles.some(r=>r==="directeur_information"||r==="president_directeur_general")) ? false : item.adminOnly ? appRole === "admin" : item.personnel ? appRole === "admin" || appRole === "rh" || roles.includes("responsable_rh") : item.module ? canAccessProductionModule(appRole, roles, item.module,denied) :
       item.station ? canAccessGuestStation(appRole, roles, item.station,denied) : item.team ? ["admin", "rh", "pointeur"].includes(appRole) || roles.length > 0 : true,
   ) })).filter((section) => section.items.length > 0);
 }

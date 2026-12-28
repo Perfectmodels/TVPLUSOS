@@ -10,6 +10,7 @@ function load(file, overrides = {}, env = process.env) {
   const source = ts.transpileModule(fs.readFileSync(path.join(root, file), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true } }).outputText;
   new Function("require", "module", "exports", "process", source)((name) => {
     if (name in overrides) return overrides[name];
+    if(name.endsWith(".css"))return {};
     if (name.startsWith("@/")) return load(name.slice(2) + ".ts", overrides, env);
     if (name.startsWith("./")) return load(path.join(path.dirname(file), name) + ".ts", overrides, env);
     return require(name);
@@ -18,13 +19,13 @@ function load(file, overrides = {}, env = process.env) {
 }
 
 function authorization(role, roles = [], denied = []) {
-  const client = { auth: { getUser: async () => ({ data: { user: { id: "test-user" } }, error: null }) },
+  const client = { rpc:async()=>({data:{allowed:true,change:false,presented:[]},error:null}),auth: { getUser: async () => ({ data: { user: { id: "test-user" } }, error: null }) },
     from: (table) => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: table==="account_module_restrictions"?{denied_modules:denied}:{ role, role_metiers: roles }, error: null }) }) };
   return load("lib/admin-api.ts", { "@supabase/supabase-js": { createClient: () => client } }, {
     NEXT_PUBLIC_SUPABASE_URL: "https://example.supabase.co", NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "test-key", SUPABASE_SERVICE_ROLE_KEY: "test-server-key",
   });
 }
-const request = () => new Request("https://example.test/api", { headers: { authorization: "Bearer test-token" } });
+const request = () => new Request("https://example.test/api", { headers: { authorization: "Bearer e30."+Buffer.from(JSON.stringify({session_id:"00000000-0000-4000-8000-000000000000"})).toString("base64url")+".test" } });
 
 test("Un administrateur sans fonction métier accède aux API CRUD des espaces", async () => {
   const result = await authorization("admin").authorizeWorkspace(request(), "journaliste");
@@ -33,7 +34,7 @@ test("Un administrateur sans fonction métier accède aux API CRUD des espaces",
 test("Un profil sans fonction correspondante et un compte en attente restent refusés", async () => {
   for (const [role, roles] of [["rh", ["presentateur"]], ["en_attente", ["journaliste"]]]) {
     const result = await authorization(role, roles).authorizeWorkspace(request(), "journaliste");
-    assert.equal(result.response.status, 403);
+    assert.equal(result.response.status, role==="en_attente"?401:403);
   }
 });
 test("Un collaborateur affecté à la fonction conserve son accès", async () => {
@@ -107,13 +108,14 @@ test("Le menu expose des pages réelles, y compris le suivi et le répertoire", 
     "@/components/animated-tv-eye": { AnimatedTvEye: () => null },
   });
   const html = renderToStaticMarkup(React.createElement(Sidebar));
-  assert.ok(html.includes('href="/redaction/suivi"')); assert.ok(html.includes('href="/redaction/repertoire"')); assert.ok(html.includes('href="/rapports"'));
+  const {getNavigationSections}=load("lib/navigation.ts");const links=getNavigationSections("admin",[]).flatMap(x=>x.items.map(i=>i.href));
+  assert.ok(links.includes("/redaction/suivi"));assert.ok(links.includes("/redaction/repertoire"));assert.ok(links.includes("/rapports"));
   for (const [, href] of html.matchAll(/href="([^"#]+)"/g)) {
     const cleanPath = href.split("?")[0];
     const route = cleanPath.startsWith("/production/scanner/") ? "/production/scanner/[station]" : cleanPath.startsWith("/administration/") ? "/administration/[section]" : cleanPath;
     assert.ok(fs.existsSync(path.join(root, "app", route, "page.tsx")), `Page absente : ${href}`);
   }
-  assert.ok(html.indexOf('aria-controls="main-navigation"') < html.indexOf('alt="TV+ Afrique"'));
+  assert.ok(html.includes("TV+ AOS"));
 });
 
 test("Les widgets partagent le canal temps réel jusqu'au dernier démontage", async () => {
@@ -143,7 +145,7 @@ test("Les restrictions ne donnent jamais de nouveaux droits et s'appliquent aux 
 });
 
 
-test("Les 15 rôles disposent d’une route de tableau de bord distincte", () => {
+test("Les 20 rôles disposent d’une route de tableau de bord distincte", () => {
  const {ROLE_KEYS}=load("lib/types.ts");
  const {dashboardOptions,roleFromPath,defaultDashboard}=load("lib/dashboard-navigation.ts");
  const options=dashboardOptions("admin",[]);
@@ -165,8 +167,8 @@ test("La consultation admin d’un rôle reprend exactement les outils de ce rô
  for(const role of ROLE_KEYS){
   const admin=roleDashboardTools("admin",[],role);
   assert.ok(admin.length>0,role);
-  assert.deepEqual(admin,roleDashboardTools("pointeur",[role],role));
-  assert.equal(admin.some(t=>t.adminOnly||t.personnel),false);
+  assert.deepEqual(admin,roleDashboardTools(role==="responsable_rh"?"rh":"pointeur",[role],role));
+  assert.equal(admin.some(t=>t.adminOnly||t.personnel&&role!=="responsable_rh"),false);
   assert.equal(roleDashboardSections("admin",[],role)[0].items[0].href,"/roles/"+role);
  }
  assert.equal(canOpenRole("pointeur",["presentateur"],"president_directeur_general"),false);

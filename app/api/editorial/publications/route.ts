@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeProduction } from "@/lib/admin-api";
-import { canManageEditorial } from "@/lib/editorial";
+import { canManageDigital } from "@/lib/editorial";
 import { DIGITAL_PLATFORMS, isDigitalValue, PUBLICATION_STATUSES } from "@/lib/digital";
 import { hasBusinessRole } from "@/lib/types";
 import { notifyUsers } from "@/lib/notifications";
@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     .is("archived_at", null)
     .order("scheduled_at", { ascending: true, nullsFirst: false })
     .limit(200);
-  if (!canManageEditorial(authorization.appRole, authorization.roleMetiers) && hasBusinessRole(authorization.roleMetiers, "community_manager")) {
+  if (!canManageDigital(authorization.appRole, authorization.roleMetiers)) {
     query = query.eq("created_by", authorization.userId);
   }
   const { data, error } = await query;
@@ -45,7 +45,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const authorization = await authorizeProduction(request, "digital");
   if ("response" in authorization) return authorization.response;
-  const mayDraft = canManageEditorial(authorization.appRole, authorization.roleMetiers) || hasBusinessRole(authorization.roleMetiers, "community_manager");
+  const mayDraft = canManageDigital(authorization.appRole, authorization.roleMetiers) || hasBusinessRole(authorization.roleMetiers, "community_manager");
   if (!mayDraft) return NextResponse.json({ error: "La préparation des publications est réservée à l’équipe éditoriale et numérique." }, { status: 403 });
 
   let body: unknown;
@@ -121,12 +121,12 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Les modifications de la publication sont invalides." }, { status: 400 });
   }
 
-  const manager = canManageEditorial(authorization.appRole, authorization.roleMetiers);
+  const manager = canManageDigital(authorization.appRole, authorization.roleMetiers);
   const ownedPublisher = hasBusinessRole(authorization.roleMetiers, "community_manager");
   if (!manager && !ownedPublisher) return NextResponse.json({ error: "Vous ne pouvez pas modifier cette publication." }, { status: 403 });
   const allowed = manager
     ? new Set(["title", "body", "scheduledAt", "status", "publishedUrl", "reviewNote"])
-    : new Set(["title", "body", "scheduledAt", "status"]);
+    : new Set(["title", "body", "scheduledAt", "status","publishedUrl"]);
   if (Object.keys(body).some((key) => key !== "publicationId" && !allowed.has(key))) {
     return NextResponse.json({ error: "Vous ne pouvez pas modifier ces champs." }, { status: 403 });
   }
@@ -143,6 +143,10 @@ export async function PATCH(request: Request) {
     return NextResponse.json({ error: "Vous ne pouvez modifier que vos propres brouillons." }, { status: 403 });
   }
 
+  const recording=!manager&&ownedPublisher&&["validee","programmee","publiee"].includes(current.status);
+  if(!manager&&recording&&["title","body","scheduledAt"].some(k=>body[k]!==undefined))return NextResponse.json({error:"Le texte validé ne peut pas être modifié."},{status:403});
+  if(!manager&&body.publishedUrl!==undefined&&!recording)return NextResponse.json({error:"Le contenu doit d’abord être validé."},{status:403});
+  if(!manager&&body.status==="publiee"&&(!recording||typeof body.publishedUrl!=="string"||!body.publishedUrl.trim()))return NextResponse.json({error:"Renseignez le lien de la publication validée."},{status:400});
   const changes: Record<string, unknown> = { updated_by: authorization.userId };
   if (body.title !== undefined) {
     if (typeof body.title !== "string" || !body.title.trim() || body.title.trim().length > 200) {
@@ -160,7 +164,7 @@ export async function PATCH(request: Request) {
   }
   if (body.status !== undefined) {
     if (!isDigitalValue(PUBLICATION_STATUSES, body.status)) return NextResponse.json({ error: "Le statut de publication est invalide." }, { status: 400 });
-    if (!manager && !CAN_DRAFT.includes(body.status as typeof CAN_DRAFT[number])) {
+    if (!manager && !(recording&&body.status==="publiee") && !CAN_DRAFT.includes(body.status as typeof CAN_DRAFT[number])) {
       return NextResponse.json({ error: "La validation et la publication sont réservées à un responsable éditorial." }, { status: 403 });
     }
     const transitions: Record<string, readonly string[]> = {
@@ -207,6 +211,7 @@ export async function PATCH(request: Request) {
     .from("editorial_publications")
     .update(changes)
     .eq("id", body.publicationId)
+    .eq("status",current.status)
     .is("archived_at", null)
     .select("id, event_id, subject_id, platform, title, body, status, scheduled_at, validated_by, validated_at, published_at, published_url, review_note, created_by, created_at, updated_at")
     .maybeSingle();
@@ -217,7 +222,7 @@ export async function PATCH(request: Request) {
       .from("profiles")
       .select("id")
       .neq("role", "en_attente")
-      .overlaps("role_metiers", ["directeur_information", "redacteur_en_chef", "chef_edition"]);
+      .overlaps("role_metiers", ["directeur_information", "redacteur_en_chef", "chef_edition","chef_service_web"]);
     if (!editorsError) {
       await notifyUsers(
         authorization.client,

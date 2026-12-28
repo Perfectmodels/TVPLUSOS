@@ -27,7 +27,7 @@ export const DIFFUSIONS={a_faire:"À diffuser",publie:"Publié / diffusé",non_d
 export type Receipt=keyof typeof RECEIPTS;
 export type Diffusion=keyof typeof DIFFUSIONS;
 export type ChannelState={status:Diffusion;url:string;note:string;publishedAt?:string};
-export type Entry={content:string;owner:string;receipt:Receipt;note:string;channels:Partial<Record<Channel,ChannelState>>};
+export type Entry={content:string;owner:string;ownerId?:string;receipt:Receipt;note:string;channels:Partial<Record<Channel,ChannelState>>};
 export type Entries=Record<string,Entry>;
 export type Plan={date:string;revision:number;entries:Entries;observations:string;updated_at:string|null;updated_by_name:string|null};
 export type Report={id:string;date:string;revision:number;entries:Entries;observations:string;submitted_at:string;submitted_by_name:string;slots:Slot[]};
@@ -80,9 +80,21 @@ export function validateEntries(value:unknown):Entries|null{
    if(val.publishedAt!==undefined&&(!str(val.publishedAt,40)||!Number.isFinite(Date.parse(val.publishedAt))))return null;
    channels[c as Channel]={status:val.status as Diffusion,url:val.url.trim(),note:val.note.trim(),...(val.status==="publie"&&typeof val.publishedAt==="string"?{publishedAt:val.publishedAt}:{})};
   }
-  out[key]={content:row.content.trim(),owner:row.owner.trim(),receipt:row.receipt as Receipt,note:row.note.trim(),channels};
+  if(row.ownerId!==undefined&&(typeof row.ownerId!=="string"||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.ownerId)))return null;
+  out[key]={content:row.content.trim(),owner:row.owner.trim(),...(typeof row.ownerId==="string"?{ownerId:row.ownerId}:{}),receipt:row.receipt as Receipt,note:row.note.trim(),channels};
  }return out;
 }
 export function reportIssues(entries:Entries){
  return WEB_SLOTS.filter(s=>{const e=entryFor(entries,s);return ((e.receipt==="non_recu"||e.receipt==="non_applicable")&&!e.note.trim())||channelsFor(s,e).some(c=>{const v=e.channels[c];return (v?.status==="non_diffuse"||v?.status==="non_applicable")&&!v.note.trim()&&!e.note.trim()})}).map(s=>s.id)
+}
+
+/** Collaborators may change execution fields only for tasks explicitly assigned to their account. */
+export function canEditWebEntry(slot:Slot,entries:Entries,userId:string,supervisor:boolean){return supervisor||entryFor(entries,slot).ownerId===userId;}
+export function validWebChanges(previous:Entries,next:Entries,userId:string,supervisor:boolean){
+ if(supervisor)return true;
+ return WEB_SLOTS.every(slot=>{const old=entryFor(previous,slot),updated=entryFor(next,slot);
+  const stable=(e:Entry)=>JSON.stringify([e.content,e.owner,e.ownerId??null,e.receipt,e.note,Object.entries(e.channels).sort(([a],[b])=>a.localeCompare(b)).map(([k,v])=>[k,v.status,v.url,v.note,v.publishedAt??null])]);
+  if(stable(old)===stable(updated))return true;
+  return old.ownerId===userId&&updated.ownerId===old.ownerId&&updated.owner===old.owner;
+ });
 }

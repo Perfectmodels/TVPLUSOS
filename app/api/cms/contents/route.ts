@@ -8,15 +8,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function canManageCms(role: string | null, roleMetiers: string[]) {
-  return role === "admin" || roleMetiers.some((r) => ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"].includes(r));
+function canWriteCms(role: string | null, roleMetiers: string[]) {
+  return role === "admin" || roleMetiers.some((r) => ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant","redacteur_web","chef_service_web"].includes(r));
 }
+
+function canReviewCms(role:string|null,roles:string[]){return role==="admin"||roles.some(r=>["directeur_information","redacteur_en_chef","chef_edition","chef_service_web"].includes(r));}
 
 export async function GET(request: Request) {
   const authorization = await authorizeProduction(request,"cms");
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
-  if (!canManageCms(authorization.appRole, authorization.roleMetiers)) {
+  if (!canWriteCms(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La consultation des contenus éditoriaux est réservée aux profils autorisés." }, { status: 403 });
   }
 
@@ -34,6 +36,7 @@ export async function GET(request: Request) {
     .order("updated_at", { ascending: false })
     .range((page - 1) * pageSize, page * pageSize - 1);
 
+  if(!canReviewCms(authorization.appRole,authorization.roleMetiers))query=query.eq("author_id",authorization.userId);
   if (status && isCmsValue(CMS_CONTENT_STATUSES, status)) query = query.eq("status", status);
   if (type && isCmsValue(CMS_CONTENT_TYPES, type)) query = query.eq("content_type", type);
   if (search) {
@@ -63,7 +66,7 @@ export async function POST(request: Request) {
   const authorization = await authorizeProduction(request,"cms");
   if ("response" in authorization) return authorization.response;
   if (authorization.appRole === "en_attente") return NextResponse.json({ error: "Compte en attente." }, { status: 403 });
-  if (!canManageCms(authorization.appRole, authorization.roleMetiers)) {
+  if (!canWriteCms(authorization.appRole, authorization.roleMetiers)) {
     return NextResponse.json({ error: "La création de contenu est réservée aux profils éditoriaux." }, { status: 403 });
   }
 
@@ -76,6 +79,7 @@ export async function POST(request: Request) {
   const title = typeof body.title === "string" ? body.title.trim() : "";
   const contentType = typeof body.contentType === "string" ? body.contentType : "";
   if (!title || title.length > 300) return NextResponse.json({ error: "Le titre est obligatoire (300 caractères maximum)." }, { status: 400 });
+  if(authorization.appRole!=="admin"&&authorization.roleMetiers.includes("redacteur_web")&&!authorization.roleMetiers.some(r=>["chef_service_web","directeur_information","redacteur_en_chef","chef_edition","journaliste","correspondant"].includes(r))&&contentType!=="article")return NextResponse.json({error:"Le rédacteur Web prépare des articles."},{status:403});
   if (!isCmsValue(CMS_CONTENT_TYPES, contentType)) return NextResponse.json({ error: "Le type de contenu est invalide." }, { status: 400 });
 
   const slug = typeof body.slug === "string" && body.slug.trim() ? body.slug.trim().slice(0, 200) : title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 200);
@@ -95,7 +99,7 @@ export async function POST(request: Request) {
       seo_title: typeof body.seoTitle === "string" ? body.seoTitle.trim().slice(0, 200) : "",
       seo_description: typeof body.seoDescription === "string" ? body.seoDescription.trim().slice(0, 300) : "",
       seo_keywords: Array.isArray(body.seoKeywords) ? body.seoKeywords.filter((k: unknown) => typeof k === "string").slice(0, 20) : [],
-      is_featured: body.isFeatured === true,
+      is_featured: canReviewCms(authorization.appRole,authorization.roleMetiers)&&body.isFeatured===true,
     })
     .select("id, content_type, title, slug, excerpt, status, author_id, category_id, featured_media_id, seo_title, seo_description, seo_keywords, scheduled_at, published_at, version, is_featured, reading_time_minutes, created_at, updated_at")
     .single();

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { authorizeWorkspace } from "@/lib/admin-api";
+import { authorizeWorkspaceItems,isPersonalTaskAccess } from "@/lib/admin-api";
 import { WORKSPACES } from "@/lib/workspaces";
 import { isRoleKey } from "@/lib/types";
 import { parseWorkspaceItemChanges } from "@/lib/workspace-validation";
@@ -15,7 +15,7 @@ async function getWorkspaceRole(roleKey: string, request: Request) {
       response: NextResponse.json({ error: "Cet espace métier n’existe pas." }, { status: 404 }),
     };
   }
-  const authorization = await authorizeWorkspace(request, roleKey);
+  const authorization = await authorizeWorkspaceItems(request, roleKey);
   if ("response" in authorization) return { response: authorization.response };
   return { authorization, roleKey };
 }
@@ -31,8 +31,8 @@ export async function GET(
   const offset =
     Number.isInteger(requestedOffset) && requestedOffset >= 0 ? requestedOffset : 0;
   const pageSize = 50;
-  const [itemsResult, assigneesResult] = await Promise.all([
-    access.authorization.client
+  const personal=isPersonalTaskAccess(access.authorization,access.roleKey);
+  let itemsQuery=access.authorization.client
       .from("workspace_items")
       .select(
         "id, role_key, type, title, description, status, due_at, details, assigned_to, created_at, updated_at",
@@ -40,13 +40,15 @@ export async function GET(
       .eq("role_key", access.roleKey)
       .is("archived_at", null)
       .order("created_at", { ascending: false })
-      .range(offset, offset + pageSize - 1),
-    access.authorization.client
+      .range(offset, offset + pageSize - 1);
+  if(personal)itemsQuery=itemsQuery.or("assigned_to.eq."+access.authorization.userId+",and(assigned_to.is.null,created_by.eq."+access.authorization.userId+")");
+  let assigneesQuery=access.authorization.client
       .from("profiles")
       .select("id, nom")
       .contains("role_metiers", [access.roleKey])
-      .order("nom"),
-  ]);
+      .neq("role","en_attente").order("nom");
+  if(personal)assigneesQuery=assigneesQuery.eq("id",access.authorization.userId);
+  const [itemsResult,assigneesResult]=await Promise.all([itemsQuery,assigneesQuery]);
 
   if (itemsResult.error) {
     return NextResponse.json({ error: itemsResult.error.message }, { status: 500 });
@@ -89,6 +91,10 @@ export async function POST(
     return NextResponse.json({ error: parsed.error }, { status: 400 });
   }
 
+  if(isPersonalTaskAccess(access.authorization,access.roleKey)){
+    if(parsed.changes.assigned_to&&parsed.changes.assigned_to!==access.authorization.userId)return NextResponse.json({error:"Vous pouvez créer uniquement vos propres tâches."},{status:403});
+    parsed.changes.assigned_to=access.authorization.userId;
+  }
   let assigneeName: string | null = null;
   if (parsed.changes.assigned_to) {
     const { data: assignee, error } = await access.authorization.client

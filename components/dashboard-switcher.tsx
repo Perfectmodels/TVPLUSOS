@@ -2,7 +2,8 @@
 import Link from "next/link";
 import {usePathname,useRouter} from "next/navigation";
 import {useTransition} from "react";
-import {dashboardOptions} from "@/lib/dashboard-navigation";
+import {dashboardOptions,roleFromPath} from "@/lib/dashboard-navigation";
+import {SERVICES,ROLE_CATALOG} from "@/lib/role-catalog";
 import type {RoleKey} from "@/lib/types";
 import {useTeamStore} from "@/lib/store";
 import styles from "./dashboard-switcher.module.css";
@@ -20,7 +21,7 @@ export function DashboardSwitcher({activeRole}:{activeRole:RoleKey|null}){
    <div className={styles.selection}><label htmlFor="dashboard-switcher">Changer de tableau de bord</label>
     <select id="dashboard-switcher" value={current} onChange={e=>{const href=e.target.value;if(options.some(o=>o.href===href))startTransition(()=>router.push(href))}}>
       <option value="" disabled>Choisir un espace de travail</option>
-      {options.map(o=><option key={o.href} value={o.href}>{o.label}</option>)}
+      {SERVICES.map(service=>{const list=options.filter(o=>{const role=roleFromPath(o.href);return role&&ROLE_CATALOG[role].service===service.key});return list.length?<optgroup key={service.key} label={service.label}>{list.map(o=><option key={o.href} value={o.href}>{o.label}</option>)}</optgroup>:null})}<optgroup label="Services communs et administration">{options.filter(o=>!roleFromPath(o.href)).map(o=><option key={o.href} value={o.href}>{o.label}</option>)}</optgroup>
     </select>
    </div>
    <div className={styles.status} aria-live="polite">{pending?"Ouverture de l’espace…":activeRole&&appRole==="admin"?"Vue métier · compte administrateur":active?.label??"Espaces de travail"}</div>

@@ -5,8 +5,8 @@ import {isRoleKey,type RoleKey} from "@/lib/types";
 import {responsibleMemberFor,ownsSubject} from "@/lib/staff-account";
 import {workDay} from "@/lib/newsroom";
 export const dynamic="force-dynamic";
-const modules:Record<RoleKey,ProductionModule>={directeur_information:"overview",president_directeur_general:"reports",redacteur_en_chef:"writing",chef_edition:"writing",journaliste:"timeline",correspondant:"timeline",monteur:"tasks",realisateur:"presenter",community_manager:"digital",presentateur:"presenter",maquilleuse:"guests",regie_son_image:"guests",secretariat:"guests",juriste:"tasks",documentaliste:"archives",pole_innovation_tech:"tasks"};
-const detailedRoles:RoleKey[]=["directeur_information","president_directeur_general","redacteur_en_chef","chef_edition","realisateur","presentateur","community_manager","regie_son_image","journaliste","correspondant"];
+const modules:Record<RoleKey,ProductionModule>={responsable_production:"overview",chef_service_web:"digital",redacteur_web:"cms",responsable_rh:"tasks",directeur_information:"overview",president_directeur_general:"reports",redacteur_en_chef:"writing",chef_edition:"writing",journaliste:"timeline",correspondant:"timeline",monteur:"tasks",realisateur:"presenter",community_manager:"digital",presentateur:"presenter",maquilleuse:"guests",regie_son_image:"guests",secretariat:"guests",juriste:"tasks",documentaliste:"archives",pole_innovation_tech:"tasks"};
+const detailedRoles:RoleKey[]=["responsable_production","chef_service_web","directeur_information","president_directeur_general","redacteur_en_chef","chef_edition","realisateur","presentateur","community_manager","regie_son_image","journaliste","correspondant"];
 const response=(data:object,status=200)=>NextResponse.json(data,{status,headers:{"Cache-Control":"private,no-store"}});
 export async function GET(request:Request){
  const requested=new URL(request.url).searchParams.get("role");

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/page-header";
 import { authenticatedRequest } from "@/lib/api-client";
-import { canManageEditorial } from "@/lib/editorial";
+import { canManageDigital } from "@/lib/editorial";
 import { CMS_BLOCK_TYPES, CMS_CONTENT_STATUSES, CMS_CONTENT_TYPES, CMS_TYPE_FIELDS, hasField, slugify, type CmsContentType } from "@/lib/cms";
 import { useTeamStore } from "@/lib/store";
 
@@ -80,7 +80,9 @@ export function _blockToText(block: CmsBlock): string {
 export function CmsWorkspace() {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
-  const canManage = canManageEditorial(appRole, roleMetiers);
+  const canManage = canManageDigital(appRole, roleMetiers);
+  const userId=useTeamStore(s=>s.userId);
+  const canEdit=(c:CmsContent)=>canManage||(c.author_id===userId&&["brouillon","en_redaction","refusee"].includes(c.status));
 
   const [contents, setContents] = useState<CmsContent[]>([]);
   const [categories, setCategories] = useState<CmsCategory[]>([]);
@@ -203,8 +205,7 @@ export function CmsWorkspace() {
         seoTitle,
         seoDescription,
         seoKeywords: seoKeywords.split(",").map((k) => k.trim()).filter(Boolean),
-        isFeatured,
-        scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null,
+        ...(canManage?{isFeatured,scheduledAt: scheduledAt ? new Date(scheduledAt).toISOString() : null}:{}),
         changeNote: changeNote || (editingId ? "Modification" : "Création"),
         interviewee: interviewee || null,
         location: location || null,
@@ -323,9 +324,9 @@ export function CmsWorkspace() {
                     <p className="mt-1 text-xs text-slate-400">/{content.slug} · v{content.version} · {_readingTime} mots · {content.author_name ?? "Auteur inconnu"}</p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    {canManage && <button type="button" onClick={() => void openEditor(content)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</button>}
+                    {canEdit(content) && <button type="button" onClick={() => void openEditor(content)} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-navy">Modifier</button>}
                     {canManage && content.status !== "archivee" && <button type="button" disabled={saving} onClick={() => void archiveContent(content)} className="rounded-lg px-3 py-2 text-xs font-semibold text-red-700 hover:bg-red-50">Archiver</button>}
-                    {canManage && content.status === "brouillon" && <button type="button" disabled={saving} onClick={() => void changeStatus(content, "a_valider")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Soumettre</button>}
+                    {canEdit(content) && content.status === "brouillon" && <button type="button" disabled={saving} onClick={() => void changeStatus(content, "a_valider")} className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">Soumettre</button>}
                     {canManage && content.status === "a_valider" && <button type="button" disabled={saving} onClick={() => void changeStatus(content, "validee")} className="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">Valider</button>}
                     {canManage && content.status === "validee" && <button type="button" disabled={saving} onClick={() => void changeStatus(content, "publiee")} className="rounded-lg bg-green-50 px-3 py-2 text-xs font-semibold text-green-800">Publier</button>}
                   </div>

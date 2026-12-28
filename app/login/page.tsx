@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
-import { isRoleKey, normalizeRoleMetiers } from "@/lib/types";
+import { defaultDashboard } from "@/lib/dashboard-navigation";
+import { isAppRole, isRoleKey, normalizeRoleMetiers } from "@/lib/types";
 
 const guides = [
   { key: "redaction", title: "Rédaction", heading: "Faire émerger les bons sujets", text: "Retrouvez les sujets, les affectations et les conférences de rédaction dans un espace commun." },
@@ -52,17 +53,8 @@ export default function LoginPage() {
         return;
       }
       const roleMetiers = normalizeRoleMetiers(profile.role_metiers, profile.role_metier);
-      const landingRole = roleMetiers[0];
-      router.replace(
-        profile.role === "admin" ||
-          roleMetiers.some((role) => ["directeur_information", "president_directeur_general", "redacteur_en_chef", "chef_edition"].includes(role))
-          ? "/dashboard"
-          : roleMetiers.includes("presentateur") || roleMetiers.includes("realisateur")
-            ? "/production/presentateur"
-            : isRoleKey(landingRole)
-              ? `/roles/${landingRole}`
-              : "/equipes",
-      );
+      if(!isAppRole(profile.role)||profile.role==="en_attente"){await supabase.auth.signOut();setError("Ce compte est suspendu ou en attente d’activation.");return;}
+      router.replace(defaultDashboard(profile.role,roleMetiers,isRoleKey(profile.role_metier)?profile.role_metier:roleMetiers[0]??null));
     } catch (loginError) {
       setError(
         loginError instanceof Error

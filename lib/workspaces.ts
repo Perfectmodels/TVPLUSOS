@@ -40,6 +40,26 @@ export type WorkspaceAssignee = {
 };
 
 export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
+  responsable_production: {
+    title:"Planification et livraisons",description:"Organiser les tournages, les équipes et les moyens techniques.",collectionLabel:"Interventions et productions",
+    types:[{value:"tournage",label:"Tournage"},{value:"planning",label:"Affectation technique"},{value:"livraison",label:"Livraison attendue"},{value:"incident",label:"Incident / besoin matériel"}],
+    fields:[{key:"edition",label:"Émission / production",placeholder:"Mid’Info"},{key:"studio",label:"Studio / lieu",placeholder:"Plateau ou terrain"},{key:"equipe",label:"Équipe",placeholder:"Équipe technique"},{key:"materiel",label:"Moyens nécessaires",placeholder:"Caméra, régie, éclairage"}]
+  },
+  chef_service_web: {
+    title:"Pilotage Web",description:"Coordonner et vérifier le travail de l'équipe digitale.",collectionLabel:"Commandes et contrôles du service Web",
+    types:[{value:"commande",label:"Commande éditoriale"},{value:"diffusion",label:"Contrôle de diffusion"},{value:"incident",label:"Difficulté signalée"},{value:"bilan",label:"Suivi de bilan"}],
+    fields:[{key:"canal",label:"Canal",placeholder:"Site, Facebook, WhatsApp…"},{key:"support",label:"Support attendu",placeholder:"Article, replay, pastille…"},{key:"lien",label:"Lien / preuve",placeholder:"https://…"},{key:"observation",label:"Observation",placeholder:"Motif de blocage ou consigne"}]
+  },
+  redacteur_web: {
+    title:"Production des articles",description:"Traiter les commandes et suivre les corrections avant validation.",collectionLabel:"Commandes éditoriales Web",
+    types:[{value:"article",label:"Article"},{value:"correction",label:"Correction"},{value:"verification",label:"Vérification des sources"},{value:"seo",label:"Préparation SEO"}],
+    fields:[{key:"angle",label:"Angle",placeholder:"Angle éditorial"},{key:"source",label:"Sources et références",placeholder:"Sources confirmées"},{key:"lien",label:"Lien vers le contenu",placeholder:"https://…"},{key:"note",label:"Consigne / correction",placeholder:"Éléments à compléter"}]
+  },
+  responsable_rh: {
+    title:"Gestion RH",description:"Suivre les demandes et échéances du personnel.",collectionLabel:"Dossiers et demandes RH",
+    types:[{value:"conge",label:"Demande de congé"},{value:"absence",label:"Justification d’absence"},{value:"dossier",label:"Dossier collaborateur"},{value:"rapport",label:"Rapport RH"},{value:"planning",label:"Planning du personnel"}],
+    fields:[{key:"reference",label:"Référence du dossier",placeholder:"Matricule / référence"},{key:"periode",label:"Période",placeholder:"Dates concernées"},{key:"decision",label:"Décision administrative",placeholder:"À traiter / accord / refus"}]
+  },
   directeur_information: {
     title: "Pilotage éditorial",
     description:
@@ -130,7 +150,7 @@ export const WORKSPACES: Record<RoleKey, WorkspaceConfig> = {
       { key: "contact", label: "Source / contact", placeholder: "Référence de terrain" },
     ],
   },
-  monteur:{title:"Montage",description:"Montage et livraison des sujets",collectionLabel:"Montages",types:[{value:"montage",label:"Montage"}],fields:[]},
+  monteur:{title:"Montage",description:"Montage, corrections et livraison des sujets",collectionLabel:"File de montage",types:[{value:"montage",label:"Montage"},{value:"correction",label:"Correction"},{value:"export",label:"Export / livraison"}],fields:[{key:"brief",label:"Brief / lien des rushes",placeholder:"Référence des médias"},{key:"format",label:"Format",placeholder:"16:9, 9:16…"},{key:"duree",label:"Durée demandée",placeholder:"15 minutes"},{key:"livraison",label:"Lien du fichier livré",placeholder:"https://…"}]},
   realisateur: {
     title: "Espace réalisation",
     description: "Suivez les éléments techniques et les séquences nécessaires à la conduite du direct.",

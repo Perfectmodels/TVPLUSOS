@@ -9,7 +9,7 @@ const MAX_BYTES = 8 * 1024 * 1024;
 export async function POST(request: Request) {
   const auth = await authorizeProduction(request,"cms");
   if ("response" in auth) return auth.response;
-  const allowed = ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant"];
+  const allowed = ["directeur_information", "redacteur_en_chef", "chef_edition", "journaliste", "correspondant","redacteur_web","chef_service_web"];
   if (auth.appRole === "en_attente" || (auth.appRole !== "admin" && !auth.roleMetiers.some(role => allowed.includes(role)))) {
     return NextResponse.json({ error: "Accès réservé à la rédaction." }, { status: 403 });
   }
