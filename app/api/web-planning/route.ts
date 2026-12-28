@@ -1,7 +1,6 @@
 import {NextResponse} from "next/server";
 import {authorizeUser,type AdminContext} from "@/lib/admin-api";
 import {WEB_SLOTS,WEB_PLAN_VERSION,validDate,validateEntries,reportIssues,stats} from "@/lib/web-planning";
-import {notifyUsers} from "@/lib/notifications";
 export const dynamic="force-dynamic";
 const fail=(error:string,status:number)=>NextResponse.json({error},{status});
 function permissions(a:AdminContext){
@@ -61,6 +60,8 @@ export async function POST(request:Request){
  if(writeError?.code==="23505")return fail("Cette version du bilan a déjà été transmise.",409);
  if(writeError||!report)return fail("Transmission impossible.",503);
  const result=stats(entries);
- await notifyUsers(a.client,recipients.data.map(p=>p.id),a.userId,"system","system",report.id,"Bilan Web du "+b.date,`${result.complete}/${result.applicable} contenus entièrement diffusés. ${result.remaining} restant(s). Consultez Rapports > Bilans du service Web.`);
- return NextResponse.json({report},{status:201});
+ const targets=[...new Set(recipients.data.map(p=>p.id))].filter(id=>id!==a.userId);
+ const notify=targets.length?await a.client.from("editorial_notifications").insert(targets.map(id=>({user_id:id,notification_type:"system",entity_type:"system",entity_id:report.id,title:"Bilan Web du "+b.date,message:`${result.complete}/${result.applicable} contenus entièrement diffusés. ${result.remaining} restant(s). Consultez Rapports > Bilans du service Web.`,created_by:a.userId}))):{error:null};
+
+ return NextResponse.json({report,notificationSent:!notify.error},{status:201});
 }

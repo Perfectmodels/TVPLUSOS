@@ -46,3 +46,7 @@ test("Le PDF reprend la fiche intégrale, les observations et la signature",()=>
  const str=Buffer.from(pdf).toString("latin1");assert.ok(str.startsWith("%PDF-1.4"));assert.ok(str.includes("Support manquant"));assert.ok(str.includes("Noemi"));assert.ok(str.includes("22:15"));assert.ok(str.includes("Manque de matériel"));
  if(process.env.TEST_WEB_PDF)fs.writeFileSync(process.env.TEST_WEB_PDF,pdf);
 });
+test("Facebook et Digital/Web diffusés, statut WhatsApp bloqué : publication partielle même sans lien public",()=>{
+ const e=p.blankEntry(p.WEB_SLOTS[0]);e.receipt="recu";e.channels.facebook={status:"publie",url:"https://example.com/",note:"",publishedAt:"2026-12-28T10:20:00Z"};e.channels.whatsapp_digital={status:"publie",url:"",note:"Vérifié dans le groupe",publishedAt:"2026-12-28T10:21:00Z"};e.channels.whatsapp_status={status:"non_diffuse",url:"",note:"Erreur de diffusion"};
+ const entries=p.validateEntries({1:e});assert.ok(entries);assert.equal(p.slotStatus(p.WEB_SLOTS[0],entries["1"]),"Partiel");assert.equal(p.stats(entries).channels.find(c=>c.label==="WhatsApp Digital/Web").published,1);assert.deepEqual(p.reportIssues(entries),[]);
+});

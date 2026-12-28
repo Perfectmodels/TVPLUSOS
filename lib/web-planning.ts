@@ -1,6 +1,6 @@
 /** The printed TV+ Web schedule reproduced as a versioned template. Times are Libreville local time. */
 export const WEB_PLAN_VERSION = 1;
-export const CHANNELS = {facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",site:"Site",tv:"TV"} as const;
+export const CHANNELS = {facebook:"Facebook",tiktok:"TikTok",youtube:"YouTube",site:"Site",tv:"TV",whatsapp_digital:"WhatsApp Digital/Web",whatsapp_channel:"Chaîne WhatsApp",whatsapp_status:"Statut WhatsApp",instagram:"Instagram",x:"X"} as const;
 export type Channel = keyof typeof CHANNELS;
 export type Slot = {id:number;time:string;title:string;channels:Channel[];owner:string;client:boolean};
 const P="M. Pamphil", M="Manon", N="Noemi", E="Équipe digitale", A="Adrama";
@@ -26,7 +26,7 @@ export const RECEIPTS={attendu:"En attente",recu:"Reçu",non_recu:"Non reçu",no
 export const DIFFUSIONS={a_faire:"À diffuser",publie:"Publié / diffusé",non_diffuse:"Non diffusé",non_applicable:"Non applicable"} as const;
 export type Receipt=keyof typeof RECEIPTS;
 export type Diffusion=keyof typeof DIFFUSIONS;
-export type ChannelState={status:Diffusion;url:string;note:string};
+export type ChannelState={status:Diffusion;url:string;note:string;publishedAt?:string};
 export type Entry={content:string;owner:string;receipt:Receipt;note:string;channels:Partial<Record<Channel,ChannelState>>};
 export type Entries=Record<string,Entry>;
 export type Plan={date:string;revision:number;entries:Entries;observations:string;updated_at:string|null;updated_by_name:string|null};
@@ -38,8 +38,9 @@ export function localDate(now=new Date()){return new Intl.DateTimeFormat("en-CA"
 export function validDate(v:unknown):v is string {
  return typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+"T00:00:00Z"))&&new Date(v+"T00:00:00Z").toISOString().slice(0,10)===v;
 }
+export function channelsFor(slot:Slot,entry:Entry):Channel[]{return Array.from(new Set([...slot.channels,...Object.keys(entry.channels).filter(c=>Object.hasOwn(CHANNELS,c)) as Channel[]]));}
 export function slotStatus(slot:Slot,entry:Entry) {
- const states=slot.channels.map(c=>entry.channels[c]?.status??"a_faire");
+ const states=channelsFor(slot,entry).map(c=>entry.channels[c]?.status??"a_faire");
  if(entry.receipt==="non_applicable"||states.every(v=>v==="non_applicable"))return "Non applicable";
  const required=states.filter(v=>v!=="non_applicable");
  const complete=required.filter(v=>v==="publie").length;
@@ -59,7 +60,7 @@ export function stats(entries:Entries,slots=WEB_SLOTS){
  const partial=items.filter(([s,e])=>slotStatus(s,e)==="Partiel").length;
  const blocked=items.filter(([s,e])=>slotStatus(s,e)==="Bloqué").length;
  const applicable=total-excluded; const remaining=applicable-complete;
- const channels=Object.entries(CHANNELS).map(([key,label])=>{const channel=key as Channel;const relevant=items.filter(([s,e])=>s.channels.includes(channel)&&e.receipt!=="non_applicable"&&e.channels[channel]?.status!=="non_applicable");return {label,planned:relevant.length,published:relevant.filter(([,e])=>e.channels[channel]?.status==="publie").length}});
+ const channels=Object.entries(CHANNELS).map(([key,label])=>{const channel=key as Channel;const relevant=items.filter(([s,e])=>channelsFor(s,e).includes(channel)&&e.receipt!=="non_applicable"&&e.channels[channel]?.status!=="non_applicable");return {label,planned:relevant.length,published:relevant.filter(([,e])=>e.channels[channel]?.status==="publie").length}});
  return {total,complete,excluded,received,missing,partial,blocked,applicable,remaining,rate:applicable?Math.round(complete/applicable*100):0,channels};
 }
 function record(x:unknown):x is Record<string,unknown>{return !!x&&typeof x==="object"&&!Array.isArray(x)}
@@ -72,15 +73,16 @@ export function validateEntries(value:unknown):Entries|null{
   const slot=WEB_SLOTS.find(s=>String(s.id)===key);
   if(!slot||!record(row)||!str(row.content,300)||!str(row.owner,120)||!row.owner.trim()||!str(row.note,1600)||typeof row.receipt!=="string"||!Object.hasOwn(RECEIPTS,row.receipt)||!record(row.channels))return null;
   const channels:Entry["channels"]={};
-  for(const c of slot.channels){
+  for(const c of Array.from(new Set([...slot.channels,...Object.keys(row.channels)]))){
+   if(!Object.hasOwn(CHANNELS,c))return null;
    const val=row.channels[c];if(!record(val)||typeof val.status!=="string"||!Object.hasOwn(DIFFUSIONS,val.status)||!str(val.url,2048)||!urlOK(val.url)||!str(val.note,600))return null;
    if(val.status==="publie"&&row.receipt!=="recu")return null;
-   channels[c]={status:val.status as Diffusion,url:val.url.trim(),note:val.note.trim()};
+   if(val.publishedAt!==undefined&&(!str(val.publishedAt,40)||!Number.isFinite(Date.parse(val.publishedAt))))return null;
+   channels[c as Channel]={status:val.status as Diffusion,url:val.url.trim(),note:val.note.trim(),...(val.status==="publie"&&typeof val.publishedAt==="string"?{publishedAt:val.publishedAt}:{})};
   }
-  if(Object.keys(row.channels).some(c=>!slot.channels.includes(c as Channel)))return null;
   out[key]={content:row.content.trim(),owner:row.owner.trim(),receipt:row.receipt as Receipt,note:row.note.trim(),channels};
  }return out;
 }
 export function reportIssues(entries:Entries){
- return WEB_SLOTS.filter(s=>{const e=entryFor(entries,s);return ((e.receipt==="non_recu"||e.receipt==="non_applicable")&&!e.note.trim())||s.channels.some(c=>{const v=e.channels[c];return (v?.status==="non_diffuse"||v?.status==="non_applicable")&&!v.note.trim()&&!e.note.trim()})}).map(s=>s.id)
+ return WEB_SLOTS.filter(s=>{const e=entryFor(entries,s);return ((e.receipt==="non_recu"||e.receipt==="non_applicable")&&!e.note.trim())||channelsFor(s,e).some(c=>{const v=e.channels[c];return (v?.status==="non_diffuse"||v?.status==="non_applicable")&&!v.note.trim()&&!e.note.trim()})}).map(s=>s.id)
 }
