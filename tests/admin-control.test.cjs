@@ -65,9 +65,9 @@ test("La supervision ne divulgue jamais les clés de configuration", async () =>
   assert.equal(body.services.find((service) => service.key === "database").status, "ok");
   assert.equal(body.services.find((service) => service.key === "ai").status, "non_verifie");
 });
-test("La navigation administrateur comporte neuf espaces sans destination dupliquée", () => {
+test("La navigation administrateur comporte dix espaces, dont Pilot, sans destination dupliquée", () => {
   const { getNavigationSections, isNavigationItemActive } = load("lib/navigation.ts");
-  const sections = getNavigationSections("admin", []); assert.equal(sections.length, 9);
+  const sections = getNavigationSections("admin", []); assert.equal(sections.length, 10); assert.ok(sections.some(section=>section.key==="pilot" && section.items.some(item=>item.href==="/pilot")));
   const hrefs = sections.flatMap((section) => section.items.map((item) => item.href)); assert.equal(hrefs.length, new Set(hrefs).size);
   assert.ok(isNavigationItemActive("/redaction?tab=missions", "/redaction", "missions"));
   assert.ok(!isNavigationItemActive("/redaction?tab=conferences", "/redaction", "missions"));

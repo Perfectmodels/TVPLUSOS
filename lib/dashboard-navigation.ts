@@ -16,6 +16,7 @@ export function dashboardOptions(appRole:AppRole|null, roles:readonly RoleKey[])
     ...(["admin","rh","pointeur"].includes(appRole)?[{href:"/dashboard/pointage",label:"Pointage"}]:[]),
     ...ROLES.filter(r=>canOpenRole(appRole,roles,r.key)).map(r=>({href:"/roles/"+r.key,label:r.key==="president_directeur_general"?"Direction générale":r.label})),
     {href:"/dashboard/activite",label:"Activité éditoriale"},
+    {href:"/pilot",label:"TV+ Pilot · Gestion administrative"},
   ];
 }
 export function defaultDashboard(appRole:AppRole|null, roles:readonly RoleKey[], primary:RoleKey|null):string {
@@ -54,12 +55,12 @@ export function roleDashboardSections(appRole:AppRole|null, roles:readonly RoleK
   return [
     {key:"overview",label:ROLE_BY_KEY[role].label,items:[{href:"/roles/"+role,label:"Tableau de bord"}]},
     ...(tools.length?[{key:"role-tools",label:"Outils de mon poste",items:tools}]:[]),
-    {key:"common",label:"Mon compte",items:[{href:"/compte",label:"Mon profil"},{href:"/dashboard/pointage",label:"Pointage"}]},
+    {key:"common",label:"Mon compte",items:[{href:"/compte",label:"Mon profil"},{href:"/dashboard/pointage",label:"Pointage"},{href:"/pilot",label:"TV+ Pilot"}]},
   ];
 }
 
 /** Keep the selected dashboard while navigating its real tools (including detail pages). */
 export function dashboardOwnsPath(role:RoleKey,pathname:string,tools:readonly NavigationItem[]):boolean {
-  if(pathname==="/roles/"+role)return true;
+  if(pathname==="/roles/"+role||pathname==="/pilot")return true;
   return tools.some(({href})=>{const path=href.split("?")[0];return pathname===path||pathname.startsWith(path+"/")});
 }
