@@ -21,7 +21,7 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [compact,setCompact]=useState(false);
+  const [compact,setCompact]=useState(true);
   const [group,setGroup]=useState<string|null>(null);
   const [expanded, setExpanded] = useState<{route:string; key:string|null} | null>(null);
   const [queryTab, setQueryTab] = useState<string | null>(null);
@@ -85,7 +85,11 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
   const exit=async()=>{await supabase?.auth.signOut();router.replace("/login")};
   return <>
     <aside className="aos-rail" data-compact={compact} aria-label="Navigation principale">
-      <Link className="aos-brand" href={homeHref}>TV<span>+</span> <small>{pathname==="/pilot"?"Pilot":"AOS"}</small></Link>
+      <Link className="aos-brand" aria-label="Accueil TV+ AOS" href={homeHref}>TV<span>+</span></Link>
+      {compact?<nav>{sections.map(section=>{
+       const icon=<NavigationIcon name={section.key==="pilot"?"rapports":section.key}/>;
+       return section.items.length===1?<Link key={section.key} title={section.label} aria-label={section.label} href={section.items[0].href} aria-current={matches(section.items[0].href)?"page":undefined}>{icon}</Link>:<button key={section.key} title={section.label} aria-label={section.label} aria-expanded={false} data-current={section.key===current?.key} onClick={()=>{setCompact(false);setGroup(section.key)}}>{icon}</button>
+      })}</nav>:<>
       <nav>
        {visible.map(section=><div key={section.key}>
         {section.items.length===1?<Link href={section.items[0].href} aria-current={matches(section.items[0].href)?"page":undefined} onClick={()=>selectLink(section.items[0].href)}>
@@ -99,13 +103,15 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
        </div>)}
        {!visible.length&&<p>Aucun résultat</p>}
       </nav>
-      <Link href="/compte">Mon compte</Link>
+      <Link href="/compte">Mon compte</Link></>}
     </aside>
     <header className="os-bar">
       <div className="os-top">
         <button className="os-icon" aria-label="Afficher ou masquer la navigation" aria-expanded={!compact} onClick={()=>setCompact(!compact)}><NavigationIcon name="systeme"/></button>
         <button type="button" className="os-icon mobile-open" aria-label="Ouvrir le menu" aria-expanded={mobileOpen} aria-controls="os-drawer" onClick={()=>setMobileOpen(true)}>☰</button>
         <Link className="os-logo" href={homeHref}><Image src="/tvplus-aos-icon.png" alt="" width={34} height={34} priority/> TV+ AOS</Link>
+        <span className="workspace-name">{pathname==="/pilot"?"Pilot":"AOS"} <span>/ {pathname==="/pilot"?"Direction":current?.label||"Accueil"}</span></span>
+        <Link className="switch-product" href={pathname==="/pilot"?homeHref:"/pilot"}>{pathname==="/pilot"?"TV+ AOS":"TV+ Pilot"} ↗</Link>
         <input type="search" className="aos-search" aria-label="Rechercher un espace" placeholder="Rechercher un espace…" value={filter} onChange={e=>{setCompact(false);setFilter(e.target.value)}}/>
         {pathname!=="/compte"&&<NotificationCenter/>}
         <Link href="/compte" className="os-icon" title="Mon compte et notifications" aria-label="Mon compte et notifications"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></Link>

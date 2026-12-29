@@ -9,3 +9,12 @@
 :global([data-theme=studio]) .desk :is(.message,.panelHead,.panelHead h3,.message p,.message strong,.empty,.message small){background:#191b23;color:#e1e2ed;border-color:#434654}
 :global([data-theme=studio]) .desk .search{background:#282a32;color:white;border-color:#8d90a0}
 }
+.desk.consoleDesk,.consoleDesk .header,.consoleDesk .panel,.consoleDesk .message{color:#101115;background:#fff;border:none;border-radius:0;box-shadow:none;padding:0}
+.consoleDesk .header{justify-content:flex-start}
+.consoleDesk .header>div,.consoleDesk .panelHead h3{display:none}
+.consoleDesk .header .primary{width:auto;background:#153bff;color:white;padding:9px 13px}
+.consoleDesk .panelHead{flex-wrap:wrap;color:#485671;background:white;padding:10px 0}
+.consoleDesk .messageList{gap:0;max-height:58dvh}
+.consoleDesk .message{border-top:1px solid #d8dbe3;padding:13px 4px;overflow-wrap:anywhere}
+.consoleDesk .message :is(b,p){font-size:clamp(14px,1.1vw,23px);line-height:1.4;color:#111}
+.consoleDesk .message button{background:white;color:#153bff;border:1px solid #bdcafa}

@@ -2,6 +2,7 @@
 import {useDashboardViewPermissions} from "@/components/dashboard-role-context";
 
 import {confirmAction} from "@/components/action-confirmation";
+import {LocalReturn} from "./local-return";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -59,14 +60,14 @@ export function LiveControlRoom({presenter=false}:{presenter?:boolean}={}){
  const following=current?next:rows.find(r=>next&&r.position>next.position&&["pret","en_attente"].includes(r.live_state));
  let position=0;
  return <div ref={root} className={css.room}>
- <div className={css.strip}><header className={css.roomHeader}><div className={css.brand}><div><h1>{presenter?"Présentation":"Régie"}</h1></div></div><div className={css.roomActions}><span className={stale?css.offline:css.online}>{stale?"Synchronisation interrompue":"Connecté"}</span><span className={css.wallClock}>{new Date(clock+offset).toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville"})}</span><button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void document.documentElement.requestFullscreen?.().catch(()=>{})}}>Plein écran</button></div></header>
+ <div className={css.strip}><header className={css.roomHeader}><div className={css.brand}><div><h1>{currentDetail?.conductor.name.split(" · ")[0]||(presenter?"Présentation":"Régie")}</h1>{current&&<b className={css.onAir}>● EN DIRECT</b>}</div></div><div className={css.roomActions}><span className={stale?css.offline:css.online}>{stale?"Synchronisation interrompue":"Connecté"}</span><span className={css.wallClock}>{new Date(clock+offset).toLocaleTimeString("fr-FR",{timeZone:"Africa/Libreville"})}</span><button onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});else void document.documentElement.requestFullscreen?.().catch(()=>{})}}>Plein écran</button></div></header>
  <div className={css.roomSelect}><select aria-label="Édition en régie" value={id} disabled={busy} onChange={e=>{setFollow(false);setId(e.target.value)}}>{id&&!editions.some(e=>e.id===id)&&<option value={id}>Édition sélectionnée</option>}{editions.map(e=><option key={e.id} value={e.id}>{e.air_date} · {e.name}</option>)}</select><button onClick={()=>void load()}>Actualiser</button><label className="flex items-center gap-2"><input type="checkbox" checked={follow} onChange={e=>setFollow(e.target.checked)}/> Suivi auto</label>{id&&<Link href={canAccessProductionModule(appRole,roles,"writing")?"/production/conducteurs/"+id:"/production/presentateur/preparation?edition="+id}>{presenter?"Préparer les textes":"Modifier"}</Link>}</div></div>
  {error&&<p className={css.error} role="alert">{error}</p>}
 
  <div className={css.airGrid}>
   <section className={css.lineup} aria-label="Conducteur antenne">
    <div className={css.lineHead}><h2>Conducteur</h2><span>{done} / {rows.length} séquences</span></div>
-   <div className={css.lineLabels}><span>N°</span><span>Séquence</span><span>Durée prévue</span></div>
+   <div className={css.lineLabels}><span>N°</span><span>Séquence</span><span>Durée</span><span className={css.airTime}>Heure</span></div>
    <div className={css.lineScroll} role="region" ref={rail} tabIndex={0} aria-label="Liste des séquences">
     {!rows.length&&<p className={css.muted}>{id&&!currentDetail&&!error?"Chargement…":"Aucune séquence disponible"}</p>}
     {rows.map((r,i)=>{
@@ -76,7 +77,7 @@ export function LiveControlRoom({presenter=false}:{presenter?:boolean}={}){
       return <details key={r.id} className={css.lineItem} aria-current={active?"step":undefined} data-next={r.id===following?.id}>
        <summary><span>{String(i+1).padStart(2,"0")}</span>
         <span><b>{cleanTitle(r.title,r.subject_type)}</b><small>{state} · {readKind(r.title,r.subject_type)}</small></span>
-        <time dateTime={"PT"+r.duration_seconds+"S"}>{format(r.duration_seconds)}</time>
+        <time dateTime={"PT"+r.duration_seconds+"S"}>{format(r.duration_seconds)}</time><time className={css.airTime}>{airStart?at(airStart,start):"+"+format(start)}</time>
        </summary>
        <div><small>{airStart?at(airStart,start)+" – "+at(airStart,position):"Début à +"+format(start)} · {r.block_title||"Déroulé"}</small>
         <p>{[r.jri_name,r.camera_source,...(r.guest_names??[])].filter(Boolean).join(" · ")}</p>
@@ -90,22 +91,22 @@ export function LiveControlRoom({presenter=false}:{presenter?:boolean}={}){
    </details>
   </section>
   <div className={css.controlGrid}>
-   <section className={css.monitor}>
+   <section className={css.monitor}><LocalReturn/><div className={css.program}>
     <div className={css.monitorTop}><span className={current?css.onAir:css.standby}>{current?"À L’ANTENNE":next?"EN ATTENTE DU TOP":"HORS ANTENNE"}</span><small>{control?"Régie":"Consultation"}</small></div>
     <h2>{title}</h2>
-    {lead&&<><div className={current&&remaining<=0?css.overtime:current&&remaining<=10?css.finalSeconds:css.countdown}>{current?(remaining<0?"+":"")+format(remaining):next?format(next.duration_seconds):"00:00:00"}</div><p className={css.timerLabel}>{current?(remaining<0?"DÉPASSEMENT":"TEMPS RESTANT"):"DURÉE PRÉVUE"}</p>
+    {following&&<div className={css.upNext}><span><small>À suivre</small><b>{cleanTitle(following.title,following.subject_type)}</b></span><time>{format(following.duration_seconds)}</time></div>}
+    </div><div className={css.timing}>{lead&&<><div className={current&&remaining<=0?css.overtime:current&&remaining<=10?css.finalSeconds:css.countdown}>{current?(remaining<0?"+":"")+format(remaining):next?format(next.duration_seconds):"00:00:00"}</div><p className={css.timerLabel}>{current?(remaining<0?"DÉPASSEMENT":"TEMPS RESTANT"):"DURÉE PRÉVUE"}</p>
  <div className={css.progress}><i style={{width:(current?Math.min(100,elapsed/Math.max(1,current.duration_seconds)*100):0)+"%"}}/></div><div className={css.monitorBottom}><span>Écoulé {format(elapsed)}</span><span>Prévu {format(current?.duration_seconds??next?.duration_seconds??0)}</span></div>
  </>}
-    {following&&<div className={css.upNext}><span><small>À suivre</small><b>{cleanTitle(following.title,following.subject_type)}</b></span><time>{format(following.duration_seconds)}</time></div>}
     <div className={css.liveButtons}>{control&&<><button className={css.take} disabled={disabled||!next} onClick={take}>{current?"Séquence suivante":"Lancer l’émission"}</button>{(!!current||done>0||currentDetail?.conductor.workflow_state==="clos"||currentDetail?.conductor.workflow_state==="transfere_antenne")&&<details className={css.resetTools}><summary>Relance / arrêt</summary>{(current||done>0||currentDetail?.conductor.workflow_state==="transfere_antenne"||currentDetail?.conductor.workflow_state==="clos")&&id&&currentDetail?.conductor.workflow_state!=="archive"&&(currentDetail?.conductor.workflow_state!=="clos"||appRole==="admin"||roles.some(r=>["directeur_information","redacteur_en_chef","chef_edition"].includes(r)))&&<RestartEditionButton id={id} disabled={busy||stale} onRestart={load}/>}</details>}{current&&<button className={css.stop} disabled={disabled} onClick={async()=>{if(await confirmAction("Terminer la séquence en cours ?"))single(current,"terminer")}}>Terminer</button>}</>}</div>
 
-   </section>
+   </div></section>
    <section className={css.preview}>
     {current?.studio_notes&&<p className={css.instructions}>{current.studio_notes}</p>}
     <p className={css.kicker}>Texte présentateur</p><div className={css.airLine}><select value={preview} onChange={e=>setPreview(e.target.value)} aria-label="Texte à prévisualiser"><option value="">Suivre le direct</option>{rows.map((s,i)=><option key={s.id} value={s.id}>{i+1} · {cleanTitle(s.title,s.subject_type)}</option>)}</select><button onClick={()=>setSize(n=>Math.max(14,n-2))}>A−</button><button onClick={()=>setSize(n=>Math.min(52,n+2))}>A+</button></div><p className={css.notes} style={{fontSize:size}}>{scriptRow?.script||"Aucun texte enregistré."}</p>
    </section>
   </div>
- <div className={css.airAside}>
+ <div className={css.airAside}><h2>Réactions du public</h2>
  {currentDetail&&<LiveAlerts key={"alerts-"+id} id={id} active={!!current} closed={["clos","archive"].includes(currentDetail.conductor.workflow_state??"")} control={control} review={canAccessProductionModule(appRole,roles,"overview")}/>}
  {currentDetail&&<PresenterDesk key={id} conductorId={id} sequences={rows} view="console" focusedId={scriptRow?.id}/>}
  </div></div>
