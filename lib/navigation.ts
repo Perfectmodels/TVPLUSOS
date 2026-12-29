@@ -7,7 +7,7 @@ export type NavigationSection = { key: string; label: string; items: NavigationI
 export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],denied:readonly ProductionModule[]=[]): NavigationSection[] {
   if (!appRole || appRole === "en_attente") return [];
   const sections: NavigationSection[] = [
-    { key: "overview", label: "Vue générale", items: [
+    { key: "overview", label: "Activité et notifications", items: [
       { href: "/dashboard", label: "Tableau de bord" },
       { href: "/administration/actions", label: "Centre d’actions", adminOnly: true },
       { href: "/administration/activite", label: "Activités récentes", adminOnly: true },
@@ -24,18 +24,18 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
     { key: "production", label: "Production", items: [
       { href: "/production/supervision", label: "Supervision et alertes", module: "overview" },
       { href: "/redaction?tab=missions", label: "Missions et affectations", module: "tasks" },
-      { href: "/production/edition", label: "Pipeline des sujets", module: "timeline" },
+      { href: "/production/edition", label: "Suivi des sujets et montages", module: "timeline" },
       { href: "/production/conducteurs", label: "Conducteurs d’émissions", module: "writing" },
     ] },
     { key: "antenne", label: "Antenne", items: [
       { href: "/production/public", label: "Messages du public et alertes info", module: "presenter" },
       { href: "/production/emissions", label: "Répertoire des émissions", module: "reports" },
       { href: "/production/regie", label: "Régie en direct", module: "presenter" },
-      { href: "/production/presentateur", label: "Studio présentateur", module: "presenter" },
-      { href: "/production/invites", label: "Parcours des intervenants", module: "guests" },
+      { href: "/production/presentateur", label: "Studio présentateur et prompteur", module: "presenter" },
+      { href: "/production/invites", label: "Invités et intervenants", module: "guests" },
     ] },
     { key: "digital", label: "Digital", items: [
-      { href: "/cms", label: "CMS éditorial", module: "cms" },
+      { href: "/cms", label: "Articles web et CMS", module: "cms" },
       { href: "/numerique/planning", label: "Planning quotidien Web", module: "digital", webPlanning: "edit" },
       { href: "/numerique", label: "Publications et calendrier", module: "digital" },
     ] },
@@ -71,6 +71,7 @@ export function isNavigationItemActive(href: string, pathname: string, tab: stri
   const [path, query] = href.split("?");
   if(path==="/production/conducteurs"&&pathname.startsWith(path+"/"))return true;
   if (path !== pathname) return false;
+  if(path==="/collaborateurs")return new URLSearchParams(query).get("tab")===tab;
   if (path === "/redaction") return (new URLSearchParams(query).get("tab") ?? "conferences") === (tab ?? "conferences");
   return new URLSearchParams(query).get("filter") === tab;
 }

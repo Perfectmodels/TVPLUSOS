@@ -163,3 +163,31 @@
  .aos #contenu-principal .ledger :is(th,td){font-size:clamp(15px,1vw,23px);padding-block:1em}
  .aos .pilot-screen .pf-grid{align-items:center}
 }
+
+/* Navigation métier : les intitulés restent visibles. */
+@media screen and (min-width:1024px){
+ .aos{--rail:clamp(255px,19vw,312px)}
+ .aos:has(.aos-rail[data-collapsed=true]){--rail:0px}
+ .aos-rail[data-collapsed=true]{display:none}
+ .aos .aos-rail{gap:12px;padding:16px 12px;overflow:hidden}
+ .aos-rail input{border:1px solid #414859;color:white;background:#202634;border-radius:8px;padding:10px 12px;min-width:0}
+ .aos-rail input::placeholder{color:#bcc7dd}
+ .aos-rail .aos-brand{font-size:24px}
+ .aos .aos-rail .aos-menu{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#485269 transparent;padding-right:4px}
+ .aos .os-top>.os-icon:first-child{font-size:15px;width:auto;padding-inline:8px}
+}
+.aos :is(.aos-rail,.os-drawer) nav.aos-menu :is(a,button){
+ display:flex;align-items:center;gap:10px;min-height:39px;height:auto;width:100%;margin:1px 0;padding:9px 10px;color:#e5eaf4;white-space:normal;text-align:left;overflow-wrap:anywhere;font:500 14px/1.35 var(--os-body);border-radius:7px
+}
+.aos .aos-menu svg{flex-shrink:0}
+.aos .aos-menu small{display:block;color:#9faccc;font:650 11px/1.4 var(--os-body);letter-spacing:.09em;text-transform:uppercase;margin:14px 10px 6px}
+.aos .aos-menu button span{margin-left:auto;font-size:17px}
+.aos :is(.aos-rail,.os-drawer) nav.aos-menu section a{padding-left:40px;color:#c9d4e8}
+.aos :is(.aos-rail,.os-drawer) nav.aos-menu :is(a,button):hover,.aos :is(.aos-rail,.os-drawer) nav.aos-menu button[aria-expanded=true]{background:#242e42}
+.aos :is(.aos-rail,.os-drawer) nav.aos-menu a[aria-current=page]{background:#1843eb;color:white}
+.aos .aos-menu .aos-shortcuts{border-bottom:1px solid #333a49;padding-bottom:10px}
+@media screen and (max-width:1023px){
+ .aos .os-top .mobile-open{width:auto;font-size:15px;gap:5px}
+ .aos .os-drawer .aos-menu :is(button,a){min-height:44px}
+}
+@media(max-width:400px){.aos .os-top .os-logo{display:none}}

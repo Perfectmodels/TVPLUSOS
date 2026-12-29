@@ -116,6 +116,15 @@ test("Le menu expose des pages réelles, y compris le suivi et le répertoire", 
     assert.ok(["page.tsx","page.jsx"].some(file => fs.existsSync(path.join(root, "app", route, file))), `Page absente : ${href}`);
   }
   assert.ok(html.includes("TV+ AOS"));
+  for(const href of ["/production/conducteurs","/production/regie","/production/public","/production/presentateur","/redaction?tab=missions"]){
+    assert.ok(html.includes('href="'+href+'"'),"Accès direct manquant "+href);
+  }
+  for(const label of ["Administration","Rédaction","Production","Antenne","Digital"]){
+    assert.ok(html.includes(label),"Rubrique manquante "+label);
+  }
+  const {isNavigationItemActive}=load("lib/navigation.ts");
+  assert.equal(isNavigationItemActive("/collaborateurs?tab=accounts","/collaborateurs","accounts"),true);
+  assert.equal(isNavigationItemActive("/collaborateurs","/collaborateurs","accounts"),false);
 });
 
 test("Les widgets partagent le canal temps réel jusqu'au dernier démontage", async () => {

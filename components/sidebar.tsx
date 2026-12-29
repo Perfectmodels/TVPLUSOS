@@ -21,9 +21,8 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
   const appRole = useTeamStore((state) => state.appRole);
   const roleMetiers = useTeamStore((state) => state.roleMetiers);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [compact,setCompact]=useState(true);
-  const [group,setGroup]=useState<string|null>(null);
-  const [expanded, setExpanded] = useState<{route:string; key:string|null} | null>(null);
+  const [hidden,setHidden]=useState(false);
+  const [opened,setOpened]=useState<Record<string,boolean>>({});
   const [queryTab, setQueryTab] = useState<string | null>(null);
   const [filter,setFilter]=useState("");
   const clean=(value:string)=>value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim();
@@ -32,26 +31,12 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
   const denied=useTeamStore(s=>s.deniedModules);
   const primary=useTeamStore(s=>s.roleMetier);
   const available = activeRole ? roleDashboardSections(appRole,roleMetiers,activeRole,denied) : getNavigationSections(appRole, roleMetiers,denied);
-  // Keep direct shortcuts in search and in role-specific dashboards.
-  const grouped=!activeRole&&!needle;
-  const sections=grouped?available.map(section=>({...section,items:section.items
-    .filter(item=>!["/redaction?tab=decisions","/redaction?tab=missions"].includes(item.href)
-      && !(appRole==="admin"&&item.href==="/collaborateurs"))
-    .map(item=>{
-      if(item.href==="/redaction?tab=conferences")return {...item,label:"Conférences, décisions et missions"};
-      if(item.href==="/collaborateurs?tab=accounts")return {...item,label:"Personnel, comptes et droits"};
-      return item;
-    })
-  })).filter(section=>section.items.length):available;
-  const matches=(href:string)=>{
-    if(grouped&&href==="/redaction?tab=conferences")return pathname==="/redaction";
-    if(grouped&&href==="/collaborateurs?tab=accounts")return pathname==="/collaborateurs";
-    return isNavigationItemActive(href,pathname,queryTab);
-  };
+  const sections=available;
+  const matches=(href:string)=>isNavigationItemActive(href,pathname,queryTab);
   const homeHref=activeRole?"/roles/"+activeRole:defaultDashboard(appRole,roleMetiers,primary);
   const visible=needle?sections.map(section=>({...section,items:section.items.filter(item=>clean(section.label+" "+item.label).includes(needle))})).filter(section=>section.items.length):sections;
   useEffect(() => {
-    setMobileOpen(false);setFilter("");setGroup(null);
+    setMobileOpen(false);setFilter("");setOpened({});
     const updateQuery = () => { const params = new URLSearchParams(window.location.search); setQueryTab(params.get("tab") ?? params.get("filter")); };
     updateQuery();
     window.addEventListener("popstate", updateQuery);
@@ -80,39 +65,56 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
     setQueryTab(params.get("tab") ?? params.get("filter")); setMobileOpen(false);
   };
   const current=sections.find(section=>section.items.some(item=>matches(item.href)));
-  const context=group===""?undefined:sections.find(section=>section.key===group)??current??sections[0];
-  const route=JSON.stringify([pathname,queryTab,activeRole]);
+  const direct=new Map(sections.flatMap(s=>s.items.map(i=>[i.href,i] as const)));
+  const quick=[
+    ["/production/conducteurs","Conducteurs","production"],
+    ["/production/regie","Régie en direct","antenne"],
+    ["/production/public","Messages du public","digital"],
+    ["/production/presentateur","Présentation et prompteur","mediatheque"],
+    ["/redaction?tab=missions","Missions et affectations","redaction"],
+  ].filter(([href])=>direct.has(href));
+  const navLink=(href:string,label:string,icon?:string)=>
+    <Link key={href} href={href} aria-current={matches(href)?"page":undefined} onClick={()=>selectLink(href)}>
+      {icon&&<NavigationIcon name={icon}/>}<span>{label}</span>
+    </Link>;
+  const menu=<nav className="aos-menu" aria-label="Espaces et fonctionnalités">
+    {!needle&&<>
+      {navLink(homeHref,"Tableau de bord","overview")}
+      {activeRole&&appRole==="admin"&&homeHref!=="/dashboard"&&navLink("/dashboard","Retour à l’administration","systeme")}
+      {!!quick.length&&<div className="aos-shortcuts"><small>Accès rapides</small>
+       {quick.map(([href,label,icon])=>navLink(href,label,icon))}</div>}
+      <small>{activeRole?"Mon poste":"Tous les espaces"}</small>
+    </>}
+    {visible.map(section=>{
+      const items=section.items.filter(i=>needle||i.href!==homeHref);
+      if(!items.length)return null;
+      const icon=section.key==="pilot"?"rapports":section.key;
+      if(items.length===1)return navLink(items[0].href,section.key==="pilot"?"TV+ Pilot":items[0].label,icon);
+      const open=!!needle||(opened[section.key]??(section.key===current?.key&&section.key!=="overview"||section.key==="role-tools"));
+      return <section key={section.key}>
+       <button type="button" aria-expanded={open} onClick={()=>{setFilter("");setOpened(v=>({...v,[section.key]:!open}))}}>
+        <NavigationIcon name={icon}/>{section.label}<span aria-hidden="true">{open?"−":"+"}</span>
+       </button>
+       {open&&items.map(i=>navLink(i.href,i.label))}
+      </section>
+    })}
+    {!visible.length&&<p role="status">Aucun outil trouvé.</p>}
+    {!needle&&!direct.has("/compte")&&navLink("/compte","Mon compte","collaborateurs")}
+  </nav>;
   const exit=async()=>{await supabase?.auth.signOut();router.replace("/login")};
   return <>
-    <aside className="aos-rail" data-compact={compact} aria-label="Navigation principale">
-      <Link className="aos-brand" aria-label="Accueil TV+ AOS" href={homeHref}>TV<span>+</span></Link>
-      {compact?<nav>{sections.map(section=>{
-       const icon=<NavigationIcon name={section.key==="pilot"?"rapports":section.key}/>;
-       return section.items.length===1?<Link key={section.key} title={section.label} aria-label={section.label} href={section.items[0].href} aria-current={matches(section.items[0].href)?"page":undefined}>{icon}</Link>:<button key={section.key} title={section.label} aria-label={section.label} aria-expanded={false} data-current={section.key===current?.key} onClick={()=>{setCompact(false);setGroup(section.key)}}>{icon}</button>
-      })}</nav>:<>
-      <nav>
-       {visible.map(section=><div key={section.key}>
-        {section.items.length===1?<Link href={section.items[0].href} aria-current={matches(section.items[0].href)?"page":undefined} onClick={()=>selectLink(section.items[0].href)}>
-         <NavigationIcon name={section.key==="pilot"?"rapports":section.key}/>{needle?section.items[0].label:section.label}
-        </Link>:<>
-        <button type="button" aria-expanded={!!needle||context===section} onClick={()=>{setFilter("");setGroup(!needle&&context===section?"":section.key)}}>
-         <NavigationIcon name={section.key==="pilot"?"rapports":section.key}/>{section.label}
-        </button>
-        {(needle||context===section)&&section.items.map(item=><Link key={item.href} href={item.href} aria-current={matches(item.href)?"page":undefined} onClick={()=>selectLink(item.href)}>{item.label}</Link>)}
-        </>}
-       </div>)}
-       {!visible.length&&<p>Aucun résultat</p>}
-      </nav>
-      <Link href="/compte">Mon compte</Link></>}
+    <aside className="aos-rail" data-collapsed={hidden} aria-label="Navigation principale">
+      <Link className="aos-brand" href={homeHref}>TV<span>+</span> AOS</Link>
+      <input type="search" aria-label="Rechercher un outil" placeholder="Rechercher un outil…" value={filter} onChange={e=>setFilter(e.target.value)}/>
+      {menu}
     </aside>
     <header className="os-bar">
       <div className="os-top">
-        <button className="os-icon" aria-label="Afficher ou masquer la navigation" aria-expanded={!compact} onClick={()=>setCompact(!compact)}><NavigationIcon name="systeme"/></button>
-        <button type="button" className="os-icon mobile-open" aria-label="Ouvrir le menu" aria-expanded={mobileOpen} aria-controls="os-drawer" onClick={()=>setMobileOpen(true)}>☰</button>
+        <button className="os-icon" aria-label="Afficher ou masquer la navigation" aria-expanded={!hidden} onClick={()=>setHidden(!hidden)}>☰ <span>Menu</span></button>
+        <button type="button" className="os-icon mobile-open" aria-label="Ouvrir le menu" aria-expanded={mobileOpen} aria-controls="os-drawer" onClick={()=>setMobileOpen(true)}>☰ <span>Menu</span></button>
         <Link className="os-logo" href={homeHref}><Image src="/tvplus-aos-icon.png" alt="" width={34} height={34} priority/> TV+ AOS</Link>
         <span className="workspace-name">{pathname==="/pilot"?"Pilot":"AOS"} <span>/ {pathname==="/pilot"?"Direction":current?.label||"Accueil"}</span></span>
         <Link className="switch-product" href={pathname==="/pilot"?homeHref:"/pilot"}>{pathname==="/pilot"?"TV+ AOS":"TV+ Pilot"} ↗</Link>
-        <input type="search" className="aos-search" aria-label="Rechercher un espace" placeholder="Rechercher un espace…" value={filter} onChange={e=>{setCompact(false);setFilter(e.target.value)}}/>
         {pathname!=="/compte"&&<NotificationCenter/>}
         <Link href="/compte" className="os-icon" title="Mon compte et notifications" aria-label="Mon compte et notifications"><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.7" fill="none"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></Link>
         {supabase&&<button type="button" className="os-icon" title="Se déconnecter" aria-label="Se déconnecter" onClick={exit}>
@@ -125,14 +127,7 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
       <aside id="os-drawer" className="os-drawer" ref={drawer} role="dialog" aria-modal="true" aria-label="Espaces de travail">
         <div><strong>TV+ AOS</strong><button className="os-icon" aria-label="Fermer le menu" onClick={()=>setMobileOpen(false)}>×</button></div>
         <input type="search" aria-label="Filtrer le menu" placeholder="Rechercher un outil" value={filter} onChange={e=>setFilter(e.target.value)}/>
-        {!visible.length&&<p role="status">Aucun outil trouvé.</p>}
-        {visible.map(section=>{
-          const open=!!needle||(expanded?.route===route?expanded.key===section.key:context?.key===section.key);
-          return <section key={section.key}><button type="button" aria-expanded={open} onClick={()=>setExpanded({route,key:open?null:section.key})}>
-            <NavigationIcon name={section.key}/>{section.label}<span aria-hidden="true">{open?"−":"+"}</span></button>
-            {open&&section.items.map(item=><Link key={item.href} href={item.href} aria-current={matches(item.href)?"page":undefined} onClick={()=>{setGroup(section.key);selectLink(item.href)}}>{item.label}</Link>)}
-          </section>
-        })}
+        {menu}
       </aside>
     </>}
   </>;
