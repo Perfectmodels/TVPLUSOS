@@ -6,6 +6,7 @@ import "./globals.css";
 import "./editorial.css";
 import "./welcome-eye.css";
 import "./welcome-intro.css";
+import "./aos-design.css";
 import { AppShell } from "@/components/app-shell";
 import { ActionConfirmation } from "@/components/action-confirmation";
 import { ToastViewport } from "@/components/toast-viewport";

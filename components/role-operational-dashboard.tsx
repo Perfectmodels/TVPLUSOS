@@ -1,4 +1,5 @@
 "use client";
+import {VisualLedger} from "@/components/visual-ledger";
 import {useCallback,useEffect,useRef,useState} from "react";
 import Link from "next/link";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -14,12 +15,11 @@ export function RoleOperationalDashboard({role,refreshKey,allowedPaths,onFilter}
  useEffect(()=>{void load();return()=>{++request.current}},[load,refreshKey]);
  useNewsroomRealtime(()=>void load(),["workspace_items","newsroom_items","production_subjects","production_conductors","production_guests","editorial_publications","editorial_archives"]);
  const metrics=data?.metrics??[],operational=metrics.filter(m=>!m.key.startsWith("task:")&&!["open","progress","overdue","completed"].includes(m.key)),tasks=metrics.filter(m=>m.key.startsWith("task:")),summary=metrics.filter(m=>["open","progress","overdue","completed"].includes(m.key));
- const value=(m:Metric)=>m.value===null?"—":m.value.toLocaleString("fr-FR");
  return <section className={css.dashboard} aria-label="Indicateurs métier">
  <header className={css.head}><div><small>TV+ AOS · Poste de travail</small><h2>Votre activité</h2><p>{data?new Date(data.date+"T12:00:00+01:00").toLocaleDateString("fr-FR",{dateStyle:"full",timeZone:"Africa/Libreville"}):"Journée en cours"}{data?" · Actualisé à "+new Date(data.generatedAt).toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit",timeZone:"Africa/Libreville"}):""}</p></div><button type="button" onClick={()=>void load()} disabled={busy}>{busy?"Actualisation…":"Actualiser"}</button></header>
  {error&&<p role="alert" className={css.error}>{error}</p>}{busy&&!data&&<p role="status" className={css.muted}>Chargement des indicateurs…</p>}
- {!!operational.length&&<div className={css.cards}>{operational.map(m=><div className={css.metric} key={m.key}><span>{m.label}</span><strong>{value(m)}</strong><small>{m.value===null?"Indisponible":m.hint}</small>{m.href&&allowedPaths.includes(m.href)&&<Link href={m.href}>Ouvrir ↗</Link>}</div>)}</div>}
- {!!summary.length&&<div className={css.summary}>{summary.map(m=><div key={m.key} data-alert={m.key==="overdue"&&!!m.value}><small>{m.label}</small><strong>{value(m)}</strong></div>)}</div>}
- {!!tasks.length&&<div className={css.work}><h3>Activité par type de tâche</h3><p>Les nombres correspondent aux tâches ouvertes de cet espace métier.</p><div className={css.cards}>{tasks.map(m=><button key={m.key} className={css.task} type="button" onClick={()=>m.taskType&&onFilter(m.taskType)}><span>{m.label}</span><strong>{value(m)}</strong><small>{m.value===null?"Indisponible":"Voir les tâches →"}</small></button>)}</div></div>}
+ {!!operational.length&&<VisualLedger title="Activité de mon espace" items={operational.map(m=>({...m,detail:m.value===null?"Indisponible":m.hint,action:m.href&&allowedPaths.includes(m.href)&&<Link href={m.href}>Ouvrir ↗</Link>}))}/>}
+ {!!summary.length&&<VisualLedger title="Suivi des missions" items={summary.map(m=>({...m,detail:m.key==="overdue"&&m.value?"À traiter":"Missions"}))}/>}
+ {!!tasks.length&&<VisualLedger title="Tâches ouvertes par type" items={tasks.map(m=>({...m,action:<button type="button" disabled={!m.taskType} onClick={()=>m.taskType&&onFilter(m.taskType)}>Voir les tâches →</button>}))}/>}
  </section>
 }

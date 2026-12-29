@@ -196,3 +196,12 @@
 .room .overtime{color:#ffb4ab}
 @media(max-width:700px){.room{padding:12px;gap:12px}}
 }
+.consoleLive{background:repeating-radial-gradient(circle at 110% 5%,transparent 0 14px,#79caff33 15px 16px),linear-gradient(115deg,#102861,#124df4);border:0;border-radius:15px}
+.consoleSequence[data-live=true]{background:#2459eb;color:white;border-color:#2459eb}
+.consoleSequence[data-live=true] :is(small,.sequenceMeta,.groupLabel){color:#eef5ff}
+@container (min-width:900px){
+.consoleGrid{grid-template-columns:minmax(0,1.65fr) minmax(310px,1fr)}
+.consoleRundown{grid-column:1;grid-row:1}
+.consoleSide{grid-column:2;grid-row:1/3;grid-template-columns:minmax(0,1fr)}
+.consoleScripts{grid-column:1;grid-row:2}
+}

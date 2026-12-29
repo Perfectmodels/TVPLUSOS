@@ -1,4 +1,5 @@
 "use client";
+import {VisualLedger} from "@/components/visual-ledger";
 import Link from "next/link";
 import {useCallback,useEffect,useRef,useState} from "react";
 import {authenticatedRequest} from "@/lib/api-client";
@@ -61,10 +62,7 @@ export function AdministrativeDesk(){
    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-lg font-bold">À traiter</h2>
     <button className={link} disabled={busy} onClick={()=>void refresh()}>{busy?"Actualisation…":"Actualiser · "+stamp+" Libreville"}</button>
    </div>
-   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{queues.map(q=><Link className={card+" hover:border-blue-400"} href={q.path} key={q.path}>
-    <span className="text-sm font-semibold">{q.label}</span><strong className={"my-2 block text-3xl "+(q.n?"text-red-700":"text-slate-700")}>{q.n??(busy?"…":"—")}</strong>
-    <span className="text-sm text-slate-600">{q.n==null&&!busy?"Données indisponibles":q.hint} →</span>
-   </Link>)}</div>
+   <VisualLedger title="Demandes et accès" items={queues.map(q=>({label:q.label,value:q.n??null,detail:q.n==null?(busy?"Chargement…":"Données indisponibles"):q.hint,action:<Link href={q.path}>Ouvrir ↗</Link>}))}/>
    <div className="grid gap-4 xl:grid-cols-2">
     <section className={card}><h2 className="mb-3 text-lg font-bold">Gestion administrative</h2>
      <div className="grid gap-2 sm:grid-cols-2">{controls.map(([title,hint,path])=><Link className={link} key={path} href={path}>{title}<span className="block text-xs font-normal text-slate-600">{hint}</span></Link>)}</div>

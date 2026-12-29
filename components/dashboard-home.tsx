@@ -1,4 +1,5 @@
 "use client";
+import {VisualLedger} from "./visual-ledger";
 import Link from "next/link";
 import {useEffect,useState} from "react";
 import {useRouter} from "next/navigation";
@@ -44,7 +45,10 @@ export function Attendance({hr}:{hr:boolean}){
  <PageHeader eyebrow="Administration" title={hr?"Ressources humaines":"Pointage du personnel"} description={hr?"Vérifiez les coordonnées, les matricules et les statuts du personnel.":"Journée du "+new Date().toLocaleDateString("fr-FR",{timeZone:"Africa/Libreville"})+" à Libreville. Une arrivée non enregistrée ne confirme pas une absence."} actions={<Link className="rounded-lg bg-blue-700 px-4 py-3 font-bold text-white" href={hr?"/collaborateurs":"/pointage"}>{hr?"Annuaire et dossiers":"Registre complet"}</Link>}/>
  <div className="space-y-4 p-4 sm:p-6">
  {error&&<p role="alert" className="rounded-xl bg-red-50 p-4 text-red-800">{error} <button onClick={()=>void reload()} className="underline">Actualiser</button></p>}
- <div className={"grid grid-cols-2 gap-3 "+(hr?"lg:grid-cols-5":"lg:grid-cols-4")}>{choices.map(([k,label])=><button type="button" aria-pressed={filter===k} onClick={()=>setFilter(k)} key={k} className={"rounded-xl border p-4 text-left "+(filter===k?"border-blue-600 bg-blue-50 ring-1 ring-blue-600":"bg-white")}><span className="block text-sm font-medium text-slate-700">{label}</span><strong className="text-2xl text-slate-900">{error?"—":list.filter(r=>matches(r,k)).length}</strong></button>)}</div>
+ <VisualLedger title={hr?"Répartition du personnel":"Pointage du jour"} items={choices.map(([k,label])=>({
+   label,value:error?null:list.filter(r=>matches(r,k)).length,
+   action:<button type="button" aria-pressed={filter===k} onClick={()=>setFilter(k)}>{filter===k?"Sélectionné":"Filtrer →"}</button>
+ }))}/>
  {hr&&<div className="flex flex-wrap justify-between gap-2 text-sm"><p>Une fiche figure aussi dans les fiches à compléter si son matricule, son téléphone ou son courriel manque.</p><Link href="/dashboard/pointage" className="font-bold text-blue-800">Suivre les présences →</Link></div>}
  <section className="rounded-2xl border bg-white p-4 text-slate-900">
  <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-bold">{choices.find(c=>c[0]===filter)?.[1]} {!error&&"· "+rows.length}</h2>
