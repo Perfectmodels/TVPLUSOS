@@ -1,64 +1,13 @@
-import { NextResponse } from "next/server";
-import { authorizeUser } from "@/lib/admin-api";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function librevilleDateTime() {
-  const now = new Date();
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Africa/Libreville",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(now);
-  const time = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Libreville",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).format(now);
-  return { day: parts, time };
-}
-
-export async function POST(request: Request) {
-  const authorization = await authorizeUser(request);
-  if ("response" in authorization) return authorization.response;
-  if (!["admin", "rh", "pointeur"].includes(authorization.appRole)) {
-    return NextResponse.json({ error: "Le pointage est réservé aux administrateurs, aux RH et aux pointeurs." }, { status: 403 });
-  }
-  let body: unknown;
-  try { body = await request.json(); } catch {
-    return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
-  }
-  if (!isRecord(body) || Object.keys(body).some((key) => key !== "memberId" && key !== "action") || typeof body.memberId !== "string" || !UUID.test(body.memberId) || (body.action !== "arrivee" && body.action !== "depart")) {
-    return NextResponse.json({ error: "Les informations du pointage sont invalides." }, { status: 400 });
-  }
-  const { day, time } = librevilleDateTime();
-  const { data, error } = await authorization.client.rpc("record_attendance", {
-    p_member_id: body.memberId,
-    p_action: body.action,
-    p_actor_id: authorization.userId,
-    p_jour: day,
-    p_heure: time,
-  });
-  if (error) {
-    const status = error.code === "P0002" ? 404 : error.code === "23514" ? 409 : 500;
-    return NextResponse.json({ error: error.message }, { status });
-  }
-  if (!isRecord(data) || typeof data.membre_id !== "string") {
-    return NextResponse.json({ error: "Le serveur n’a pas confirmé le pointage." }, { status: 500 });
-  }
-  await authorization.client.from("activity_log").insert({
-    actor_id: authorization.userId,
-    role_key: "pointage",
-    entity_id: data.membre_id,
-    action: "update",
-    summary: `${body.action === "arrivee" ? "Arrivée" : "Départ"} pointée pour le ${day} à ${time.slice(0, 5)}`,
-  });
-  return NextResponse.json({ pointage: { membre_id: data.membre_id, jour: data.jour, arrivee: data.arrivee, depart: data.depart } });
+import {NextResponse} from "next/server";
+import {authorizeUser} from "@/lib/admin-api";
+import {attendanceUuid,object} from "@/lib/attendance-input";
+// Compatibility endpoint for the existing desk; old 'pointeur' is NOT an acceptance
+// permission. All mutations go through the same reception authorization and audit.
+export async function POST(request:Request){
+ const a=await authorizeUser(request);if("response" in a)return a.response;
+ const body=await request.json().catch(()=>null);
+ if(!object(body)||Object.keys(body).some(k=>k!=="memberId"&&k!=="action")||typeof body.memberId!=="string"||!attendanceUuid.test(body.memberId)||!["arrivee","depart"].includes(String(body.action)))return NextResponse.json({error:"Informations de pointage invalides."},{status:400});
+ const r=await a.client.rpc("attendance_record",{p_actor:a.userId,p_member:body.memberId,p_action:body.action,p_mode:"reception",p_reason:null,p_note:"",p_lat:null,p_lon:null,p_accuracy:null,p_measured_at:null});
+ if(r.error||!r.data)return NextResponse.json({error:r.error?.code==="42501"?"Habilitation accueil requise.":r.error?.code==="23514"?r.error.message:"Pointage non confirmé."},{status:r.error?.code==="42501"?403:r.error?.code==="23514"?409:503});
+ return NextResponse.json(r.data,{status:201});
 }
