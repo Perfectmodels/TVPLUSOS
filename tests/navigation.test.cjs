@@ -113,7 +113,7 @@ test("Le menu expose des pages réelles, y compris le suivi et le répertoire", 
   for (const [, href] of html.matchAll(/href="([^"#]+)"/g)) {
     const cleanPath = href.split("?")[0];
     const route = cleanPath.startsWith("/production/scanner/") ? "/production/scanner/[station]" : cleanPath.startsWith("/administration/") ? "/administration/[section]" : cleanPath;
-    assert.ok(fs.existsSync(path.join(root, "app", route, "page.tsx")), `Page absente : ${href}`);
+    assert.ok(["page.tsx","page.jsx"].some(file => fs.existsSync(path.join(root, "app", route, file))), `Page absente : ${href}`);
   }
   assert.ok(html.includes("TV+ AOS"));
 });

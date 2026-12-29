@@ -80,7 +80,7 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
     setQueryTab(params.get("tab") ?? params.get("filter")); setMobileOpen(false);
   };
   const current=sections.find(section=>section.items.some(item=>matches(item.href)));
-  const context=sections.find(section=>section.key===group)??current??sections[0];
+  const context=group===""?undefined:sections.find(section=>section.key===group)??current??sections[0];
   const route=JSON.stringify([pathname,queryTab,activeRole]);
   const exit=async()=>{await supabase?.auth.signOut();router.replace("/login")};
   return <>
@@ -88,10 +88,14 @@ export function Sidebar({activeRole=null}:{activeRole?:RoleKey|null}={}) {
       <Link className="aos-brand" href={homeHref}>TV<span>+</span> <small>{pathname==="/pilot"?"Pilot":"AOS"}</small></Link>
       <nav>
        {visible.map(section=><div key={section.key}>
-        <button type="button" aria-expanded={context===section} onClick={()=>setGroup(section.key)}>
+        {section.items.length===1?<Link href={section.items[0].href} aria-current={matches(section.items[0].href)?"page":undefined} onClick={()=>selectLink(section.items[0].href)}>
+         <NavigationIcon name={section.key==="pilot"?"rapports":section.key}/>{needle?section.items[0].label:section.label}
+        </Link>:<>
+        <button type="button" aria-expanded={!!needle||context===section} onClick={()=>{setFilter("");setGroup(!needle&&context===section?"":section.key)}}>
          <NavigationIcon name={section.key==="pilot"?"rapports":section.key}/>{section.label}
         </button>
         {(needle||context===section)&&section.items.map(item=><Link key={item.href} href={item.href} aria-current={matches(item.href)?"page":undefined} onClick={()=>selectLink(item.href)}>{item.label}</Link>)}
+        </>}
        </div>)}
        {!visible.length&&<p>Aucun résultat</p>}
       </nav>

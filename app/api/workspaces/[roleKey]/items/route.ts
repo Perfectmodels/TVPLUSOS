@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authorizeWorkspaceItems,isPersonalTaskAccess } from "@/lib/admin-api";
-import { WORKSPACES } from "@/lib/workspaces";
+import { WORKSPACES, isWorkflowStatus } from "@/lib/workspaces";
 import { isRoleKey } from "@/lib/types";
 import { parseWorkspaceItemChanges } from "@/lib/workspace-validation";
 
@@ -41,6 +41,13 @@ export async function GET(
       .is("archived_at", null)
       .order("created_at", { ascending: false })
       .range(offset, offset + pageSize - 1);
+  const paramsFilter=new URL(request.url).searchParams;
+  const status=paramsFilter.get("status"), type=paramsFilter.get("type");
+  if(status==="open"||status==="overdue"){
+    itemsQuery=itemsQuery.neq("status","termine");
+    if(status==="overdue")itemsQuery=itemsQuery.lt("due_at",new Date().toISOString());
+  }else if(status&&isWorkflowStatus(status))itemsQuery=itemsQuery.eq("status",status);
+  if(type&&type!=="all"&&WORKSPACES[access.roleKey].types.some(t=>t.value===type))itemsQuery=itemsQuery.eq("type",type);
   if(personal)itemsQuery=itemsQuery.or("assigned_to.eq."+access.authorization.userId+",and(assigned_to.is.null,created_by.eq."+access.authorization.userId+")");
   let assigneesQuery=access.authorization.client
       .from("profiles")

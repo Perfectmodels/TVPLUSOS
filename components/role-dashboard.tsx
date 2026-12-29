@@ -5,7 +5,7 @@ import {ServiceTaskBoard} from "./service-task-board";
 import {TEAM_SUPERVISORS,isPersonalWorkspace} from "@/lib/role-catalog";
 import css from "./role-workstation.module.css";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { canAccessProductionModule } from "@/lib/production";
 import {canOpenRole,roleDashboardTools} from "@/lib/dashboard-navigation";
 import {RoleToolPanel} from "@/components/role-tool-panel";
@@ -129,17 +129,19 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
   const [typeFilter,setTypeFilter]=useState("all");
   const [refreshKey,setRefreshKey]=useState(0);
   const refreshDashboard=useCallback(()=>setRefreshKey(k=>k+1),[]);
-  const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all">("all");
+  const [statusFilter, setStatusFilter] = useState<WorkflowStatus | "all" | "open" | "overdue">("all");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const requestId=useRef(0);
   const loadWorkspace = useCallback(async (offset = 0, append = false) => {
+    const token=++requestId.current;
     if (append) setLoadingMore(true);
     else setLoading(true);
     setError(null);
     try {
       const payload = await authenticatedRequest(
-        `/api/workspaces/${config.key}/items?offset=${offset}`,
+        `/api/workspaces/${config.key}/items?offset=${offset}&status=${encodeURIComponent(statusFilter)}&type=${encodeURIComponent(typeFilter)}`,
       );
       if (
         !isRecord(payload) ||
@@ -151,22 +153,23 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       ) {
         throw new Error("Les données de cet espace métier sont invalides.");
       }
+      if(token!==requestId.current)return;
       const pageItems = payload.items as WorkspaceItem[];
       setItems((current) => (append ? [...current, ...pageItems] : pageItems));
       setAssignees(payload.assignees as WorkspaceAssignee[]);
       setHasMore(payload.hasMore);
       setNextOffset(offset + pageItems.length);
     } catch (loadError) {
+      if(token!==requestId.current)return;
       setError(
         loadError instanceof Error
           ? loadError.message
           : "Impossible de charger cet espace métier.",
       );
     } finally {
-      if (append) setLoadingMore(false);
-      else setLoading(false);
+      if(token===requestId.current){setLoadingMore(false);setLoading(false);}
     }
-  }, [config.key]);
+  }, [config.key,statusFilter,typeFilter]);
 
   useNewsroomRealtime(() => { void loadWorkspace(0, false); }, ["workspace_items"]);
 
@@ -185,7 +188,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
     const query = search.trim().toLowerCase();
     return items.filter(
       (item) =>
-        (statusFilter === "all" || item.status === statusFilter) && (typeFilter==="all"||item.type===typeFilter) &&
+        (statusFilter === "all" || item.status === statusFilter || (statusFilter==="open"&&item.status!=="termine") || (statusFilter==="overdue"&&item.status!=="termine"&&!!item.due_at&&Date.parse(item.due_at)<Date.now())) && (typeFilter==="all"||item.type===typeFilter) &&
         (!query ||
           item.title.toLowerCase().includes(query) ||
           item.description.toLowerCase().includes(query) ||
@@ -268,6 +271,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       setNotice(editingItem ? "La tâche a été mise à jour." : "La tâche a été créée.");
       setIsFormOpen(false);
       setRefreshKey(k=>k+1);
+      void loadWorkspace(0,false);
     } catch (saveError) {
       setError(
         saveError instanceof Error ? saveError.message : "Impossible d’enregistrer cette tâche.",
@@ -290,6 +294,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
       setNotice("La tâche a été archivée.");
       setArchiveTarget(null);
       setRefreshKey(k=>k+1);
+      void loadWorkspace(0,false);
     } catch (archiveError) {
       setError(
         archiveError instanceof Error ? archiveError.message : "Impossible d’archiver cette tâche.",
@@ -311,7 +316,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           <RolePrimaryModule role={config.key} tools={tools} onRefresh={refreshDashboard}/>}
         </section>
         {["directeur_information","president_directeur_general"].includes(config.key)&&!denied.some(m=>["overview","timeline","writing","guests","presenter"].includes(m))&&<Direction links={tools}/>}
-        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={type=>{setTypeFilter(type);setStatusFilter("all");setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
+        <RoleOperationalDashboard role={config.key} refreshKey={refreshKey} allowedPaths={tools.map(t=>t.href)} onFilter={(type,status)=>{setTypeFilter(type);setStatusFilter(status);setSearch("");document.getElementById("role-work-list")?.scrollIntoView({block:"start",behavior:"smooth"});}}/>
         {!administrative&&<details className="rounded-xl border bg-white p-4"><summary className="cursor-pointer font-semibold text-navy">Autres outils de mon poste</summary><RoleToolPanel role={config.key} tools={tools}/></details>}
         {TEAM_SUPERVISORS.some(r=>r===config.key)&&canTasks&&<ServiceTaskBoard role={config.key}/>}
         {["directeur_information","redacteur_en_chef","chef_edition"].includes(config.key)&&canAccessProductionModule("pointeur",[config.key],"newsroom",denied)&&<FieldInbox/>}
@@ -499,7 +504,7 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
           </section>
         )}
 
-        <section id="role-work-list" className="scroll-mt-4 overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
+        <section id="role-work-list" className="scroll-mt-24 overflow-hidden rounded-card border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-col flex-wrap gap-2 border-b border-slate-200 p-4 lg:flex-row lg:items-center">
             <div className="basis-full">
               <h2 className="font-bold text-navy">{workspace.collectionLabel}</h2>
@@ -514,17 +519,20 @@ function WorkspaceRoleDashboard({ config }: { config: RoleConfig }) {
               placeholder={legal?"Référence, partie, responsable…":secretary?"Contact, salle, objet…":"Rechercher…"}
               className="min-w-0 rounded-lg border border-slate-300 px-3 py-2 text-sm lg:w-64"
             />
+            {(search||typeFilter!=="all"||statusFilter!=="all")&&<button type="button" className="text-blue-700" onClick={()=>{setSearch("");setTypeFilter("all");setStatusFilter("all")}}>Effacer les filtres</button>}
             <select aria-label="Filtrer par type de tâche" value={typeFilter} onChange={e=>setTypeFilter(e.target.value)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"><option value="all">Tous les types</option>{workspace.types.map(t=><option value={t.value} key={t.value}>{t.label}</option>)}</select>
             <select
               aria-label="Filtrer les tâches par statut"
               value={statusFilter}
               onChange={(event) => {
                 const status = event.target.value;
-                setStatusFilter(isWorkflowStatus(status) ? status : "all");
+                setStatusFilter(status==="overdue"||status==="open"||isWorkflowStatus(status) ? status : "all");
               }}
               className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
               <option value="all">Tous les statuts</option>
+              <option value="open">Tâches ouvertes</option>
+              <option value="overdue">En retard</option>
               {WORKFLOW_STATUSES.map((status) => (
                 <option key={status.value} value={status.value}>
                   {status.label}
