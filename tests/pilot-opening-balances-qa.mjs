@@ -1,0 +1,16 @@
+import {readFile} from 'node:fs/promises';import assert from 'node:assert/strict';import {MODULES,actions,canRead,canWrite} from '../lib/pilot-model.js';
+const {PGlite}=await import(process.env.PGLITE_MODULE||'@electric-sql/pglite');const db=new PGlite();const actor='11111111-1111-4111-8111-111111111111';
+await db.exec('create role anon;create role authenticated;create role service_role bypassrls;create table public.profiles(id uuid primary key,role text,role_metier text,role_metiers text[]);create table public.membres(id uuid primary key);');
+await db.exec(await readFile(new URL('../supabase/migrations/20261229115852_tvplus_pilot.sql',import.meta.url),'utf8'));
+await db.exec(await readFile(new URL('../supabase/migrations/20261229163607_pilot_opening_balances.sql',import.meta.url),'utf8'));
+const save=(account,amount,date='2026-12-29',proof='RELEVÉ-TEST')=>db.query("insert into public.tv_pilot_records(kind,data,unique_key)values('opening_balances',$1::jsonb,$2)",[JSON.stringify({account,date,amount,proof,status:'Brouillon'}),account+'|'+date]);
+await save('Banque',-5000);await save('Caisse',0);await save('Mobile Money',50000);
+await assert.rejects(save('Caisse',-100,'2026-12-28'),/check constraint/);
+await assert.rejects(save('Banque',1000),/duplicate key/);
+await assert.rejects(save('Banque',100,'2026-12-28',''),/check constraint/);
+await assert.rejects(db.query("insert into public.tv_pilot_records(kind,data,unique_key)values('opening_balances',$1::jsonb,null)",[JSON.stringify({account:'Banque',date:'2026-12-27',amount:100,proof:'ref',status:'Brouillon'})]),/check constraint/);
+assert.equal(Number((await db.query("select count(*) n from public.tv_pilot_records where kind='transactions'")).rows[0].n),0);
+assert.ok(canRead('pdg','opening_balances'));assert.ok(canWrite('finance','opening_balances'));assert.equal(canWrite('pdg','opening_balances'),false);assert.equal(canRead('admin','opening_balances'),false);assert.deepEqual(actions('pdg','opening_balances',{status:'Brouillon'}),['Validé']);assert.deepEqual(actions('finance','opening_balances',{status:'Brouillon'}),[]);
+assert.ok(MODULES.opening_balances.locked);
+await db.exec('set role authenticated');await assert.rejects(db.query("select * from public.tv_pilot_records"),/permission denied/);
+await db.close();console.log('PASS: signed bank amount, zero cash, non-negative cash, unique reference, private register, role workflow, no financial movement');
