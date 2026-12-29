@@ -40,6 +40,7 @@ export function getNavigationSections(appRole: AppRole | null, roles: RoleKey[],
       { href: "/numerique", label: "Publications et calendrier", module: "digital" },
     ] },
     { key: "mediatheque", label: "Médiathèque", items: [{ href: "/archives", label: "Archives et droits", module: "archives" }] },
+    { key: "pilot", label: "TV+ Pilot", items: [{href:"/pilot",label:"Gestion administrative et financière"}] },
     { key: "collaborateurs", label: "Collaborateurs", items: [
       { href: "/collaborateurs", label: "Gestion du personnel", personnel: true },
       { href: "/administration/inscriptions", label: "Demandes d’inscription", adminOnly: true },

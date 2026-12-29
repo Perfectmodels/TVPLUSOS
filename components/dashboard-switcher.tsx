@@ -14,7 +14,7 @@ export function DashboardSwitcher({activeRole}:{activeRole:RoleKey|null}){
  const [pending,startTransition]=useTransition();
  const options=dashboardOptions(appRole,roles);
  if(!options.length)return null;
- const current=activeRole?"/roles/"+activeRole:options.some(o=>o.href===pathname)?pathname:"";
+ const current=pathname==="/pilot"?pathname:activeRole?"/roles/"+activeRole:options.some(o=>o.href===pathname)?pathname:"";
  const active=options.find(o=>o.href===current);
  return <section className={styles.switcher} aria-label="Navigation entre tableaux de bord">
    <div className={styles.icon} aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
