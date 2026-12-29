@@ -3,6 +3,7 @@ import {authorizeUser} from '@/lib/admin-api';
 import {ROLE_CATALOG} from '@/lib/role-catalog';
 import {MODULES,PILOT_EDITABLE,canRead,canWrite,actions} from '@/lib/pilot-model';
 import {pilotAccess,scopedByRole,SERVICE_MAP} from '@/lib/pilot-access';
+import {pilotSyncToken,samePilotRevision} from '@/lib/pilot-sync';
 export const dynamic='force-dynamic';
 const J=(data,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private, no-store'}});
 class PilotError extends Error{constructor(status,message){super(message);this.status=status}}
@@ -26,7 +27,7 @@ function queryScope(c,k){const broad=c.access.roles.some(r=>canRead(r,k)&&!['emp
 async function listRecords(c,k){let query=c.db.from('tv_pilot_records').select('*').eq('kind',k).order('created_at',{ascending:false}).limit(1001);const scope=queryScope(c,k);if(scope){if(!scope.ids.length&&!scope.services.length)return [];const clauses=[];if(scope.ids.length)clauses.push(`employee_id.in.(${scope.ids.join(',')})`);if(scope.services.length)clauses.push(`and(employee_id.is.null,service.in.(${scope.services.map(s=>`"${s}"`).join(',')}))`);query=query.or(clauses.join(','));}const {data,error}=await query;dbError(error);return data.map(raw=>({...parse(raw),...(k==='opening_balances'?{canValidate:c.access.roles.includes('pdg')&&raw.created_by!==c.a.userId}: {})})).filter(r=>can(c,k,r)).map(r=>redact(c,k,r));}
 async function getState(c){const sets={},limits=[];const allowed=Object.keys(MODULES).filter(k=>c.access.roles.some(r=>canRead(r,k)));
  if(allowed.includes('employees'))sets.employees=c.employees.filter(r=>can(c,'employees',r));
- if(allowed.includes('attendance')){const people=c.employees.filter(r=>can(c,'attendance',r));const ids=people.map(e=>e.id);let rows=[];if(ids.length){const {data,error}=await c.db.from('pointages').select('id,membre_id,jour,arrivee,depart').in('membre_id',ids).order('jour',{ascending:false}).limit(1001);dbError(error);rows=data.map(r=>({id:r.id,employee:r.membre_id,date:r.jour,arrival:r.arrivee?.slice(0,5),departure:r.depart?.slice(0,5),service:c.memberServices[r.membre_id],status:r.depart?'Validé':r.arrivee?'Présent':'À justifier'}));}if(rows.length>1000){limits.push('attendance');rows.length=1000}sets.attendance=rows;}
+ if(allowed.includes('attendance')){const people=c.employees.filter(r=>can(c,'attendance',r));const ids=people.map(e=>e.id);let rows=[];if(ids.length){const {data,error}=await c.db.from('pointages').select('id,membre_id,jour,arrivee,depart').in('membre_id',ids).order('jour',{ascending:false}).limit(1001);dbError(error);const activeIds=data.filter(r=>r.arrivee&&!r.depart).map(r=>r.id),away=new Set();for(let i=0;i<activeIds.length;i+=150){const movement=await c.db.from('attendance_movements').select('pointage_id').in('pointage_id',activeIds.slice(i,i+150)).is('return_at',null);dbError(movement.error);for(const m of movement.data)away.add(m.pointage_id);}rows=data.map(r=>({id:r.id,employee:r.membre_id,date:r.jour,arrival:r.arrivee?.slice(0,5),departure:r.depart?.slice(0,5),service:c.memberServices[r.membre_id],status:r.depart?'Validé':away.has(r.id)?'Sortie temporaire':r.arrivee?'Présent':'À justifier'}));}if(rows.length>1000){limits.push('attendance');rows.length=1000}sets.attendance=rows;}
  const kinds=allowed.filter(k=>PILOT_EDITABLE.includes(k));for(let i=0;i<kinds.length;i+=4){const batch=await Promise.all(kinds.slice(i,i+4).map(async k=>[k,await listRecords(c,k)]));for(const [k,rows] of batch){if(rows.length>1000){limits.push(k);rows.length=1000}sets[k]=rows;}}
  let accounts=[],grants=[],history=[];if(c.access.roles.includes('pdg')||c.access.roles.includes('admin')){const [p,g]=await Promise.all([c.db.from('profiles').select('id,nom,role,role_metier,role_metiers').order('nom').limit(1000),c.db.from('tv_pilot_access').select('account_id,business_role')]);dbError(p.error);dbError(g.error);accounts=p.data;grants=g.data;}if(c.access.roles.includes('pdg')){const h=await c.db.from('tv_pilot_audit').select('id,action,kind,detail,created_at').order('created_at',{ascending:false}).limit(100);dbError(h.error);history=h.data;}
  return {sets,limits,profile:{roles:c.access.roles,services:c.access.services,memberId:c.access.memberId},accounts,grants,history,date:day()};}
@@ -52,5 +53,20 @@ async function convertQuote(c,b){
 }
 async function grant(c,b){if(!c.access.roles.includes('pdg')||!UUID.test(b.accountId||'')||!['finance','commercial'].includes(b.role)||typeof b.enabled!=='boolean')fail(403,'Habilitation réservée à la direction générale.');const {error}=await c.db.rpc('tv_pilot_grant',{p_actor:c.a.userId,p_account:b.accountId,p_role:b.role,p_enable:b.enabled});dbError(error);return {ok:true};}
 function errorResponse(e){if(e instanceof PilotError)return J({error:e.message},e.status);console.error('Pilot failure',e?.name);return J({error:'TV+ Pilot indisponible. Aucune action confirmée.'},503);}
-export async function GET(req){try{const c=await context(req);if('response' in c)return c.response;return J(await getState(c));}catch(e){return errorResponse(e)}}
+async function readRevision(db){const r=await db.from('tv_pilot_sync_revision').select('revision').eq('singleton',true).single();dbError(r.error);if(!UUID.test(r.data?.revision||''))fail(503,'Synchronisation Pilot indisponible.');return r.data.revision;}
+export async function GET(req){try{
+ const first=await authorizeUser(req);if('response' in first)return first.response;
+ const known=new URL(req.url).searchParams.get('revision')||'';
+ for(let attempt=0;attempt<3;attempt++){
+  const before=await readRevision(first.client),date=day(),revision=pilotSyncToken(before,first.userId,date);
+  // Unchanged requests still verify the current session. Access changes touch the marker.
+  if(known===revision)return J({unchanged:true,revision,date});
+  // Re-read the access scope after taking the marker: never reuse an older role snapshot.
+  const c=await context(req);if('response' in c)return c.response;
+  if(c.a.userId!==first.userId)fail(403,'Session modifiée.');
+  const state=await getState(c),after=await readRevision(c.db);
+  if(samePilotRevision(before,after)&&state.date===date)return J({...state,revision});
+ }
+ fail(503,'Des écritures sont en cours. Réessayez dans un instant.');
+}catch(e){return errorResponse(e)}}
 export async function POST(req){try{const c=await context(req);if('response' in c)return c.response;const raw=await req.text();if(raw.length>32768)fail(413,'Requête volumineuse.');let b;try{b=JSON.parse(raw)}catch{fail(400,'Requête invalide.');}const f={save,transition:change,settle,grant,convert_quote:convertQuote}[b?.action];if(!f)fail(400,'Action inconnue.');return J(await f(c,b));}catch(e){return errorResponse(e)}}
