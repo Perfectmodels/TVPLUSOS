@@ -3,6 +3,7 @@ import {authorizeUser} from '@/lib/admin-api';
 import {validDate,WEB_SLOTS,entryFor,slotStatus,validateEntries} from '@/lib/web-planning';
 import {cleanDailyRows,UUID} from '@/lib/editorial-daily';
 import {ROLE_CATALOG} from '@/lib/role-catalog';
+import {isRoleKey} from '@/lib/types';
 export const dynamic='force-dynamic';
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'private,no-store'}});
 export async function GET(req:Request){
@@ -23,7 +24,7 @@ export async function GET(req:Request){
   a.client.from('staff_account_links').select('account_id,member_id,linked_at').limit(1000)
  ]);
  if(staff.error||red.error||w.error||links.error)return json({error:'Bilans du personnel indisponibles.'},503);
- const permitted=(p:any)=>broad||p.id===own||editorial&&(ROLE_CATALOG as any)[p.role]?.service==='redaction'||web&&(ROLE_CATALOG as any)[p.role]?.service==='web';
+ const permitted=(p:{id:string;role:unknown})=>broad||p.id===own||isRoleKey(p.role)&&(editorial&&ROLE_CATALOG[p.role].service==='redaction'||web&&ROLE_CATALOG[p.role].service==='web');
  const people=(staff.data||[]).filter(permitted);
  if(member&&!people.some(p=>p.id===member))return json({error:'Collaborateur hors périmètre.'},403);
  const ids=new Set(people.filter(p=>!member||p.id===member).map(p=>p.id));

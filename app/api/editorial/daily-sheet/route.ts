@@ -31,7 +31,7 @@ export async function PUT(req:Request){
  if(last.error||staff.error||!n)return fail('Registre indisponible.',503);
  if((last.data?.revision||0)!==b.revision)return fail('Une autre version existe. Rechargez la fiche.',409);
  const names=new Map((staff.data||[]).map(r=>[r.id,r.nom]));
- const previous=new Map((last.data?.entries||[]).map((r:any)=>[r.memberId,r.name]));
+ const previous=new Map((cleanDailyRows(last.data?.entries)||[]).map(r=>[r.memberId,r.name]));
  for(const row of rows){const name=names.get(row.memberId)||previous.get(row.memberId);if(typeof name!=='string')return fail('Collaborateur hors du service rédaction.');row.name=name}
  const {data,error}=await a.client.from('editorial_daily_sheets').insert({date:b.date,revision:b.revision+1,entries:rows,observations:b.observations.trim(),prepared_by:a.userId,prepared_by_name:n}).select(columns).single();
  if(error?.code==='23505')return fail('Une nouvelle version existe. Rechargez.',409);
