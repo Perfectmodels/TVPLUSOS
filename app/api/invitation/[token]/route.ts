@@ -2,6 +2,8 @@ import {guestPassKey} from "@/lib/guest-pass-key";
 import {randomUUID} from "node:crypto";
 import {createGuestQrToken} from "@/lib/guest-qr";
 import QRCode from "qrcode";
+import {editionTopics} from "@/lib/guest-whatsapp";
+import {timeSlot} from "@/lib/show-catalog";
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Libreville"}).format(new Date());
 import {createClient} from "@supabase/supabase-js";
 import {NextResponse} from "next/server";
@@ -15,9 +17,23 @@ export async function GET(_request:Request,{params}:{params:{token:string}}){
  if(!valid(params.token))return fail("Invitation indisponible.",404);
  const l=await client.from("production_guest_invitation_links").select("guest_id,expires_at,response").eq("token",params.token).gt("expires_at",new Date().toISOString()).maybeSingle();
  if(l.error)return fail("Service indisponible.",503);if(!l.data)return fail("Lien expiré ou invalide.",410);
- const g=await client.from("production_guests").select("name,show_name,air_date,stage").eq("id",l.data.guest_id).is("archived_at",null).maybeSingle();
+ const g=await client.from("production_guests").select("name,show_name,air_date,stage,conductor_id").eq("id",l.data.guest_id).is("archived_at",null).maybeSingle();
  if(g.error)return fail("Service indisponible.",503);if(!g.data)return fail("Invitation indisponible.",404);
- return NextResponse.json({available:g.data.air_date===today()&&g.data.stage!=="finished",name:g.data.name,show:g.data.show_name,date:g.data.air_date,response:l.data.response==="pending"&&g.data.stage!=="invite_sent"?"closed":l.data.response},{headers});
+ let show=g.data.show_name,topics="",presenter="",slot="";
+ if(g.data.conductor_id){
+  const [edition,items]=await Promise.all([
+   client.from("production_conductors").select("name,edition_theme,presenter_name,planned_start,planned_duration_seconds").eq("id",g.data.conductor_id).eq("air_date",g.data.air_date).is("archived_at",null).maybeSingle(),
+   client.from("production_subjects").select("title,block_title,subject_type").eq("conductor_id",g.data.conductor_id).is("archived_at",null).is("hidden_at",null).order("position").limit(100)
+  ]);
+  if(!edition.error&&!items.error&&edition.data){
+    const e=edition.data;
+    show=e.name.split(" · ")[0];
+    presenter=e.presenter_name||"";
+    topics=editionTopics(e.edition_theme||"",items.data??[]);
+    slot=timeSlot((e.planned_start||"").slice(0,5),Number(e.planned_duration_seconds)/60)||"";
+  }
+ }
+ return NextResponse.json({topics,presenter,slot,stage:g.data.stage,available:g.data.air_date===today()&&g.data.stage!=="finished",name:g.data.name,show,date:g.data.air_date,response:l.data.response==="pending"&&g.data.stage!=="invite_sent"?"closed":l.data.response},{headers});
 }
 export async function POST(request:Request,{params}:{params:{token:string}}){
  const client=db();if(!client)return fail("Service indisponible.",503);if(!valid(params.token))return fail("Invitation indisponible.",404);

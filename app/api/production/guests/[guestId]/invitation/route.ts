@@ -1,3 +1,4 @@
+import QRCode from "qrcode";
 import {editionTopics} from "@/lib/guest-whatsapp";
 import {timeSlot} from "@/lib/show-catalog";
 import {NextResponse} from "next/server";
@@ -8,9 +9,13 @@ export async function POST(request:Request,{params}:{params:{guestId:string}}){
  const a=await authorizeProduction(request,"guests");if("response" in a)return a.response;
  if(!canManageGuests(a.appRole,a.roleMetiers))return fail("Accès réservé à la gestion des invitations.",403);
  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(params.guestId))return fail("Invité introuvable.",404);
- const r=await a.client.rpc("create_guest_confirmation_link",{p_guest:params.guestId,p_actor:a.userId});
+ const existing=await a.client.from("production_guest_invitation_links").select("token,expires_at,response").eq("guest_id",params.guestId).eq("response","confirmed").gt("expires_at",new Date().toISOString()).maybeSingle();
+ const current=await a.client.from("production_guests").select("stage").eq("id",params.guestId).is("archived_at",null).maybeSingle();
+ if(existing.error||current.error)return fail("Suivi de l’invitation indisponible.",503);
+ if(!current.data)return fail("Invité introuvable.",404);
+ const r=existing.data&&["confirmed","qr_issued","en_route","arrived","makeup_1","makeup_2","ready","on_stage"].includes(current.data.stage)?{data:existing.data,error:null}:await a.client.rpc("create_guest_confirmation_link",{p_guest:params.guestId,p_actor:a.userId});
  if(r.error||!r.data||typeof r.data.token!=="string")return fail(r.error?.code==="23514"?r.error.message:"Lien indisponible.",409);
- let topics="",presenter="",show="";
+ let topics="",presenter="",show="",start="",end="",theme="";
  const guest=await a.client.from("production_guests").select("conductor_id,air_date").eq("id",params.guestId).is("archived_at",null).maybeSingle();
  if(guest.data?.conductor_id){
    const id=guest.data.conductor_id;
@@ -22,9 +27,14 @@ export async function POST(request:Request,{params}:{params:{guestId:string}}){
    if(e){
      topics=editionTopics(e.edition_theme||"",items.data??[]);
      presenter=e.presenter_name||"";
+     theme=e.edition_theme||"";
+     start=(e.planned_start||"").slice(0,5);
      const slot=timeSlot((e.planned_start||"").slice(0,5),Number(e.planned_duration_seconds)/60);
+     end=slot?.slice(6)||"";
      show=slot?e.name.split(" · ")[0]+" · "+slot:e.name;
    }
  }
- return NextResponse.json({topics,presenter,show,path:"/invitation/"+r.data.token,expiresAt:r.data.expires_at,response:r.data.response},{headers:{"Cache-Control":"private,no-store"}});
+ const path="/invitation/"+r.data.token;
+ const qrPng=await QRCode.toDataURL("https://www.tvplusaos.com"+path,{width:320,margin:3,errorCorrectionLevel:"M"}).catch(()=>null);
+ return NextResponse.json({topics,presenter,show,start,end,theme,path,qrPng,expiresAt:r.data.expires_at,response:r.data.response},{headers:{"Cache-Control":"private,no-store"}});
 }

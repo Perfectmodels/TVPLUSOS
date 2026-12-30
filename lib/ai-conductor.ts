@@ -10,6 +10,7 @@ export function readAiDraft(value:unknown,target:number):Line[]{
   const blockTitle=text(v.block,120)||"Déroulé général";
   if(lastBlock!==blockTitle){blockId=crypto.randomUUID();lastBlock=blockTitle}
   const fields=sequenceFields(v.kind);
+  if(fields.scriptLabel&&!["Autre","Transition"].includes(v.kind)&&!text(v.script,12000))throw Error("Le texte présentateur manque pour : "+text(v.title,158));
   return {blockId,blockTitle,kind:v.kind,title:text(v.title,158),seconds:v.seconds,summary:fields.summaryLabel?text(v.summary,1000):"",script:fields.scriptLabel?text(v.script,12000):"",guests:"",notes:"",speakerIds:[]};
  });
  if(!rows.some(r=>r.kind==="Ouverture")||!rows.some(r=>r.kind==="Conclusion")||!rows.some(r=>!["Générique","Ouverture","Conclusion","Publicité","Annonce"].includes(r.kind)))throw Error("Le brouillon ne contient pas toutes les parties d’une émission.");
