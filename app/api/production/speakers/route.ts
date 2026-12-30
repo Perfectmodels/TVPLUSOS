@@ -12,11 +12,11 @@ export async function GET(request:Request){
  if(names)return NextResponse.json({people:directory.data});
  const [past,editions,live]=await Promise.all([
  a.client.from("tv_speaker_visits").select("speaker_id,conductor_id,legacy_conductor,legacy_sequence,milestones").limit(1000),
- a.client.from("production_conductors").select("id,name,air_date").is("archived_at",null).order("air_date",{ascending:false}).limit(1000),
+ a.client.from("production_conductors").select("id,name,air_date,planned_start,planned_duration_seconds,edition_theme,presenter_name").is("archived_at",null).order("air_date",{ascending:false}).limit(1000),
  a.client.from("production_guests").select("speaker_id,conductor_id,air_date,show_name,stage").is("archived_at",null).order("air_date",{ascending:false}).limit(1000)
  ]);
  if(past.error||editions.error||live.error)return fail();
- return NextResponse.json({people:directory.data,history:past.data,editions:editions.data,live:live.data},{headers:{"Cache-Control":"private,no-store"}});
+ return NextResponse.json({canManage:manage,people:directory.data,history:past.data,editions:editions.data,live:live.data},{headers:{"Cache-Control":"private,no-store"}});
 }
 async function saveProfile(request:Request,edit:boolean){
  const auth=await authorizeProduction(request,"guests");

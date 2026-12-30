@@ -46,11 +46,23 @@ export async function PATCH(
     return NextResponse.json({ error: "L’étape demandée est invalide." }, { status: 400 });
   }
 
+  if(body.action==="confirm"){
+    const created=await authorization.client.rpc("create_guest_confirmation_link",{p_guest:params.guestId,p_actor:authorization.userId});
+    if(created.error||!created.data?.token)return NextResponse.json({error:"Lien de confirmation indisponible."},{status:409});
+    if(created.data.response!=="pending")return NextResponse.json({error:"Ce lien a déjà reçu une réponse. Actualisez le booking."},{status:409});
+    const response=await authorization.client.rpc("respond_guest_confirmation",{p_token:created.data.token,p_confirm:true});
+    if(response.error||response.data!=="confirmed")return NextResponse.json({error:"Confirmation non enregistrée."},{status:409});
+    const guest=await authorization.client.from("production_guests").select("id,guest_reference,name,email,phone,show_name,air_date,stage,confirmed_at,qr_issued_at,created_at,sms_invitation_status,sms_invitation_accepted_at").eq("id",params.guestId).is("archived_at",null).maybeSingle();
+    if(guest.error||!guest.data)return NextResponse.json({error:"Confirmation enregistrée, actualisez le booking."},{status:503});
+    const end=new Date(guest.data.air_date+"T23:59:59+01:00");
+    if(end.getTime()>Date.parse(created.data.expires_at))await authorization.client.from("production_guest_invitation_links").update({expires_at:end.toISOString()}).eq("token",created.data.token).eq("response","confirmed");
+    return NextResponse.json({guest:guest.data});
+  }
   const changes: Record<string, string> = {
     stage: transition.to,
     updated_at: new Date().toISOString(),
   };
-  if (body.action === "confirm") changes.confirmed_at = new Date().toISOString();
+
   const { data, error } = await authorization.client
     .from("production_guests")
     .update(changes)
