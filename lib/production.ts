@@ -36,7 +36,6 @@ const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
     "directeur_information",
     "redacteur_en_chef",
     "chef_edition",
-    "secretariat",
     "maquilleuse",
     "presentateur",
     "regie_son_image",
@@ -44,9 +43,9 @@ const MODULE_ROLES: Record<ProductionModule, readonly RoleKey[]> = {
 };
 
 const STATION_ROLES: Record<GuestStation, readonly RoleKey[]> = {
-  accueil: ["secretariat"],
+  accueil: ["maquilleuse"],
   maquillage: ["maquilleuse"],
-  plateau: ["regie_son_image", "presentateur"],
+  plateau: ["regie_son_image", "maquilleuse"],
 };
 
 export function canAccessProductionModule(
@@ -74,11 +73,15 @@ export function canManageGuests(appRole: AppRole | null, roleMetier: RoleAssignm
     appRole === "admin" ||
     hasBusinessRole(roleMetier, "directeur_information") ||
     hasBusinessRole(roleMetier, "redacteur_en_chef") ||
-    hasBusinessRole(roleMetier, "chef_edition") ||
-    hasBusinessRole(roleMetier, "secretariat")
+    hasBusinessRole(roleMetier, "chef_edition")
   );
 }
 
+export function canAdvanceGuest(appRole:AppRole|null,roleMetier:RoleAssignments,action:string){
+ if(action==="ready")return appRole==="admin"||hasBusinessRole(roleMetier,"maquilleuse");
+ if(action==="finish")return appRole==="admin"||hasBusinessRole(roleMetier,"maquilleuse")||hasBusinessRole(roleMetier,"regie_son_image");
+ return canManageGuests(appRole,roleMetier);
+}
 export function canControlLive(appRole: AppRole | null, roleMetier: RoleAssignments) {
   return appRole === "admin" ||
     hasBusinessRole(roleMetier, "directeur_information") ||
@@ -139,3 +142,4 @@ export function isGuestStation(value: unknown): value is GuestStation {
 export function isGuestStage(value: unknown): value is GuestStage {
   return typeof value === "string" && GUEST_STAGES.some((stage) => stage.value === value);
 }
+

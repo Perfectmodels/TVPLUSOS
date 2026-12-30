@@ -22,9 +22,10 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const requestedDate = url.searchParams.get("date");
+  const manage=canManageGuests(authorization.appRole,authorization.roleMetiers);
   let query = authorization.client
     .from("production_guests")
-    .select("id, speaker_id, conductor_id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at")
+    .select("id, speaker_id, conductor_id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at"+(manage?",email,phone":""))
     .is("archived_at", null)
     .order("air_date", { ascending: true })
     .order("name");
@@ -40,7 +41,7 @@ export async function GET(request: Request) {
   const links=ids.length?await authorization.client.from("production_guest_invitation_links").select("guest_id,response").in("guest_id",ids):{data:[],error:null};
   if(links.error)return NextResponse.json({error:"Suivi des confirmations indisponible."},{status:503});
   const responses=new Map((links.data??[]).map(l=>[l.guest_id,l.response]));
-  return NextResponse.json({ guests:(data??[]).map(g=>({...g,invitation_response:responses.get(g.id)??null})) });
+  return NextResponse.json({ guests:(data??[]).map(g=>({...g,invitation_response:responses.get(g.id)??null})) },{headers:{"Cache-Control":"private,no-store"}});
 }
 
 async function handlePOST(request: Request) {
@@ -116,3 +117,4 @@ async function handlePOST(request: Request) {
 }
 
 export const POST=withActionFeedback(handlePOST,()=>"Parcours de l’intervenant enregistré");
+
