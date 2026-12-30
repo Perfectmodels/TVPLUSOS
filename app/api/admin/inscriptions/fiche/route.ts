@@ -19,9 +19,11 @@ export async function GET(request:Request){
   return NextResponse.json({request:r.data,linkedMemberId:link?.data?.member_id??null},{headers});
  }
  const status=q.get("status")??"pending";if(!["pending","approved","rejected"].includes(status))return fail("Statut invalide.");
- const r=await a.client.from("staff_registration_requests").select("id,name,email,phone,requested_role,status,submitted_at,reviewed_at,member_id,account_id").eq("declaration_version",2).eq("status",status).order("submitted_at",{ascending:false}).limit(200);
- if(r.error)return fail("Demandes indisponibles.",503);
- return NextResponse.json({requests:r.data??[]},{headers});
+ const page=Number(q.get("page")??1);if(!Number.isInteger(page)||page<1||page>10000)return fail("Page invalide.");
+ const statuses=["pending","approved","rejected"] as const;
+ const [r,...counts]=await Promise.all([a.client.from("staff_registration_requests").select("id,name,email,phone,requested_role,status,submitted_at,reviewed_at,member_id,account_id",{count:"exact"}).eq("declaration_version",2).eq("status",status).order("submitted_at",{ascending:false}).order("id").range((page-1)*50,page*50-1),...statuses.map(s=>a.client.from("staff_registration_requests").select("id",{count:"exact",head:true}).eq("declaration_version",2).eq("status",s))]);
+ if(r.error||counts.some(x=>x.error))return fail("Demandes indisponibles.",503);
+ return NextResponse.json({requests:r.data??[],total:r.count??0,counts:Object.fromEntries(statuses.map((s,i)=>[s,counts[i].count??0]))},{headers});
 }
 export async function POST(request:Request){
  const a=await authorizeUser(request);if("response" in a)return a.response;
