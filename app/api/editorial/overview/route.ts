@@ -7,6 +7,7 @@ export async function GET(request: Request) {
   const authorization = await authorizeProduction(request, "editorial");
   if ("response" in authorization) return authorization.response;
 
+  const dashboard=new URL(request.url).searchParams.get("view")==="dashboard";
   const [sourceResult, watchResult, eventResult] = await Promise.all([
     authorization.client
       .from("editorial_sources")
@@ -16,7 +17,7 @@ export async function GET(request: Request) {
       .limit(200),
     authorization.client
       .from("editorial_watch_items")
-      .select(WATCH_ROW_SELECT)
+      .select(dashboard?"id,title,country,urgency,reliability,status,detected_at,verifications:editorial_verifications(outcome,created_at)":WATCH_ROW_SELECT)
       .is("archived_at", null)
       .order("detected_at", { ascending: false }).order("id",{ascending:false}).order("created_at",{ascending:false,referencedTable:"verifications"})
       .limit(500),
@@ -60,7 +61,7 @@ export async function GET(request: Request) {
 
   return NextResponse.json({
     sources: sourceRows,
-    watchItems: watchItems.map(item=>visibleWatchRow(item,canManageEditorial(authorization.appRole,authorization.roleMetiers))),
+    watchItems: watchItems.map(item=>visibleWatchRow(item as unknown as Record<string,unknown>,canManageEditorial(authorization.appRole,authorization.roleMetiers))),
     events: (eventResult.data ?? []).map((event) => ({
       ...event,
       watchItemIds: eventWatchIds.get(event.id) ?? [],
