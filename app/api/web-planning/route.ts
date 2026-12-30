@@ -10,6 +10,7 @@ function permissions(a:AdminContext){
  const direction=admin||(!a.deniedModules.includes("reports")&&a.roleMetiers.some(r=>r==="directeur_information"||r==="president_directeur_general"));
  return {edit,direction,supervisor};
 }
+const webMemberRoster=(a:AdminContext)=>a.client.from("membres").select("id,nom,role").eq("statut","actif").or("role.in.(chef_service_web,redacteur_web,community_manager),fonctions_metier.ov.{chef_service_web,redacteur_web,community_manager},nom.eq.Adraman MICOBOU").order("nom").limit(200);
 const publicPlan="date,revision,entries,observations,updated_at,updated_by_name";
 const publicReport="id,date,revision,entries,slots,observations,submitted_at,submitted_by_name";
 async function name(a:AdminContext){
@@ -29,7 +30,15 @@ export async function GET(request:Request){
  if(error)return fail("Le registre Web est indisponible.",503);
  const roster=supervisor?await a.client.from("profiles").select("id,nom").neq("role","en_attente").overlaps("role_metiers",["chef_service_web","redacteur_web","community_manager"]).order("nom"):{data:[],error:null};
  if(roster.error)return fail("Liste des collaborateurs indisponible.",503);
- return NextResponse.json({plan:data??{date,revision:0,entries:{},observations:"",updated_at:null,updated_by_name:null},reports:reports.data??[],supervisor,userId:a.userId,roster:roster.data??[]});
+ const staff=supervisor?await webMemberRoster(a):{data:[],error:null};
+ if(staff.error)return fail("Dossiers du personnel indisponibles.",503);
+ const links=supervisor&&(staff.data||[]).length?await a.client.from("staff_account_links").select("account_id,member_id").in("member_id",(staff.data||[]).map(r=>r.id)):{data:[],error:null};
+ if(links.error)return fail("Liaisons du personnel indisponibles.",503);
+ const accountSet=new Set((roster.data||[]).map(r=>r.id)),memberLinks=new Map((links.data||[]).map(r=>[r.member_id,r.account_id]));
+ const staffRows=(staff.data||[]).map(r=>({id:r.id,nom:r.nom,memberId:r.id,accountId:accountSet.has(memberLinks.get(r.id)||"")?memberLinks.get(r.id):null}));
+ const linkedAccounts=new Set(staffRows.map(r=>r.accountId).filter(Boolean));
+ const options=[...staffRows,...(roster.data||[]).filter(r=>!linkedAccounts.has(r.id)).map(r=>({id:r.id,nom:r.nom,memberId:null,accountId:r.id}))];
+ return NextResponse.json({plan:data??{date,revision:0,entries:{},observations:"",updated_at:null,updated_by_name:null},reports:reports.data??[],supervisor,userId:a.userId,roster:options});
 }
 export async function PUT(request:Request){
  const a=await authorizeUser(request);if("response" in a)return a.response;
@@ -43,6 +52,7 @@ export async function PUT(request:Request){
  if((prev.data?.revision??0)!==b.revision)return fail("La fiche a changé. Rechargez-la avant de continuer.",409);
  if(!validWebChanges(prev.data?.entries??{},entries,a.userId,supervisor)||(!supervisor&&b.observations!==(prev.data?.observations??"")))return fail("Vous ne pouvez modifier que les créneaux qui vous sont affectés.",403);
  if(supervisor){const ids=[...new Set(Object.values(entries).flatMap(e=>e.ownerId?[e.ownerId]:[]))];if(ids.length){const roster=await a.client.from("profiles").select("id").in("id",ids).neq("role","en_attente").overlaps("role_metiers",["chef_service_web","redacteur_web","community_manager"]);if(roster.error||roster.data?.length!==ids.length)return fail("Un collaborateur affecté n’est pas actif dans le service Web.",400);}}
+ if(supervisor){const direct=Object.values(entries).filter(e=>e.ownerMemberId);if(direct.length){const staff=await webMemberRoster(a);if(staff.error)return fail("Dossiers du personnel indisponibles.",503);const names=new Map((staff.data||[]).map(p=>[p.id,p.nom]));const links=await a.client.from("staff_account_links").select("account_id,member_id").in("member_id",direct.map(e=>e.ownerMemberId!));if(links.error)return fail("Liaisons indisponibles.",503);const ids=new Map((links.data||[]).map(r=>[r.member_id,r.account_id]));for(const e of direct){const n=names.get(e.ownerMemberId!);if(!n||e.ownerId&&ids.get(e.ownerMemberId!)!==e.ownerId)return fail("Rattachement collaborateur invalide.",400);e.owner=n;}}}
  const actor=await name(a);if(!actor)return fail("Profil indisponible.",503);
  const changes={date:b.date,revision:b.revision+1,entries,template_version:WEB_PLAN_VERSION,observations:b.observations.trim(),updated_by:a.userId,updated_by_name:actor,updated_at:new Date().toISOString()};
  const q=b.revision===0?a.client.from("web_daily_plans").insert(changes):a.client.from("web_daily_plans").update(changes).eq("date",b.date).eq("revision",b.revision);
@@ -65,7 +75,12 @@ export async function POST(request:Request){
  const actor=await name(a);if(!actor)return fail("Profil indisponible.",503);
  const recipients=await a.client.from("profiles").select("id").neq("role","en_attente").overlaps("role_metiers",["directeur_information","president_directeur_general"]);
  if(recipients.error||!recipients.data?.length)return fail("Aucun destinataire Direction n’a pu être vérifié.",503);
- const {data:report,error:writeError}=await a.client.from("web_daily_reports").insert({date:b.date,revision:b.revision,entries,slots:WEB_SLOTS,observations:plan.observations,submitted_by:a.userId,submitted_by_name:actor}).select(publicReport).single();
+ const ownerIds=[...new Set(Object.values(entries).flatMap(e=>e.ownerId?[e.ownerId]:[]))];
+ const links=ownerIds.length?await a.client.from("staff_account_links").select("account_id,member_id").in("account_id",ownerIds):{data:[],error:null};
+ if(links.error)return fail("Liaisons du personnel indisponibles.",503);
+ const linkMap=new Map((links.data||[]).map(r=>[r.account_id,r.member_id]));
+ const snapshot=Object.fromEntries(Object.entries(entries).map(([key,e])=>[key,{...e,personnel_member_id:e.ownerMemberId||(e.ownerId?linkMap.get(e.ownerId)||null:null)}]));
+ const {data:report,error:writeError}=await a.client.from("web_daily_reports").insert({date:b.date,revision:b.revision,entries:snapshot,slots:WEB_SLOTS,observations:plan.observations,submitted_by:a.userId,submitted_by_name:actor}).select(publicReport).single();
  if(writeError?.code==="23505")return fail("Cette version du bilan a déjà été transmise.",409);
  if(writeError||!report)return fail("Transmission impossible.",503);
  const result=stats(entries);
