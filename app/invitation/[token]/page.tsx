@@ -1,8 +1,8 @@
 "use client";
-import {invitationText} from "@/lib/guest-whatsapp";
+import {invitationText,guestArrival,GUEST_STUDIO_LOCATION} from "@/lib/guest-whatsapp";
 import Image from "next/image";
 import {useEffect,useState} from "react";
-type Invitation={available:boolean;name:string;show:string;date:string;response:string;topics?:string;slot?:string;presenter?:string;stage?:string};
+type Invitation={available:boolean;name:string;show:string;date:string;response:string;topics?:string;slot?:string;presenter?:string;stage?:string;arrival?:string;location?:string};
 export default function InvitationPage({params}:{params:{token:string}}){
  const [data,setData]=useState<Invitation|null>(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const [image,setImage]=useState("");
@@ -21,7 +21,8 @@ export default function InvitationPage({params}:{params:{token:string}}){
  <section className="rounded-xl border border-slate-200 p-4 space-y-3">
  <h3 className="font-bold text-navy">Votre édition</h3>
  {data.slot&&<p className="text-sm"><b>Heure de diffusion :</b> {data.slot} (Libreville)</p>}
- {data.presenter&&<p className="text-sm"><b>Présentation :</b> {data.presenter}</p>}
+ <div className="rounded-lg bg-blue-50 p-3 text-sm text-blue-950 space-y-1"><p className="font-semibold">Convocation au studio</p><p><b>Heure de présentation :</b> {data.arrival||guestArrival(data.slot||"",data.date)||"À confirmer par la production"} (heure de Libreville)</p><p><b>Lieu :</b> {data.location||GUEST_STUDIO_LOCATION}</p><p className="text-xs">Présentez-vous une heure avant la diffusion.</p></div>
+ {data.presenter&&<p className="text-sm"><b>Présentateur :</b> {data.presenter}</p>}
  {data.topics&&<div><b className="text-sm">Thématiques</b><ul className="list-disc pl-5 text-sm space-y-1 mt-1">{data.topics.split("\n").filter(Boolean).map((t,i)=><li key={i}>{t}</li>)}</ul></div>}
  </section>{data.response==="pending"?<div className="space-y-3"><button disabled={busy} className="w-full rounded-lg bg-blue-700 p-3 font-bold text-white" onClick={()=>void respond(true)}>Je confirme ma participation</button><button disabled={busy} className="w-full rounded-lg border p-3" onClick={()=>void respond(false)}>Je ne suis pas disponible</button></div>:data.response==="confirmed"?<section className="space-y-4">
  <p role="status" className="font-semibold text-emerald-800">Votre participation est confirmée.</p>
