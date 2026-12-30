@@ -13,13 +13,13 @@ export async function GET(request: Request) {
   const [conferencesResult, decisionsResult, missionsResult, tasksResult, eventsResult, watchItemsResult, profilesResult] = await Promise.all([
     authorization.client
       .from("editorial_conferences")
-      .select("id, title, conference_type, starts_at, description, status, moderator_id, created_at, updated_at")
+      .select("id, title, conference_type, starts_at, description, status, moderator_id, created_at, updated_at, minutes_text, minutes_validated_at, minutes_validated_by, minutes_ai_assisted")
       .is("archived_at", null)
       .order("starts_at", { ascending: false })
       .limit(50),
     authorization.client
       .from("editorial_decisions")
-      .select("id, conference_id, event_id, watch_item_id, decision_type, rationale, status, assigned_to, due_at, created_at, updated_at")
+      .select("id, conference_id, event_id, watch_item_id, decision_type, rationale, status, assigned_to, due_at, created_at, updated_at, created_by")
       .is("archived_at", null)
       .order("created_at", { ascending: false })
       .limit(100),
@@ -72,7 +72,7 @@ export async function GET(request: Request) {
     conferenceIds.length
       ? authorization.client
           .from("editorial_conference_events")
-          .select("conference_id, event_id, agenda_note, position")
+          .select("conference_id, event_id, agenda_note, position, editorial_events(id,title)")
           .in("conference_id", conferenceIds)
           .order("position")
       : Promise.resolve({ data: [], error: null }),
@@ -102,7 +102,8 @@ export async function GET(request: Request) {
   }
   const eventMapByConference = new Map<string, { id: string; title: string; agenda_note: string; position: number }[]>();
   for (const relation of conferenceEventsResult.data ?? []) {
-    const event = eventMap.get(relation.event_id);
+    const joined = (relation as unknown as {editorial_events?:{id:string;title:string}|{id:string;title:string}[]}).editorial_events;
+    const event = eventMap.get(relation.event_id) || (Array.isArray(joined)?joined[0]:joined);
     if (!event) continue;
     const rows = eventMapByConference.get(relation.conference_id) ?? [];
     rows.push({ id: event.id, title: event.title, agenda_note: relation.agenda_note, position: relation.position });
@@ -156,14 +157,16 @@ export async function GET(request: Request) {
     conferences: visibleConferences.map((conference) => ({
       ...conference,
       moderator_name: conference.moderator_id ? namesById.get(conference.moderator_id) ?? null : null,
+      minutes_validator_name:conference.minutes_validated_by?namesById.get(conference.minutes_validated_by)??null:null,
       participants: participantMap.get(conference.id) ?? [],
       events: eventMapByConference.get(conference.id) ?? [],
     })),
     decisions: visibleDecisions.map((decision) => ({
       ...decision,
       assignee_name: decision.assigned_to ? namesById.get(decision.assigned_to) ?? null : null,
+      author_name:decision.created_by?namesById.get(decision.created_by)??null:null,
       mission_id: missionByDecision.get(decision.id) ?? null,
-      event_title: decision.event_id ? eventMap.get(decision.event_id)?.title ?? null : null,
+      event_title: decision.event_id ? eventMap.get(decision.event_id)?.title ?? (eventMapByConference.get(decision.conference_id??"")??[]).find(e=>e.id===decision.event_id)?.title ?? null : null,
     })),
     missions: visibleMissions.map((mission) => ({
       ...mission,
@@ -184,3 +187,4 @@ export async function GET(request: Request) {
     users: manager ? users : users.filter((user) => user.id === authorization.userId),
   });
 }
+
