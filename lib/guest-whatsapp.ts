@@ -40,3 +40,16 @@ export function editionTopics(theme:string,rows:{title:string;block_title:string
  if(!topics.size)for(const row of rows)if(/^(?:\[(?:Débat|Interview|Table ronde|Face-à-face)\]|[^[])/i.test(row.title)&&["plateau","interview"].includes(row.subject_type))add(row.title);
  return [...topics.values()].join("\n");
 }
+
+export const GUEST_STUDIO_LOCATION="Locaux TV+ Afrique — immeuble Air France";
+export function guestArrival(start:string,date:string){
+ const value=(start||"").slice(0,5);
+ if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return "";
+ const [h,m]=value.split(":").map(Number);
+ const previous=h===0,clock=String((h+23)%24).padStart(2,"0")+":"+String(m).padStart(2,"0");
+ if(!previous)return clock;
+ const d=new Date(date+"T12:00:00+01:00");
+ if(!Number.isFinite(d.getTime()))return clock+" (la veille)";
+ d.setTime(d.getTime()-86400000);
+ return clock+" (la veille, "+d.toLocaleDateString("fr-FR",{timeZone:"Africa/Libreville"})+")";
+}

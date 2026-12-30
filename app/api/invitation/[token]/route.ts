@@ -2,7 +2,7 @@ import {guestPassKey} from "@/lib/guest-pass-key";
 import {randomUUID} from "node:crypto";
 import {createGuestQrToken} from "@/lib/guest-qr";
 import QRCode from "qrcode";
-import {editionTopics} from "@/lib/guest-whatsapp";
+import {editionTopics,guestArrival,GUEST_STUDIO_LOCATION} from "@/lib/guest-whatsapp";
 import {timeSlot} from "@/lib/show-catalog";
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Africa/Libreville"}).format(new Date());
 import {createClient} from "@supabase/supabase-js";
@@ -19,7 +19,7 @@ export async function GET(_request:Request,{params}:{params:{token:string}}){
  if(l.error)return fail("Service indisponible.",503);if(!l.data)return fail("Lien expiré ou invalide.",410);
  const g=await client.from("production_guests").select("name,show_name,air_date,stage,conductor_id").eq("id",l.data.guest_id).is("archived_at",null).maybeSingle();
  if(g.error)return fail("Service indisponible.",503);if(!g.data)return fail("Invitation indisponible.",404);
- let show=g.data.show_name,topics="",presenter="",slot="";
+ let show=g.data.show_name,topics="",presenter="",slot="",arrival="";
  if(g.data.conductor_id){
   const [edition,items]=await Promise.all([
    client.from("production_conductors").select("name,edition_theme,presenter_name,planned_start,planned_duration_seconds").eq("id",g.data.conductor_id).eq("air_date",g.data.air_date).is("archived_at",null).maybeSingle(),
@@ -31,9 +31,10 @@ export async function GET(_request:Request,{params}:{params:{token:string}}){
     presenter=e.presenter_name||"";
     topics=editionTopics(e.edition_theme||"",items.data??[]);
     slot=timeSlot((e.planned_start||"").slice(0,5),Number(e.planned_duration_seconds)/60)||"";
+    arrival=guestArrival(e.planned_start||"",g.data.air_date);
   }
  }
- return NextResponse.json({topics,presenter,slot,stage:g.data.stage,available:g.data.air_date===today()&&g.data.stage!=="finished",name:g.data.name,show,date:g.data.air_date,response:l.data.response==="pending"&&g.data.stage!=="invite_sent"?"closed":l.data.response},{headers});
+ return NextResponse.json({topics,presenter,slot,arrival,location:GUEST_STUDIO_LOCATION,stage:g.data.stage,available:g.data.air_date===today()&&g.data.stage!=="finished",name:g.data.name,show,date:g.data.air_date,response:l.data.response==="pending"&&g.data.stage!=="invite_sent"?"closed":l.data.response},{headers});
 }
 export async function POST(request:Request,{params}:{params:{token:string}}){
  const client=db();if(!client)return fail("Service indisponible.",503);if(!valid(params.token))return fail("Invitation indisponible.",404);

@@ -82,11 +82,15 @@ async function handlePOST(request: Request) {
   const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
   const invalid=(error:string)=>NextResponse.json({error},{status:400});
   let name=body.name.trim(),show=typeof body.showName==="string"?body.showName.trim():"";
+  // Linked bookings use the current directory contact, not arbitrary client-supplied coordinates.
+  let email=body.email.trim().toLowerCase(),phone=typeof body.phone==="string"?body.phone.trim():"";
   if(body.speakerId){
     if(typeof body.speakerId!=="string"||!uuid.test(body.speakerId))return invalid("Intervenant invalide.");
-    const {data:speaker}=await authorization.client.from("tv_speakers").select("name").eq("id",body.speakerId).maybeSingle();
+    const {data:speaker}=await authorization.client.from("tv_speakers").select("name,email,phone").eq("id",body.speakerId).maybeSingle();
     if(!speaker||speaker.name!==name)return invalid("Sélectionnez à nouveau la fiche.");
     name=speaker.name;
+    email=(speaker.email||"").trim().toLowerCase();
+    phone=(speaker.phone||"").trim();
   }
   if(body.conductorId){
     if(typeof body.conductorId!=="string"||!uuid.test(body.conductorId))return invalid("Édition invalide.");
@@ -98,13 +102,12 @@ async function handlePOST(request: Request) {
     .from("production_guests")
     .insert({
       name, speaker_id:body.speakerId||null, conductor_id:body.conductorId||null,
-      email: body.email.trim().toLowerCase(),
-      phone: typeof body.phone === "string" ? body.phone.trim() : "",
+      email, phone,
       show_name: show,
       air_date: body.airDate,
       invited_by: authorization.userId,
     })
-    .select("id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at")
+    .select("id, speaker_id, conductor_id, guest_reference, name, email, phone, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at")
     .single();
 
   if(error?.code==="23505")return NextResponse.json({error:"Cet intervenant a déjà un parcours pour cette édition."},{status:409});
