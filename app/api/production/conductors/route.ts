@@ -1,8 +1,8 @@
 import {withActionFeedback} from "@/lib/server-action-feedback";
 import {responsibleMemberFor,assignmentFilter} from "@/lib/staff-account";
 import {linkNewEdition} from "@/lib/edition-audience";
-import { category, storedTitle, validLine } from "@/lib/rundown";
-import {assignmentError} from "@/lib/sequence-assignments";
+import { category, storedTitle, validDraftLine } from "@/lib/rundown";
+import {draftAssignmentError} from "@/lib/sequence-assignments";
 import {readCatalog} from "@/lib/show-catalog-server";
 import { editionName } from "@/lib/show-catalog";
 import { NextResponse } from "next/server";
@@ -103,10 +103,10 @@ async function handlePOST(request: Request) {
     }
   }
   const sequences:unknown=body.sequences===undefined?[]:body.sequences;
-  if(!Array.isArray(sequences)||sequences.length>100||!sequences.every(validLine)){
+  if(!Array.isArray(sequences)||sequences.length>100||!sequences.every(validDraftLine)){
     return NextResponse.json({error:"Vérifiez les titres, durées et contenus des séquences (100 maximum)."},{status:400});
   }
-  for(const item of sequences){const invalid=assignmentError(storedTitle(item.kind,item.title),category(item.kind),item.responsibleMemberId,item.speakerIds??[]);if(invalid)return NextResponse.json({error:invalid},{status:400});}
+  for(const item of sequences){const invalid=draftAssignmentError(storedTitle(item.kind,item.title),category(item.kind),item.responsibleMemberId,item.speakerIds??[]);if(invalid)return NextResponse.json({error:invalid},{status:400});}
   const showName=body.name.split(" · ")[0].trim();
   const {presenter="",opening="",closing=""}=body;
   if(typeof presenter!=="string"||presenter.length>200||typeof opening!=="string"||opening.length>5000||typeof closing!=="string"||closing.length>5000)

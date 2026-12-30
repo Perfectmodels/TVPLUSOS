@@ -22,14 +22,14 @@ export const isKind=(value:unknown):value is Kind=>kinds.some(k=>k[0]===value);
 export function line(kind:Kind):Line{
   return {kind,title:"",seconds:kinds.find(k=>k[0]===kind)?.[2]??60,summary:"",guests:"",script:"",notes:""};
 }
-export function validLine(input:unknown):input is Line{
+function validateLine(input:unknown,allowPending:boolean):input is Line{
   if(!input||typeof input!=="object")return false;
   const r=input as Line;
   return isKind(r.kind)&&Number.isInteger(r.seconds)&&r.seconds>=1&&r.seconds<=86400
     && (r.responsibleMemberId===undefined||typeof r.responsibleMemberId==="string")
     && (r.speakerIds===undefined||Array.isArray(r.speakerIds)&&r.speakerIds.every(x=>typeof x==="string")&&r.speakerIds.length<=4)
-    && (!requiresResponsible(r.kind)||Boolean(r.responsibleMemberId))
-    && (r.kind!=="Débat"||Boolean(r.speakerIds&&r.speakerIds.length>=2&&new Set(r.speakerIds).size===r.speakerIds.length))
+    && (allowPending||!requiresResponsible(r.kind)||Boolean(r.responsibleMemberId))
+    && (r.kind!=="Débat"||(allowPending&&(!r.speakerIds||r.speakerIds.length===0))||Boolean(r.speakerIds&&r.speakerIds.length>=2&&new Set(r.speakerIds).size===r.speakerIds.length))
     && typeof r.title==="string"&&r.title.trim().length>0&&r.title.length<=158
     && typeof r.summary==="string"&&r.summary.length<=1000
     && typeof r.guests==="string"&&r.guests.length<=500
@@ -37,6 +37,8 @@ export function validLine(input:unknown):input is Line{
     && typeof r.notes==="string"&&r.notes.length<=4000
     && ((r.blockId===undefined&&r.blockTitle===undefined)||(typeof r.blockId==="string"&&/^[a-z0-9-]{1,64}$/i.test(r.blockId)&&typeof r.blockTitle==="string"&&r.blockTitle.trim().length>0&&r.blockTitle.length<=120));
 }
+export const validLine=(input:unknown):input is Line=>validateLine(input,false);
+export const validDraftLine=(input:unknown):input is Line=>validateLine(input,true);
 export function category(kind:Kind):SubjectType{return kinds.find(k=>k[0]===kind)?.[1]??"plateau"}
 export function storedTitle(kind:Kind,title:string){
   return ["Reportage","Interview","Duplex","Chronique","Lancement","Plateau"].includes(kind)?title.trim():"["+kind+"] "+title.trim();
