@@ -65,7 +65,7 @@ export async function PATCH(
 
   let query=authorization.client.from("production_guests").update(changes).eq("id",params.guestId).eq("stage",transition.from).is("archived_at",null);
   if(body.action==="ready"||body.action==="finish")query=query.eq("air_date",workDay());
-  const {data,error}=await query.select("id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at"+(manage?",email,phone":""))
+  const {data,error}=await (manage ? query.select("id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at,email,phone") : query.select("id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at"))
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

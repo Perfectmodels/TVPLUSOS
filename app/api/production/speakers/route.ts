@@ -4,9 +4,9 @@ import {canManageGuests} from "@/lib/production";
 const uuid=/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i;
 const headers={"Cache-Control":"private,no-store"};
 const publicSummary="id,name,occupation,organization,expertise,has_portrait";
-const privateSummary=publicSummary+",phone,email";
-const publicDetail=publicSummary+",biography";
-const privateDetail=publicDetail+",phone,email,city,portrait_webp,profile_version";
+const privateSummary="id,name,occupation,organization,expertise,has_portrait,phone,email";
+const publicDetail="id,name,occupation,organization,expertise,has_portrait,biography,portrait_webp";
+const privateDetail="id,name,occupation,organization,expertise,has_portrait,biography,phone,email,city,portrait_webp,profile_version";
 const limits={organization:180,expertise:300,biography:3000,city:120} as const;
 function validPortrait(v:unknown):v is string{
  if(v==="")return true;
@@ -24,15 +24,20 @@ export async function GET(request:Request){
  // The names-only selector never returns contact data or images.
  if(!names&&profile){
   if(!uuid.test(profile))return NextResponse.json({error:"Profil invalide."},{status:400,headers});
-  const result=await a.client.from("tv_speakers").select(manage?privateDetail:publicDetail+",portrait_webp").eq("id",profile).maybeSingle();
+  const table=a.client.from("tv_speakers");
+  const result=await (manage?table.select(privateDetail):table.select(publicDetail)).eq("id",profile).maybeSingle();
   if(result.error)return NextResponse.json({error:"Fiche indisponible."},{status:503,headers});
   if(!result.data)return NextResponse.json({error:"Fiche introuvable."},{status:404,headers});
   const [visits,bookings]=await Promise.all([
    a.client.from("tv_speaker_visits").select("legacy_id,conductor_id,legacy_sequence,production_conductors(name,air_date)",{count:"exact"}).eq("speaker_id",profile).order("legacy_id").limit(100),
-   a.client.from("production_guests").select("id,conductor_id,air_date,show_name,stage,invitation_response",{count:"exact"}).eq("speaker_id",profile).is("archived_at",null).order("air_date",{ascending:false}).limit(100)
+   a.client.from("production_guests").select("id,conductor_id,air_date,show_name,stage",{count:"exact"}).eq("speaker_id",profile).is("archived_at",null).order("air_date",{ascending:false}).limit(100)
   ]);
   if(visits.error||bookings.error)return NextResponse.json({error:"Historique de la fiche indisponible."},{status:503,headers});
-  return NextResponse.json({person:result.data,canManage:manage,visits:visits.data,bookings:bookings.data,visitCount:visits.count,bookingCount:bookings.count},{headers});
+  const bookingIds=(bookings.data??[]).map(booking=>booking.id);
+  const links=bookingIds.length?await a.client.from("production_guest_invitation_links").select("guest_id,response").in("guest_id",bookingIds):{data:[],error:null};
+  if(links.error)return NextResponse.json({error:"Suivi des confirmations indisponible."},{status:503,headers});
+  const responses=new Map((links.data??[]).map(link=>[link.guest_id,link.response]));
+  return NextResponse.json({person:result.data,canManage:manage,visits:visits.data,bookings:(bookings.data??[]).map(booking=>({...booking,invitation_response:responses.get(booking.id)??null})),visitCount:visits.count,bookingCount:bookings.count},{headers});
  }
  if(!names&&portraits){
   const ids=[...new Set(portraits.split(","))];
@@ -41,7 +46,8 @@ export async function GET(request:Request){
   if(result.error)return NextResponse.json({error:"Portraits indisponibles."},{status:503,headers});
   return NextResponse.json({portraits:result.data},{headers});
  }
- const directory=await a.client.from("tv_speakers").select(names?"id,name,occupation":manage?privateSummary:publicSummary).order("name").limit(1000);
+ const table=a.client.from("tv_speakers");
+ const directory=await (names?table.select("id,name,occupation"):manage?table.select(privateSummary):table.select(publicSummary)).order("name").limit(1000);
  const fail=()=>NextResponse.json({error:"Répertoire des intervenants indisponible."},{status:500});
  if(directory.error)return fail();
  if(names)return NextResponse.json({people:directory.data},{headers});

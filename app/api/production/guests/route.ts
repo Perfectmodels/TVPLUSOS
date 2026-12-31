@@ -23,9 +23,8 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const requestedDate = url.searchParams.get("date");
   const manage=canManageGuests(authorization.appRole,authorization.roleMetiers);
-  let query = authorization.client
-    .from("production_guests")
-    .select("id, speaker_id, conductor_id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at"+(manage?",email,phone":""))
+  const table=authorization.client.from("production_guests");
+  let query = (manage ? table.select("id, speaker_id, conductor_id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at,email,phone") : table.select("id, speaker_id, conductor_id, guest_reference, name, show_name, air_date, stage, confirmed_at, qr_issued_at, created_at, sms_invitation_status, sms_invitation_accepted_at"))
     .is("archived_at", null)
     .order("air_date", { ascending: true })
     .order("name");
