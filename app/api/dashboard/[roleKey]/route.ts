@@ -53,11 +53,11 @@ export async function GET(request:Request,{params}:{params:{roleKey:string}}){
    add("next","Séquences à venir","Journée",ids.length?seq().in("live_state",["pret","en_attente"]):zero,href);
   }else{add("live","Séquences à l’antenne","Journée",Promise.resolve({count:null,error:true}),href);}
  }
- if(["maquilleuse","regie_son_image","secretariat","presentateur","chef_edition","responsable_production"].includes(role)&&permitted("guests")){
+ if(["maquilleuse","regie_son_image","presentateur","chef_edition","responsable_production"].includes(role)&&permitted("guests")){
   const guests=()=>auth.client.from("production_guests").select("id",{count:"exact",head:true}).is("archived_at",null).eq("air_date",today);
   const href="/production/invites";
   add("guests","Invités prévus","Journée",guests(),href);
-  if(role==="secretariat")add("arrival","Invités attendus","Avant accueil",guests().in("stage",["invite_sent","confirmed","qr_issued","en_route"]),href);
+  if(role==="maquilleuse")add("arrival","Invités attendus","Accueil plateau",guests().in("stage",["invite_sent","confirmed","qr_issued","en_route"]),href);
   if(role==="maquilleuse")add("makeup","À préparer en loge","Accueil / maquillage",guests().in("stage",["arrived","makeup_1","makeup_2"]),href);
   add("ready_guest","Prêts plateau","Journée",guests().eq("stage","ready"),href);
   if(role==="regie_son_image"||role==="presentateur")add("onstage","Sur le plateau","Journée",guests().eq("stage","on_stage"),href);
@@ -102,3 +102,4 @@ export async function GET(request:Request,{params}:{params:{roleKey:string}}){
  }
  return NextResponse.json({date:today,generatedAt:now,metrics:await Promise.all(metrics)},{headers:{"Cache-Control":"private, no-store"}});
 }
+

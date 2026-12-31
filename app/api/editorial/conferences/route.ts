@@ -120,7 +120,7 @@ export async function POST(request: Request) {
     "conference",
     conference.id,
     `Invitation à une conférence : ${conference.title}`,
-    new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(conference.starts_at)),
+    new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Libreville" }).format(new Date(conference.starts_at)),
   );
 
   return NextResponse.json({ conference }, { status: 201 });
@@ -136,10 +136,45 @@ export async function PATCH(request: Request) {
   try { body = await request.json(); } catch {
     return NextResponse.json({ error: "Le contenu de la requête est invalide." }, { status: 400 });
   }
-  if (!isRecord(body) || Object.keys(body).some((key) => !["conferenceId", "status", "profileId", "attendance", "addJournalists"].includes(key))) {
+  if (!isRecord(body) || Object.keys(body).some((key) => !["conferenceId", "status", "profileId", "attendance", "addJournalists","minutes","aiAssisted","expectedUpdatedAt","addEventId","agendaNote"].includes(key))) {
     return NextResponse.json({ error: "Les informations de mise à jour sont invalides." }, { status: 400 });
   }
 
+  // Minutes are a separately validated record; never overwrite the preparation description.
+  if (body.minutes !== undefined || body.expectedUpdatedAt !== undefined || body.aiAssisted !== undefined) {
+    if (Object.keys(body).some(key => !["conferenceId","minutes","aiAssisted","expectedUpdatedAt"].includes(key)) ||
+        typeof body.conferenceId !== "string" || !UUID.test(body.conferenceId) ||
+        typeof body.minutes !== "string" || !body.minutes.trim() || body.minutes.length > 12000 ||
+        typeof body.aiAssisted !== "boolean" || !isIsoTimestamp(body.expectedUpdatedAt)) {
+      return NextResponse.json({ error: "Compte rendu ou version invalide." }, { status: 400 });
+    }
+    const {data,error}=await authorization.client.from("editorial_conferences")
+      .update({minutes_text:body.minutes.trim(),minutes_validated_at:new Date().toISOString(),minutes_validated_by:authorization.userId,minutes_ai_assisted:body.aiAssisted,updated_by:authorization.userId})
+      .eq("id",body.conferenceId).eq("updated_at",body.expectedUpdatedAt)
+      .is("archived_at",null).in("status",["ouverte","en_cours","cloturee"])
+      .select("id,minutes_text,minutes_validated_at,minutes_validated_by,minutes_ai_assisted,updated_at").maybeSingle();
+    if(error)return NextResponse.json({error:"Impossible d’enregistrer le compte rendu."},{status:500});
+    if(!data)return NextResponse.json({error:"Conférence modifiée ou non ouverte. Actualisez avant de valider."},{status:409});
+    return NextResponse.json({conference:data});
+  }
+  if (body.addEventId !== undefined || body.agendaNote !== undefined) {
+    if(Object.keys(body).some(key=>!["conferenceId","addEventId","agendaNote"].includes(key)) ||
+      typeof body.conferenceId!=="string"||!UUID.test(body.conferenceId)||typeof body.addEventId!=="string"||!UUID.test(body.addEventId)||
+      (body.agendaNote!==undefined&&(typeof body.agendaNote!=="string"||body.agendaNote.length>1000)))return NextResponse.json({error:"Sujet d’ordre du jour invalide."},{status:400});
+    const [conference,event,existing]=await Promise.all([
+      authorization.client.from("editorial_conferences").select("id,status").eq("id",body.conferenceId).is("archived_at",null).maybeSingle(),
+      authorization.client.from("editorial_events").select("id").eq("id",body.addEventId).is("archived_at",null).maybeSingle(),
+      authorization.client.from("editorial_conference_events").select("event_id,position").eq("conference_id",body.conferenceId).order("position",{ascending:false}).limit(100)
+    ]);
+    if(conference.error||event.error||existing.error)return NextResponse.json({error:"Ordre du jour indisponible."},{status:503});
+    if(!conference.data||!["planifiee","ouverte","en_cours"].includes(conference.data.status))return NextResponse.json({error:"Cette conférence ne peut plus recevoir de sujets."},{status:409});
+    if(!event.data)return NextResponse.json({error:"Événement indisponible."},{status:404});
+    if((existing.data??[]).some(e=>e.event_id===body.addEventId))return NextResponse.json({error:"Ce sujet est déjà inscrit."},{status:409});
+    if((existing.data??[]).length>=100)return NextResponse.json({error:"L’ordre du jour est complet."},{status:409});
+    const {data,error}=await authorization.client.from("editorial_conference_events").insert({conference_id:body.conferenceId,event_id:body.addEventId,agenda_note:typeof body.agendaNote==="string"?body.agendaNote.trim():"",position:(existing.data?.[0]?.position??-1)+1}).select("conference_id,event_id,position,agenda_note").single();
+    if(error)return NextResponse.json({error:"Sujet non enregistré ; actualisez l’ordre du jour."},{status:error.code==="23505"?409:500});
+    return NextResponse.json({agendaItem:data});
+  }
   if (body.addJournalists !== undefined) {
     if (body.addJournalists !== true || Object.keys(body).some(key => !["conferenceId","addJournalists"].includes(key)) ||
         typeof body.conferenceId !== "string" || !UUID.test(body.conferenceId)) {
@@ -198,3 +233,4 @@ export async function PATCH(request: Request) {
   if (!data) return NextResponse.json({ error: "Cette conférence est introuvable." }, { status: 404 });
   return NextResponse.json({ conference: data });
 }
+
