@@ -51,7 +51,12 @@ async function convertQuote(c,b){
  const result=await c.db.rpc('tv_pilot_quote_invoice',{p_actor:c.a.userId,p_quote:quote.id,p_revision:quote.revision,p_due:b.due});
  dbError(result.error);return{id:result.data};
 }
-async function grant(c,b){if(!c.access.roles.includes('pdg')||!UUID.test(b.accountId||'')||!['finance','commercial'].includes(b.role)||typeof b.enabled!=='boolean')fail(403,'Habilitation réservée à la direction générale.');const {error}=await c.db.rpc('tv_pilot_grant',{p_actor:c.a.userId,p_account:b.accountId,p_role:b.role,p_enable:b.enabled});dbError(error);return {ok:true};}
+async function grant(c,b){if(!c.access.roles.includes('pdg')||!UUID.test(b.accountId||'')||!['finance','commercial'].includes(b.role)||typeof b.enabled!=='boolean')fail(403,'Habilitation réservée à la direction générale.');if(b.enabled){
+ const existing=await c.db.from('tv_pilot_access').select('business_role').eq('account_id',b.accountId);
+ if(existing.error)dbError(existing.error);
+ if(existing.data.some(x=>x.business_role!==b.role))fail(409,'Retirez la fonction actuelle avant d’en attribuer une autre.');
+ }
+ const {error}=await c.db.rpc('tv_pilot_grant',{p_actor:c.a.userId,p_account:b.accountId,p_role:b.role,p_enable:b.enabled});dbError(error);return {ok:true};}
 function errorResponse(e){if(e instanceof PilotError)return J({error:e.message},e.status);console.error('Pilot failure',e?.name);return J({error:'TV+ Pilot indisponible. Aucune action confirmée.'},503);}
 async function readRevision(db){const r=await db.from('tv_pilot_sync_revision').select('revision').eq('singleton',true).single();dbError(r.error);if(!UUID.test(r.data?.revision||''))fail(503,'Synchronisation Pilot indisponible.');return r.data.revision;}
 export async function GET(req){try{
