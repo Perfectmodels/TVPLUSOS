@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const code=fs.readFileSync(new URL('../app/api/pilot/route.js',import.meta.url),'utf8');
+const fn=code.slice(code.indexOf('async function createHireContract('),code.indexOf('async function commit('));
+const fail=(status,message)=>{throw Object.assign(new Error(message),{status})};
+const ctx={fail,ROLE_CATALOG:{journaliste:{service:'redaction'}},SERVICE_MAP:{redaction:'Rédaction'},dbError:e=>{if(e)fail(503,'Erreur')},Object};
+vm.createContext(ctx);vm.runInContext(fn+';this.createHireContract=createHireContract;',ctx);
+const valid={employee:'',type:'CDD',start:'2027-01-01',end:'2027-06-30',status:'Brouillon',notes:''};
+test('new employee contract uses one atomic RPC and no account action',async()=>{let requests=[];let res=await ctx.createHireContract({a:{userId:'actor'},db:{rpc:async(...args)=>{requests.push(args);return {data:'contract'}}}},{name:' Nouveau salarié ',role:'journaliste'},valid);assert.equal(res.id,'contract');assert.equal(requests.length,1);assert.equal(requests[0][0],'tv_pilot_create_hire_contract');assert.equal(requests[0][1].p_name,'Nouveau salarié');assert.equal(requests[0][1].p_email,null);assert.equal(requests[0][1].p_service,'Rédaction')});
+test('invalid roles, names or CDD dates cannot reach RPC',async()=>{let calls=0;const c={a:{userId:'actor'},db:{rpc:async()=>{calls++}}};for(const [person,data] of [[{name:'',role:'journaliste'},valid],[{name:'Nouvel employé',role:'admin'},valid],[{name:'Nouvel employé',role:'journaliste'},{...valid,end:''}]])await assert.rejects(ctx.createHireContract(c,person,data),e=>e.status===400);assert.equal(calls,0)});
+test('duplicate records are returned as conflict',async()=>{await assert.rejects(ctx.createHireContract({a:{userId:'actor'},db:{rpc:async()=>({error:{code:'23505'}})}},{name:'Nouveau salarié',role:'journaliste'},valid),e=>e.status===409)});
+test('save dispatch restricts new employee path to PDG/RH and new contracts',()=>{assert.match(code,/k!=='hrcontracts'\|\|old\|\|d.employee\|\|!c.access.roles.some\(r=>\['pdg','rh'\].includes\(r\)\)/)});
