@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+const code=fs.readFileSync(new URL('../app/api/pilot/route.js',import.meta.url),'utf8');
+const from=code.indexOf('async function workforce('),end=code.indexOf('\n}\n',from);
+const ctx={fail:(status,m)=>{throw Object.assign(new Error(m),{status})},dbError:e=>{if(e)throw e},dateOK:()=>true,day:()=>'2027-01-02',ROLE_CATALOG:{journaliste:{service:'redaction'}}};
+vm.createContext(ctx);vm.runInContext(code.slice(from,end+2)+';this.workforce=workforce;',ctx);
+const setup=(roles=['rh'])=>{const rows=[];return {rows,c:{access:{roles},a:{userId:'x'},employees:[{id:'1',name:'Anna Obame'}],contacts:{1:{email:'Anna@tv.ga',phone:''}},db:{from:()=>({insert:v=>{rows.push(v);return {select:()=>({single:async()=>({data:{id:'2',email:v.email,telephone:v.telephone}})})}}})}}}};
+const add=(c,x)=>ctx.workforce(c,{op:'add',date:'2027-01-02',name:'Jean Test',role:'journaliste',...x});
+test('une fiche seule enregistre téléphone et e-mail',async()=>{const {c,rows}=setup();const r=await add(c,{email:' Jean@TV.ga ',phone:' +241 77 '});assert.equal(r.id,'2');assert.deepEqual({...rows[0]},{nom:'Jean Test',role:'journaliste',email:'jean@tv.ga',telephone:'+241 77'})});
+test('les coordonnées restent facultatives',async()=>{const {c,rows}=setup();await add(c,{});assert.equal(rows[0].email,null);assert.equal(rows[0].telephone,'')});
+test('adresse invalide, doublon ou compte non habilité : rien n’est écrit',async()=>{for(const [x,roles,status] of [[{email:'faux'},['rh'],400],[{phone:'1'.repeat(60)},['rh'],400],[{email:'anna@tv.ga'},['rh'],409],[{name:'anna obame'},['rh'],409],[{},['finance'],403]]){const {c,rows}=setup(roles);await assert.rejects(add(c,x),e=>e.status===status);assert.equal(rows.length,0)}});
+test('les coordonnées ne sont envoyées qu’aux RH et à la direction',()=>{assert.match(code,/hr=c\.access\.roles\.some\(r=>\['pdg','rh'\]\.includes\(r\)\)/);assert.match(code,/map\(r=>hr\?\{\.\.\.r,\.\.\.c\.contacts\[r\.id\]\}:r\)/)});
