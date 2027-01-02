@@ -32,5 +32,5 @@ Retour arrière : redéployer la version précédente ; les nouvelles tables peu
 ## Tests
 `node --test tests/hr-api.test.mjs` et `node tests/hr-foundations-qa.mjs` (PostgreSQL en mémoire, données fictives).
 
-## À obtenir
-La structure de `gestion_roster`, `gestion_journal` et `gestion_clock` n’est pas versionnée. Elle est nécessaire à la phase 2 (structure seule, aucune donnée).
+## Constat en production (2 janvier 2027, lecture seule)
+Aucun contrat salarié ni paie enregistrés : la reprise crée les services, mais ni date d’embauche ni salaire. Aucun compte n’a la fonction RH. La structure de `gestion_roster` et `gestion_journal` est désormais versionnée (`20270102120000_gestion_roster_baseline.sql`).
