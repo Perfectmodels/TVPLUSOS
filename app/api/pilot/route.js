@@ -16,9 +16,10 @@ function dbError(error){if(!error)return;if(error.code==='23505')fail(409,'Cette
 async function context(req){const a=await authorizeUser(req);if('response' in a)return a;const [link,grants]=await Promise.all([a.client.from('staff_account_links').select('member_id').eq('account_id',a.userId).maybeSingle(),a.client.from('tv_pilot_access').select('business_role').eq('account_id',a.userId)]);if(link.error)dbError(link.error);
  // An undeployed migration does not fall back to demo data or permissive access.
  if(grants.error)fail(503,'Le module Pilot attend l’activation de sa migration.');
- const roster=await a.client.from('membres').select('id,nom,matricule,role,statut').order('nom').limit(1000);dbError(roster.error);
+ const roster=await a.client.from('membres').select('id,nom,matricule,role,statut,email,telephone').order('nom').limit(1000);dbError(roster.error);
+ const contacts=Object.fromEntries(roster.data.map(r=>[r.id,{email:r.email||'',phone:r.telephone||''}]));
  const memberServices={};const employees=roster.data.map(r=>{const service=SERVICE_MAP[ROLE_CATALOG[r.role]?.service]||'Administration';memberServices[r.id]=service;return{id:r.id,name:r.nom,service,job:ROLE_CATALOG[r.role]?.label||r.role,status:r.statut==='actif'?'Actif':r.statut==='conge'?'En congé':'Inactif',matricule:r.matricule,employee:r.id}});
- const member=employees.find(x=>x.id===link.data?.member_id&&x.status!=='Inactif');const access=pilotAccess(a.appRole,a.roleMetiers,member?.id,grants.data.map(x=>x.business_role));if(!access.roles.length)fail(403,'Aucun rôle administratif ni dossier collaborateur associé.');return {a,db:a.client,access,memberServices,employees};}
+ const member=employees.find(x=>x.id===link.data?.member_id&&x.status!=='Inactif');const access=pilotAccess(a.appRole,a.roleMetiers,member?.id,grants.data.map(x=>x.business_role));if(!access.roles.length)fail(403,'Aucun rôle administratif ni dossier collaborateur associé.');return {a,db:a.client,access,memberServices,employees,contacts};}
 const can=(c,k,r,mode='read')=>c.access.roles.some(role=>(mode==='write'?canWrite(role,k):canRead(role,k))&&scopedByRole(role,k,r,c.access,c.memberServices));
 const rolesFor=(c,k,r,mode='read')=>c.access.roles.filter(role=>(mode==='write'?canWrite(role,k):canRead(role,k))&&scopedByRole(role,k,r,c.access,c.memberServices));
 function redact(c,k,r){const out={...r};if(k==='contracts'&&!rolesFor(c,k,r).some(x=>['pdg','finance','commercial'].includes(x))){delete out.amount;delete out.notes;}return out;}
@@ -26,7 +27,9 @@ async function find(c,k,id){if(!UUID.test(id||''))fail(400,'Identifiant invalide
 function queryScope(c,k){const broad=c.access.roles.some(r=>canRead(r,k)&&!['employee','manager'].includes(r));if(broad)return null;const manager=c.access.roles.includes('manager')&&canRead('manager',k),employee=c.access.roles.includes('employee')&&canRead('employee',k);const ids=c.employees.filter(e=>manager&&c.access.services.includes(e.service)||employee&&e.id===c.access.memberId).map(e=>e.id);return {ids,services:manager?c.access.services:[]};}
 async function listRecords(c,k){let query=c.db.from('tv_pilot_records').select('*').eq('kind',k).order('created_at',{ascending:false}).limit(1001);const scope=queryScope(c,k);if(scope){if(!scope.ids.length&&!scope.services.length)return [];const clauses=[];if(scope.ids.length)clauses.push(`employee_id.in.(${scope.ids.join(',')})`);if(scope.services.length)clauses.push(`and(employee_id.is.null,service.in.(${scope.services.map(s=>`"${s}"`).join(',')}))`);query=query.or(clauses.join(','));}const {data,error}=await query;dbError(error);return data.map(raw=>({...parse(raw),...(k==='opening_balances'?{canValidate:c.access.roles.includes('pdg')&&raw.created_by!==c.a.userId}: {})})).filter(r=>can(c,k,r)).map(r=>redact(c,k,r));}
 async function getState(c){const sets={},limits=[];const allowed=Object.keys(MODULES).filter(k=>c.access.roles.some(r=>canRead(r,k)));
- if(allowed.includes('employees'))sets.employees=c.employees.filter(r=>can(c,'employees',r));
+ // Coordonnées : RH et direction seulement.
+ const hr=c.access.roles.some(r=>['pdg','rh'].includes(r));
+ if(allowed.includes('employees'))sets.employees=c.employees.filter(r=>can(c,'employees',r)).map(r=>hr?{...r,...c.contacts[r.id]}:r);
  if(allowed.includes('attendance')){const people=c.employees.filter(r=>can(c,'attendance',r));const ids=people.map(e=>e.id);let rows=[];if(ids.length){const {data,error}=await c.db.from('pointages').select('id,membre_id,jour,arrivee,depart').in('membre_id',ids).order('jour',{ascending:false}).limit(1001);dbError(error);const activeIds=data.filter(r=>r.arrivee&&!r.depart).map(r=>r.id),away=new Set();for(let i=0;i<activeIds.length;i+=150){const movement=await c.db.from('attendance_movements').select('pointage_id').in('pointage_id',activeIds.slice(i,i+150)).is('return_at',null);dbError(movement.error);for(const m of movement.data)away.add(m.pointage_id);}rows=data.map(r=>({id:r.id,employee:r.membre_id,date:r.jour,arrival:r.arrivee?.slice(0,5),departure:r.depart?.slice(0,5),service:c.memberServices[r.membre_id],status:r.depart?'Validé':away.has(r.id)?'Sortie temporaire':r.arrivee?'Présent':'À justifier'}));}if(rows.length>1000){limits.push('attendance');rows.length=1000}sets.attendance=rows;}
  const kinds=allowed.filter(k=>PILOT_EDITABLE.includes(k));for(let i=0;i<kinds.length;i+=4){const batch=await Promise.all(kinds.slice(i,i+4).map(async k=>[k,await listRecords(c,k)]));for(const [k,rows] of batch){if(rows.length>1000){limits.push(k);rows.length=1000}sets[k]=rows;}}
  let accounts=[],grants=[],history=[];if(c.access.roles.includes('pdg')||c.access.roles.includes('admin')){const [p,g]=await Promise.all([c.db.from('profiles').select('id,nom,role,role_metier,role_metiers').order('nom').limit(1000),c.db.from('tv_pilot_access').select('account_id,business_role')]);dbError(p.error);dbError(g.error);accounts=p.data;grants=g.data;}if(c.access.roles.includes('pdg')){const h=await c.db.from('tv_pilot_audit').select('id,action,kind,detail,created_at').order('created_at',{ascending:false}).limit(100);dbError(h.error);history=h.data;}
@@ -109,10 +112,12 @@ async function workforce(c,b){
   return {people,entries,clocks,today:day()};
  }
  if(b.op==='add'){
-  const name=text(b.name,120),role=text(b.role);
+  const name=text(b.name,120),role=text(b.role),email=text(b.email,221).toLowerCase(),phone=text(b.phone,41);
+  if(email.length>220||email&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||phone.length>40)fail(400,'Téléphone ou adresse e-mail incorrects.');
   if(name.length<2||!Object.hasOwn(ROLE_CATALOG,role))fail(400,'Nom ou fonction incorrect.');
   if(c.employees.some(e=>e.name.trim().toLowerCase()===name.toLowerCase()))fail(409,'Cette personne existe déjà.');
-  return await read(db.from('membres').insert({nom:name,role}).select('id').single());
+  if(email&&Object.values(c.contacts).some(x=>x.email.trim().toLowerCase()===email))fail(409,'Une autre fiche utilise déjà cette adresse e-mail.');
+  return await read(db.from('membres').insert({nom:name,role,email:email||null,telephone:phone}).select('id,email,telephone').single());
  }
  const member=c.employees.find(e=>e.id===b.member&&e.status!=='Inactif');
  const row=UUID.test(b.staff||'')?await read(staff.select('*').eq('id',b.staff).maybeSingle()):null;
