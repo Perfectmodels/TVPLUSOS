@@ -85,4 +85,63 @@ export async function GET(req){try{
  }
  fail(503,'Des écritures sont en cours. Réessayez dans un instant.');
 }catch(e){return errorResponse(e)}}
-export async function POST(req){try{const c=await context(req);if('response' in c)return c.response;const raw=await req.text();if(raw.length>32768)fail(413,'Requête volumineuse.');let b;try{b=JSON.parse(raw)}catch{fail(400,'Requête invalide.');}const f={save,transition:change,settle,grant,convert_quote:convertQuote}[b?.action];if(!f)fail(400,'Action inconnue.');return J(await f(c,b));}catch(e){return errorResponse(e)}}
+export async function POST(req){try{const c=await context(req);if('response' in c)return c.response;const raw=await req.text();if(raw.length>32768)fail(413,'Requête volumineuse.');let b;try{b=JSON.parse(raw)}catch{fail(400,'Requête invalide.');}const f={workforce,save,transition:change,settle,grant,convert_quote:convertQuote}[b?.action];if(!f)fail(400,'Action inconnue.');return J(await f(c,b));}catch(e){return errorResponse(e)}}
+
+async function workforce(c,b){
+ if(!c.access.roles.some(r=>['rh','pdg'].includes(r)))fail(403,'Accès réservé aux RH et à la direction.');
+ const db=c.db,actor=c.a.userId;
+ const read=async q=>{const r=await q;dbError(r.error);return r.data};
+ const staff=db.from('gestion_roster'),log=db.from('gestion_journal');
+ const text=(v,max=150)=>typeof v==='string'?v.trim().slice(0,max):'';
+ const number=v=>{if(!Number.isSafeInteger(v)||v<0||v>1e10)fail(400,'Nombre invalide.');return v};
+ const date=b.date;
+ if(!dateOK(date))fail(400,'Date invalide.');
+ if(b.op==='read'){
+  const shift=n=>new Date(Date.parse(date)+86400000*n).toISOString().slice(0,10);
+  const from=[date.slice(0,8)+'01',shift(-6)].sort()[0],to=shift(6);
+  async function all(factory){const rows=[];for(let i=0;i<50000;i+=500){
+    const batch=await read(factory().range(i,i+499));rows.push(...batch);if(batch.length<500)return rows;
+  }fail(413,'Trop de lignes pour cette période.')}
+  const [people,entries,clocks]=await Promise.all([
+   read(staff.select('*').order('name')),
+   all(()=>db.from('gestion_journal').select('id,staff,day,kind,body').gte('day',from).lte('day',to).order('id')),
+   all(()=>db.from('pointages').select('membre_id,jour,arrivee,depart,attendance_movements(out_at,return_at,note,reason)').gte('jour',from).lte('jour',to).order('id'))]);
+  return {people,entries,clocks,today:day()};
+ }
+ if(b.op==='add'){
+  const name=text(b.name,120),role=text(b.role);
+  if(name.length<2||!Object.hasOwn(ROLE_CATALOG,role))fail(400,'Nom ou fonction incorrect.');
+  if(c.employees.some(e=>e.name.trim().toLowerCase()===name.toLowerCase()))fail(409,'Cette personne existe déjà.');
+  return await read(db.from('membres').insert({nom:name,role}).select('id').single());
+ }
+ const member=c.employees.find(e=>e.id===b.member&&e.status!=='Inactif');
+ const row=UUID.test(b.staff||'')?await read(staff.select('*').eq('id',b.staff).maybeSingle()):null;
+ if(b.op==='schedule'){
+  const time=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(v);
+  if(!time(b.start)||b.end&&!time(b.end)||number(b.rest)>6||!row&&!member||b.member&&!member)fail(400,'Vérifiez les horaires et la fiche.');
+  const patch={start:b.start,end:b.end||null,rest:b.rest,member:row?.member||member?.id||null};
+  if(!row)return read(staff.insert({...patch,name:member.name,team:member.service,job:member.job}).select('id').single());
+  const result=await read(staff.update({...patch,version:row.version+1}).eq('id',row.id).eq('version',b.version).select('id'));
+  if(!result.length)fail(409,'Planning modifié. Actualisez.');
+  await read(log.insert({staff:row.id,kind:'schedule',actor,day:day(),body:{before:row,after:patch}}));
+  return {ok:true};
+ }
+ if(!row)fail(404,'Fiche absente.');
+ if(b.op==='clock'){
+  if(date!==day()||!['in','back','out','depart'].includes(b.event)||b.event==='out'&&!text(b.reason))fail(400,'Vérifiez la date et le motif.');
+  const r=await db.rpc('gestion_clock',{p_staff:row.id,p_actor:actor,p_event:b.event,p_reason:text(b.reason)});
+  if(r.error)fail(409,'Pointage non enregistré. Actualisez et vérifiez la dernière action.');
+  return {ok:true};
+ }
+ let body;
+ if(b.op==='terms'){
+  if(!Array.isArray(b.rules)||b.rules.length>15)fail(400,'Vérifiez les conditions.');
+  body={gross:number(b.gross),advance:number(b.advance),deductions:number(b.deductions),days:number(b.days),obligations:text(b.obligations,2000),
+    rules:b.rules.map(x=>{if(!['production','presence','retard','productivite'].includes(x.mode)||!text(x.label))fail(400,'Condition incomplète.');
+    return {label:text(x.label),mode:x.mode,min:number(x.min),amount:number(x.amount)}})};
+  if(body.days>24)fail(400,'24 jours maximum.');
+ }else if(b.op==='daily'&&date<=day()){
+  body={actual:number(b.actual),target:number(b.target),detail:text(b.detail,800),status:text(b.status,50)};
+ }else fail(400,'Action indisponible.');
+ return read(log.insert({day:b.op==='terms'?date.slice(0,8)+'01':date,kind:b.op,actor,staff:row.id,body}).select('id').single());
+}
